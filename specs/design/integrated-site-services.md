@@ -1,0 +1,338 @@
+# Integrated site services: web-admin and portal inside the web client
+
+Status: proposed (2026-12-07). Steps 1 to 3 of "Order" done on 2026-12-08, nothing else decided for
+implementation yet.
+
+Repos: pyobs-web-client, pyobs-web-admin, pyobs-portal, pyobs-auth
+
+Partly supersedes [embedded-app-auth.md](embedded-app-auth.md): that doc settled on plain external
+links to web-admin/portal/weather and rejected in-app login and token passing. The reason was that
+the goal then was only to *reach* the other apps. The goal here is different: web-admin and portal
+*features* inside this app, on the web and on the phone (Android and iOS). That needs this app to
+hold Keycloak tokens itself. The plain links stay for everything not covered here.
+
+## Goal
+
+- One codebase (this repo) for the web app and the phone app, with web-admin and portal features in
+  it.
+- On the phone, from web-admin: module status, start/stop/restart, logs. Config editing, ACL, git,
+  packages and XMPP users stay desktop-only in web-admin's own UI.
+- From the portal: tasks, observations, and the task editor.
+- Logging into the portal or web-admin must not require an XMPP login. Both logins can be combined.
+- Existing XMPP-only setups keep working unchanged.
+
+## Architecture
+
+- **Frontend in this repo.** Admin and portal features live here (e.g. `src/features/admin`,
+  `src/features/portal`), same Vue/TypeScript/Bootstrap stack. No widget packages in other repos.
+- **Backends stay in their repos, API only for this app.** Each publishes an OpenAPI schema
+  (`drf-spectacular`) and a version. This app generates types from a pinned schema version
+  (`openapi-typescript` + `openapi-fetch`, the same setup as fletchr). A backend change then breaks
+  the type check here, not the app on someone's phone.
+- **API compatibility.** Additive changes freely, breaking changes only with a new version or a
+  deprecation period, since phones update late.
+- **The Django UIs stay** until the new screens reach parity, then go away page by page (or stay,
+  for the desktop-only parts of web-admin).
+- **Web build per site**, e.g. `app.<domain>`, deployed by this repo (`Dockerfile`, `deploy/`).
+  Separate entries for operators (XMPP, admin, portal) and observers (portal only) from the same
+  source, so observers never see telescope control.
+
+## Builds and layouts
+
+- **Two builds:** web (static, no Capacitor) and native (Capacitor). One native binary for phones
+  and tablets, on Android and iOS (iPhone and iPad in the same bundle).
+- **Tablets are used like a big phone.** No tablet build, no tablet mode.
+- **Layout by width**, as today with `useBreakpoint` (`isCompact` at 992 px). A tablet in portrait
+  gets the phone layout, in landscape the desktop layout.
+- **Touch target size by input type**, via `pointer: coarse`, independent of width. Today
+  `isCompact` mixes "narrow" and "touch", so a tablet in landscape gets mouse-sized buttons.
+- **Later, optional:** split views (list and detail) from around 768 px, for tablets and desktops
+  alike.
+- `specs/steering/mobile-and-desktop.md` needs a line saying that a touch device can have desktop
+  width.
+
+## Sites
+
+- A site is one domain with subdomains: `observe.` (portal), `admin.` (web-admin), `weather.`, and
+  the XMPP domain itself.
+- A user enters a JID or a domain, the app finds the rest.
+
+### Discovery: `https://<domain>/.well-known/pyobs.json`
+
+- **Our sites always have it, listing all services.** That's the normal path.
+- **Without the file:** XMPP-only site, as today. Guessing by convention (`useLinkedApps`,
+  `per-domain-websocket-config.md`) stays as fallback for sites run by others, as editable
+  suggestions.
+- **Content** (format version 1):
+
+  ```json
+  {
+    "version": 1,
+    "name": "IAG 50cm",
+    "xmpp": {
+      "domain": "iag50srv.astro.physik.uni-goettingen.de",
+      "websocket": "wss://iag50srv.astro.physik.uni-goettingen.de/ws"
+    },
+    "keycloak": {
+      "issuer": "https://<keycloak>/realms/pyobs",
+      "client_id": "pyobs-app"
+    },
+    "services": [
+      { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
+      { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
+      { "type": "weather", "url": "https://weather.<domain>/" }
+    ]
+  }
+  ```
+
+  `version` is the file format. The app ignores fields it doesn't know. No secrets, the file is
+  public. `keycloak.audience` and `services[].api`/`schema` are optional. All URLs have to be
+  `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored.
+- **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
+  apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
+- **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,
+  or ejabberd's static file serving (`mod_http_fileserver`, not checked).
+- **CORS:** the web build on `app.<domain>` fetches it cross-origin, so the file needs
+  `Access-Control-Allow-Origin: *`. Harmless, it's public. On the phone, CapacitorHttp avoids CORS.
+- **Trust:** the file decides where the app sends passwords and tokens. The app pins the central
+  Keycloak issuer as its own default and refuses (or at least warns about) a file naming a
+  different one. Otherwise whoever controls a domain's web server can send logins to a fake
+  Keycloak. HTTPS only, no HTTP fallback.
+- **Drift:** generate the file from the same deploy config as the services (e.g. the topology in
+  `pyobs-iag50`), not by hand.
+
+### Profiles
+
+Saved XMPP logins become profiles. A site is what discovery finds (the same for everyone), a
+profile is what this user does with it:
+
+- Site (from `pyobs.json`, refreshed regularly): domain, name, XMPP WebSocket URL, Keycloak issuer,
+  services.
+- Profile (stored on the device): which site, which services are used (XMPP yes/no, portal/admin/…
+  shown or hidden), XMPP JID and password if XMPP is used, a label (e.g. "IAG50 (operator)").
+- Usually one profile per site, but more are possible (e.g. a personal and a shared operator
+  account on the same site; today's saved logins are keyed by JID, not domain).
+- Keycloak is app-wide, not per profile: one login for all sites. The profile only says whether its
+  site's Keycloak services are used. What's actually visible is decided by the roles.
+- Adding a profile: enter a domain or JID, the app loads `pyobs.json`, everything enabled by
+  default, the user unchecks what they don't need. Only the XMPP login is asked right away; Keycloak
+  on first use.
+- Old saved connections become profiles without a site file: XMPP only.
+
+## Logins
+
+- **Two independent sessions per site**, each optional:
+  - XMPP: telescope control, modules, events (as today).
+  - Keycloak: portal, web-admin (later archive, pipeline).
+- **Routes declare what they need**, e.g. `meta: { needs: ['xmpp'] }` or
+  `{ needs: ['keycloak'], role: 'operator' }`. Today the router guard sends every route to the XMPP
+  login (`src/router/index.ts:86`), so "logged in" means "XMPP connected". That has to change first.
+- **Navigation shows only what the current sessions and roles allow.**
+- **Combined features** (e.g. module offline over XMPP, start it via web-admin) only appear with
+  both sessions. Never required.
+- **Combining the logins**, in steps:
+  1. Two logins, linked to the same site. No server changes.
+  2. Keycloak first, then XMPP credentials from a hub endpoint (web-admin already manages ejabberd
+     users).
+  3. ejabberd accepts the Keycloak token directly.
+
+  Start with 1, aim for 3. Keep local XMPP passwords as fallback in any case (see "Keycloak").
+
+### Keycloak in the app
+
+- One central Keycloak run by Tim, one `pyobs` realm, one public client for the app (e.g.
+  `pyobs-app`) with PKCE.
+- **Phone:** login in the system browser, never in the WebView (RFC 8252). `oidc-client-ts` with
+  `@capacitor/browser` (a Custom Tab on Android), refresh token in secure storage. See
+  `../adrs/0003-oidc-client-ts-with-official-capacitor-plugins.md`.
+- **Redirect back into the app:** custom URL scheme (e.g. `org.pyobs.app:/callback`). App Links /
+  Universal Links would need every site domain declared at build time, which doesn't work with one
+  domain per site. PKCE makes an intercepted code useless.
+- **Web:** PKCE redirect, tokens in memory only, silent re-login through Keycloak's SSO cookie after
+  a reload. No refresh token in `localStorage`. Only try this if the user has logged in with
+  Keycloak before: it leaves the page, which XMPP-only users must not see. (The prototype always
+  tries it.)
+- **Calls to the backends** with a bearer token. On the phone via CapacitorHttp (no CORS). For the
+  web build, each backend needs CORS for `https://app.<domain>`.
+
+**Prototype results (2026-12-08)**, against the IAG50 portal:
+
+- Works on Android and on the web: login, bearer call, login kept after app restart or page reload,
+  logout. Token refresh and a pause of under an hour checked on Android. A user outside the portal's group gets
+  "401: not authorized". iOS not tried.
+- Keycloak config needed for `pyobs-app`: audience mapper for the portal's client, `groups` scope,
+  "Full scope allowed" (the portal derives admin rights from the token's roles on every request).
+- Keycloak admins got 403 on the portal's user and project admin API, with or without this app.
+  Fixed in pyobs-portal 2.8.16, which is the minimum for admin features there.
+- The core of the code is kept as base (`useKeycloak`, secure token store, Android intent filter,
+  unit tests). The `/keycloak` page and `.env.keycloak` go once profiles and discovery replace them.
+
+### Roles
+
+- Same as on the web: no access there, no access in the app. The server enforces, the app only
+  hides what isn't allowed.
+- Build on the existing convention of groups per service and site (e.g. `/pyobs-weather-iag50srv`,
+  see `embedded-app-auth.md`).
+- Per-action roles are new: `pyobs_auth` only gates a whole service (`REQUIRED_GROUPS` /
+  `REQUIRED_ROLES`). web-admin needs at least viewer (status, logs), operator
+  (start/stop/restart) and admin (kill, everything else).
+- **Token audience:** `pyobs_auth` checks `aud` against `AUDIENCE` or the service's `CLIENT_ID`
+  (`pyobs_auth/settings.py:54`). A token from `pyobs-app` is rejected unless Keycloak adds the
+  backend to `aud` (audience mapper per backend), or all backends share one `AUDIENCE`. The second is
+  simpler, but then a token for site A is valid at site B and only the site-scoped groups stop it.
+- **Where tokens may go (decided 2026-12-08):** a token from `pyobs-app` is valid at every backend
+  it has an audience for, and `pyobs.json` can come from any domain a user adds. So the app sends
+  Keycloak tokens only to services on a built-in list of our own site domains (and below them).
+  Other domains keep working for XMPP. Needed before the app sends tokens to discovered services
+  (step 4).
+  - Candidates for the list: `iag50srv.astro.physik.uni-goettingen.de`,
+    `iagvtsrv.astro.physik.uni-goettingen.de`, `monet.saao.ac.za`, `monet.as.utexas.edu`,
+    `monet.uni-goettingen.de`. To be confirmed when implementing.
+  - A new site needs an app release.
+  - Accepted risk: a compromised server of a listed site could reuse a token at the other sites.
+    Revisit if a site is administered by someone who shouldn't have that reach.
+  - Not taken: one audience per site (also closes that, but needs Keycloak scopes, config in every
+    backend and tokens per site in the app), device-bound tokens (DPoP, every backend has to verify
+    them).
+- MFA (TOTP or passkeys) for operator and admin.
+- An audit log in web-admin: who started/stopped/killed what. Remote hosts only see the hub, so the
+  hub has to log it.
+
+### web-admin today
+
+- JSON endpoints for everything in the phone scope already exist (`api/statuses/`,
+  `api/modules/<name>/{start,stop,restart,kill,logs}/`).
+- `HubTokenMiddleware` accepts static `X-Hub-Token` tokens (`HUB_CLIENTS`). Useful for machines,
+  not for people. The app uses Keycloak.
+- The active host is stored in the session (`_active_host`). Bearer requests have no session, so
+  the host has to come with the request (header or query parameter).
+- The shared admin/password login is the weakest point once `admin.<domain>` is reachable from
+  outside with per-user roles. Restrict to localhost or remove.
+
+## Hub
+
+One app for all telescopes: views across several sites at once. Only the client side; a network
+portal (one scheduler for all telescopes) is a different topic and not part of this doc.
+
+- **Hub as home screen:** one card per site. Tapping a card opens that site's context (roughly
+  today's app).
+- **Profiles can be included in the hub or not**, all by default.
+- **Site card** (all via REST with the Keycloak token, no XMPP):
+  - weather good/bad (weather)
+  - module health, e.g. "12 running, 1 crashed" (web-admin)
+  - current or next observation (portal)
+  - roof state, if there's a REST source for it (otherwise only via XMPP)
+  - local time and day/night, since sites are in different time zones
+- **XMPP stays one connection at a time.** `useXmpp` is a singleton, and the hub doesn't need XMPP.
+  It connects when entering a site's context. Saves battery and data too.
+- **Cross-site lists:**
+  - tasks and observations from all portals, filterable by site
+  - logs and crashed modules from all web-admins ("what crashed tonight, anywhere")
+- **Copy/move a task between sites**, done by the client: read at A, validate against B's schemas
+  (`schema/…`, `validate_script/`), create at B, cancel at A. Not atomic; if the last step fails the
+  task exists twice, so the user confirms and sees the status of each step. Needs rights at both
+  sites. Since tasks carry telescope-specific settings (instruments, scripts, constraints), "move"
+  really means "translate": show what doesn't fit at B, let the user adjust in the editor against
+  B's schemas. "Copy as new task" may be the more honest default.
+- **Robustness:**
+  - one site down must not break the hub; each card shows its own error or age ("updated 5 min
+    ago")
+  - poll only what's visible, back off for sites that don't answer
+  - a card can be partly empty if the roles at that site don't allow more
+- **Push** stays with the `PushNotifier` module per site (pyobs-core, `IPushNotifications`, in
+  production since 2026-09-15, see `native-app-shell-capacitor.md`), not web-admin. It sees module
+  errors and log events directly over XMPP; web-admin only sees processes.
+  - Registration (`register_push_device`) goes over XMPP and persists server-side (JID + token), so
+    one XMPP connection per site is enough. Switching sites in the hub doesn't matter.
+  - Keycloak-only profiles (observers) never register, so they get no push. Fine for crash
+    alerts; only matters if observers should get e.g. "your observation is done" later.
+  - Nobody reports when `PushNotifier`, ejabberd or the host is down. web-admin (sees processes) or
+    a small separate watchdog could cover that. Not part of the hub.
+
+## Backward compatibility
+
+- No discovery file: XMPP-only site, behaves like today.
+- Saved connections become sites with only XMPP. Stored credentials must survive the migration
+  (test on Android with secure storage).
+- Capability detection, not version checks: a backend without bearer support or schema endpoint
+  just hides its features.
+- Keycloak-only sites (portal without XMPP, e.g. observers) must work too.
+- Playwright fixtures for all three: XMPP only, Keycloak only, both.
+
+## Portal task editor
+
+- Today `taskeditor.js`, `schemaform.js`, `scriptbuilder.js`, about 2,800 lines of plain JS. All
+  data comes through `api.js` / `fetch`, nothing rendered into the templates, so it can be ported
+  with the logic intact.
+- About 2,000 lines of tests in `frontend-tests/` to use as the spec.
+- Plots use Plotly (big). Options: load lazily, plain SVG like `TimeSeriesChart`, or render on the
+  server (`merit_plot/` exists, not checked what it returns).
+- js-yaml comes from a CDN today, becomes an npm dependency.
+- Responsive from the start (steps or accordion on narrow screens). A reduced phone flow
+  (duplicate task, change a few fields) can come later if the full editor is too much.
+
+## Keycloak
+
+- Run by Tim, central for all sites. If it's down, nobody can log into portal/admin anywhere.
+  Backends with cached JWKS keep accepting tokens until they expire. XMPP stays local and keeps
+  working, which is why XMPP must not depend on Keycloak.
+- Needs monitoring, database backups with a tested restore, and test upgrades.
+- Should not run at one of the telescope sites.
+
+## iOS
+
+- Needs a Mac or CI with macOS runners (fletchr's `ios-build.yml` builds unsigned on
+  `macos-latest`), plus an Apple Developer account for signing and TestFlight.
+- Android-only parts need iOS versions: the weather home-screen widget (WidgetKit, Swift), push via
+  APNs.
+
+## Order
+
+Plans for steps 1 to 3: `specs/plans/2026-12-08-keycloak-login-prototype.md`,
+`2026-12-08-profiles-and-route-needs.md`, `2026-12-08-pyobs-json-discovery.md`.
+
+Thin vertical slices, server and client together, each released when done. Not all client
+features first: they would be built against APIs that don't exist yet.
+
+1. **Keycloak prototype: login plus the portal's task list, read-only.** (Done 2026-12-08, iOS
+   not tried.) The portal already accepts
+   Keycloak bearer tokens (`KeycloakAuthentication` in its `REST_FRAMEWORK`), so only Keycloak
+   config is needed (`pyobs-app` client, audience). Answers the risky questions first: OIDC on Capacitor,
+   custom-scheme redirect, web token handling, iOS.
+2. **Profiles and router refactor, in parallel.** Needs nothing from the servers, can be released
+   on its own, XMPP-only unchanged. Biggest client change (touches every route), so early and with
+   Playwright fixtures for XMPP-only.
+3. **`pyobs.json` for our sites.** Static file, so profiles use discovery from the start. (Client and IAG50 done
+   2026-12-08, the MONET sites have no file yet.)
+4. **web-admin, server first:** bearer auth, roles, host per request, audit log. Then status,
+   start/stop, logs in the client.
+5. **Hub cards**, once two services per site are available. Then cross-site lists, then
+   copy/move of tasks.
+6. **Portal editor**, the biggest piece, once the basics stand.
+7. **iOS build and distribution**, whenever the prototype in step 1 has shown it works.
+
+**Release logic:** capability detection means server and client don't need to be released
+together. A site with an old web-admin just doesn't show the admin features.
+
+**Retiring the Django UIs:** per page, only after the new screen has been in use for a while.
+web-admin's desktop-only parts (config, ACL, git, packages, XMPP users) stay, maybe for good.
+Portal pages for observers can go once the observer web build covers them.
+
+## Open questions
+
+- iOS: is `SFSafariViewController` (what `@capacitor/browser` opens) good enough for the app's own
+  login, or is `ASWebAuthenticationSession` needed.
+- Token audience: one shared `AUDIENCE` or one audience mapper per backend.
+- Roles: exact group names for viewer/operator/admin per site, and how `pyobs_auth` checks roles per
+  action.
+- ejabberd: can it accept Keycloak tokens (JWT auth), with which version.
+- Push: who reports when `PushNotifier`, ejabberd or the host is down (web-admin or a watchdog),
+  and whether observers without XMPP need push at all.
+- Phone UX of the task editor.
+- Where Keycloak runs, and how the realm is provisioned.
+- `pyobs.json`: where it's generated from (hand-written for IAG50 so far).
+- Hub: where the roof state comes from without XMPP, and how similar the instruments at the
+  sites are (decides whether "move task" is realistic or "copy and adjust" is the norm).
+- Pinned Keycloak issuer: refuse or warn on a different one, and how sites run by others with
+  their own Keycloak fit in.
+- Logout: should logging out of the app end the Keycloak session? The prototype does.

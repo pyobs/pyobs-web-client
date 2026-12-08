@@ -1,6 +1,6 @@
 {
   "name": "pyobs-web-client",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -28,14 +28,16 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@aparajita/capacitor-secure-storage": "^8.0.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/android": "^8.5.1",
     "@capacitor/app": "^8.1.1",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/cli": "^8.5.1",
-    "@capacitor/core": "^8.5.1",
+    "@capacitor/core": "^8.5.2",
     "@capacitor/push-notifications": "^8.1.2",
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.1",
+    "oidc-client-ts": "^3.5.0",
     "pyobs-fits": "^0.1.0",
     "strophe.js": "^4.0.0",
     "vue": "^3.5.38",
@@ -45,7 +47,7 @@
     "@playwright/test": "^1.61.1",
     "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.13.2",
-    "@vitejs/plugin-vue": "^6.0.8",
+    "@vitejs/plugin-vue": "^6.0.9",
     "@vue/tsconfig": "^0.9.1",
     "jsdom": "^29.1.1",
     "npm-run-all2": "^9.0.2",
@@ -55,6 +57,9 @@
     "vitest": "^4.1.10",
     "vue-tsc": "^3.3.7",
     "ws": "^8.21.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   },
   "engines": {
     "node": "^22.18.0 || >=24.12.0"

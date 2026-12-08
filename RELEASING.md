@@ -80,6 +80,46 @@ Pushing the tag is what triggers `release.yml`.
   (`android/app/build/outputs/apk/debug/app-debug.apk`) attached.
 - `docker.yml` runs and pushes `ghcr.io/pyobs/pyobs-web-client:vX.Y.Z` and `:latest`.
 
+## Play Store bundle
+
+Built by hand for now, CI only builds the debug APK.
+
+Once, create an upload key outside the repo and back it up:
+
+```sh
+keytool -genkeypair -v -keystore ~/pyobs-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+```
+
+and add it to `~/.gradle/gradle.properties` (`chmod 600`):
+
+```properties
+PYOBS_UPLOAD_STORE_FILE=/home/<user>/pyobs-upload.jks
+PYOBS_UPLOAD_STORE_PASSWORD=...
+PYOBS_UPLOAD_KEY_ALIAS=upload
+PYOBS_UPLOAD_KEY_PASSWORD=...
+```
+
+Then, from the release tag:
+
+```sh
+npm ci
+npm run build
+npx cap sync android
+cd android && ./gradlew bundleRelease
+```
+
+Upload `android/app/build/outputs/bundle/release/app-release.aab` in the Play Console, with Play
+App Signing enabled. Every upload needs a higher `versionCode`, i.e. a new version in
+`package.json`. Without the properties the bundle is unsigned and Play rejects it.
+
+## Debug builds
+
+Local debug builds are a second app, `org.pyobs.app.dev` ("pyobs Dev"), so they can be installed
+next to the Play Store version. They need their own entry in Firebase
+(`android/app/google-services.json`) and `org.pyobs.app.dev:/callback` as a redirect URI of the
+Keycloak client. The GitHub release APK is built with `-PPYOBS_NO_DEV_SUFFIX` and stays
+`org.pyobs.app`.
+
 ## Notes and gotchas
 
 - **`release: published` doesn't fire from a tag push.** `release.yml` publishes via the default

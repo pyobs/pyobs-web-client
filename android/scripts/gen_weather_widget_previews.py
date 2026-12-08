@@ -96,6 +96,9 @@ def frame(children):
 
 
 def write(name, root):
+    # Previews are static, and the repeated entries would otherwise duplicate ids (fatal in lint).
+    for el in root.iter():
+        el.attrib.pop(a("id"), None)
     ET.indent(root, space="    ")
     body = ET.tostring(root, encoding="unicode")
     header = ('<?xml version="1.0" encoding="utf-8"?>\n'

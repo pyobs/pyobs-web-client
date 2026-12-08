@@ -76,3 +76,10 @@ Implementation plans, checklist-style.
 - [2026-10-04-video-live-view-modes.md](2026-10-04-video-live-view-modes.md) — live view mode
   choice per camera: MJPEG with server-side stretch (phase a), raw with client-side stretch
   (b, needs CORS on `BaseVideo`), zoom/server crop (c). Issue #58. **planned**
+- [2026-12-08-keycloak-login-prototype.md](2026-12-08-keycloak-login-prototype.md) — OIDC plugin
+  survey, `pyobs-app` Keycloak client, login on Android and web, IAG50 portal task list with a
+  bearer token. Step 1 of `integrated-site-services.md`. **in progress** (survey done)
+- [2026-12-08-profiles-and-route-needs.md](2026-12-08-profiles-and-route-needs.md) — saved XMPP
+  logins become profiles, router guard becomes per-route `needs`. Step 2. **planned**
+- [2026-12-08-pyobs-json-discovery.md](2026-12-08-pyobs-json-discovery.md) — `pyobs.json` format
+  v1, file and nginx at IAG50, discovery in the client. Step 3. **planned**

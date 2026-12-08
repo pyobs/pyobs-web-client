@@ -14,6 +14,8 @@ import {
   type FieldSchema,
 } from '@/pyobs-codec'
 import { useServerConfig } from '@/composables/useServerConfig'
+import { useProfiles } from '@/composables/useProfiles'
+import { useSites } from '@/composables/useSites'
 
 export type XmppStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
@@ -61,8 +63,6 @@ const NS_ROSTER = 'jabber:iq:roster'
 const PYOBS_RESOURCE = 'pyobs'
 const SESSION_JID_KEY = 'xmpp_jid'
 const SESSION_PW_KEY = 'xmpp_password'
-const RECENT_LOGINS_KEY = 'pyobs_recent_logins'
-const MAX_RECENT_LOGINS = 10
 const MAX_EVENTS = 500
 const STATE_SUBSCRIBE_RETRIES = 30
 const STATE_SUBSCRIBE_RETRY_WAIT_MS = 1000
@@ -78,63 +78,6 @@ const jid = ref<string>('')
 const errorMessage = ref<string>('')
 const modules = ref<PyobsModule[]>([])
 const events = ref<PyobsEvent[]>([])
-
-// Remembered JIDs (plus an optional user-set label) only — never passwords.
-// Persisted in localStorage (survives across browser sessions, unlike the
-// sessionStorage-based active-session credentials above) purely as a
-// login-convenience autocomplete list.
-export type RecentLogin = { jid: string; label?: string }
-
-function loadRecentLogins(): RecentLogin[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(RECENT_LOGINS_KEY) ?? '[]')
-    if (!Array.isArray(raw)) return []
-    // Pre-label format stored a plain JID string per entry — migrate on read.
-    return raw
-      .map((v): RecentLogin | null => {
-        if (typeof v === 'string') return { jid: v }
-        if (v && typeof v === 'object' && typeof (v as RecentLogin).jid === 'string') {
-          const label = (v as RecentLogin).label
-          return { jid: (v as RecentLogin).jid, ...(typeof label === 'string' && label ? { label } : {}) }
-        }
-        return null
-      })
-      .filter((v): v is RecentLogin => v !== null)
-  } catch {
-    return []
-  }
-}
-const recentLogins = ref<RecentLogin[]>(loadRecentLogins())
-
-function persistRecentLogins(next: RecentLogin[]): void {
-  recentLogins.value = next
-  localStorage.setItem(RECENT_LOGINS_KEY, JSON.stringify(next))
-}
-
-// Also used to save a connection profile before ever logging in (the offline
-// "Connections" screen) — same list, same shape, just not gated on a
-// successful connect. Preserves an existing label when re-remembering a JID
-// already in the list (e.g. after a successful connect), unless a new one is
-// explicitly given.
-function rememberLogin(userJid: string, label?: string): void {
-  const existing = recentLogins.value.find((entry) => entry.jid === userJid)
-  const nextLabel = label ?? existing?.label
-  const entry: RecentLogin = { jid: userJid, ...(nextLabel ? { label: nextLabel } : {}) }
-  const next = [entry, ...recentLogins.value.filter((e) => e.jid !== userJid)].slice(0, MAX_RECENT_LOGINS)
-  persistRecentLogins(next)
-}
-
-function setLoginLabel(userJid: string, label: string | undefined): void {
-  const next = recentLogins.value.map((entry) =>
-    entry.jid === userJid ? { jid: entry.jid, ...(label ? { label } : {}) } : entry,
-  )
-  persistRecentLogins(next)
-}
-
-function forgetLogin(userJid: string): void {
-  const next = recentLogins.value.filter((entry) => entry.jid !== userJid)
-  persistRecentLogins(next)
-}
 
 // PubSub state: keyed by the real "pyobs:state:{module}:{Interface}:{version}"
 // node string. Ref-counted since ejabberd tracks one real subscription per
@@ -153,12 +96,13 @@ let connectionGeneration = 0
 let intentionalDisconnect = false
 
 function buildWsUrl(domain: string): string {
-  const base = import.meta.env.VITE_XMPP_WS_URL
-    ? (import.meta.env.VITE_XMPP_WS_URL as string)
-    : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${domain}:5280/ws`
+  const base =
+    (import.meta.env.VITE_XMPP_WS_URL as string | undefined) ||
+    useSites().getSite(domain).site?.xmpp?.websocket ||
+    `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${domain}:5280/ws`
 
   // Both overrides only ever apply on top of whatever URL would otherwise be
-  // used (env var or auto-construction) — they must never replace the
+  // used (env var, site file or auto-construction) — they must never replace the
   // host/path wholesale, or a configured VITE_XMPP_WS_URL (e.g. a non-default
   // port for local dev) becomes unreachable the instant any override exists.
   const config = useServerConfig()
@@ -747,7 +691,7 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
         status.value = 'connected'
         sessionStorage.setItem(SESSION_JID_KEY, userJid)
         sessionStorage.setItem(SESSION_PW_KEY, password)
-        rememberLogin(userJid)
+        useProfiles().activateXmppProfile(userJid)
         // Register presence handler before sending initial presence so the
         // server's roster-presence flood is captured on arrival
         connection!.addHandler(handlePresence, '', 'presence', '')
@@ -895,10 +839,6 @@ export function useXmpp() {
     errorMessage: readonly(errorMessage),
     modules: readonly(modules),
     events: readonly(events),
-    recentLogins: readonly(recentLogins),
-    rememberLogin,
-    setLoginLabel,
-    forgetLogin,
     connect,
     disconnect,
     attemptReconnectFromStorage,

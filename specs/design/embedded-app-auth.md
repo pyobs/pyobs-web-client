@@ -5,6 +5,10 @@ links, no overlay" below.** The investigation that follows is kept because it's 
 *why* the simple answer is actually correct (not just easier) — the more elaborate overlay design
 it originally proposed is now rejected, not built.
 
+**Partly superseded (2026-12-07) by [integrated-site-services.md](integrated-site-services.md)**:
+web-admin and portal features move into this app, which then holds Keycloak tokens itself. The plain
+links below stay for everything not covered there.
+
 Issue: pyobs/pyobs-web-client#48.
 
 ## The problem

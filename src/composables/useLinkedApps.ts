@@ -1,6 +1,9 @@
-import { ref, computed, watch, type Ref } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Strophe } from 'strophe.js'
-import { useXmpp, type RecentLogin } from '@/composables/useXmpp'
+import { useXmpp } from '@/composables/useXmpp'
+import { useProfiles } from '@/composables/useProfiles'
+import { useSites } from '@/composables/useSites'
+import type { SiteService } from '@/utils/siteInfo'
 import { syncWeatherInstances } from '@/native/weatherWidget'
 
 // Plain external links to other pyobs web apps (web-admin/portal/weather, or anything a site
@@ -69,35 +72,46 @@ const store = ref<LinkedAppsStore>(loadStore())
 function persist(bareJid: string, apps: LinkedApp[]): void {
   store.value = { ...store.value, [bareJid]: apps }
   localStorage.setItem(LINKED_APPS_KEY, JSON.stringify(store.value))
-  void syncWeatherInstances(store.value, connectionLabels())
+  void syncWeatherInstances(store.value, profileLabels())
 }
 
-// Saved connections' names by bare JID, for the widgets' labels (see weatherInstances()).
-function recentLogins(): Readonly<Ref<readonly RecentLogin[]>> | undefined {
-  return (useXmpp() as { recentLogins?: Readonly<Ref<readonly RecentLogin[]>> }).recentLogins
-}
-
-function connectionLabels(): Record<string, string> {
+// Profile names by bare JID, for the widgets' labels (see weatherInstances()).
+function profileLabels(): Record<string, string> {
   const labels: Record<string, string> = {}
-  for (const login of recentLogins()?.value ?? []) {
-    if (login.label) labels[Strophe.getBareJidFromJid(login.jid) ?? login.jid] = login.label
+  for (const { label, xmpp } of useProfiles().xmppProfiles.value) {
+    if (label) labels[Strophe.getBareJidFromJid(xmpp.jid) ?? xmpp.jid] = label
   }
   return labels
 }
 
 // Called once at app start (main.ts), so the widgets get the current list after an install or
-// upgrade without the user having to touch a link first. Also re-syncs when a connection is
+// upgrade without the user having to touch a link first. Also re-syncs when a profile is
 // renamed, since that name can be a widget label.
 export function syncWeatherWidgets(): Promise<void> {
-  const logins = recentLogins()
-  if (logins) watch(logins, () => void syncWeatherInstances(store.value, connectionLabels()), { deep: true })
-  return syncWeatherInstances(store.value, connectionLabels())
+  watch(useProfiles().xmppProfiles, () => void syncWeatherInstances(store.value, profileLabels()))
+  return syncWeatherInstances(store.value, profileLabels())
 }
 
-// Domain-guessed defaults, confirmed against real fleet deployments (see the design doc's
+const SERVICE_LABELS: Record<string, string> = { portal: 'Portal', admin: 'Web Admin', weather: 'Weather' }
+
+function serviceLink({ type, url }: SiteService): LinkedApp {
+  return {
+    label: SERVICE_LABELS[type] ?? type,
+    url,
+    icon: new URL('/favicon.ico', url).href,
+    kind: type === 'weather' ? 'weather' : 'other',
+  }
+}
+
+// From the site file if there is one. Otherwise domain-guessed defaults, confirmed against real fleet deployments (see the design doc's
 // "Extended" section) — pre-filled, never silently trusted: the user sees and can edit/delete
 // every one of these like any other entry the moment they're seeded.
 function seedDefaults(bareJid: string, domain: string): void {
+  const services = useSites().getSite(domain).site?.services ?? []
+  if (services.length) {
+    persist(bareJid, services.map(serviceLink))
+    return
+  }
   persist(bareJid, [
     { label: 'Weather', url: `https://weather.${domain}`, icon: `https://weather.${domain}/favicon.ico`, kind: 'weather' },
     { label: 'Portal', url: `https://observe.${domain}`, icon: `https://observe.${domain}/favicon.ico`, kind: 'other' },
@@ -110,7 +124,7 @@ export function useLinkedApps() {
   const bareJid = computed(() => (jid.value ? (Strophe.getBareJidFromJid(jid.value) ?? '') : ''))
 
   // First time this account's ever been seen (no stored entry at all, not even an empty array
-  // from a user who deleted everything) — seed the three known defaults. A watcher, not a
+  // from a user who deleted everything) — seed the defaults. A watcher, not a
   // side effect inside the computed below, so `linkedApps` stays a pure read of `store`.
   watch(
     bareJid,

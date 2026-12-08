@@ -23,7 +23,11 @@ Living architecture/design docs, one per feature or subsystem. Kept around after
 - [embedded-app-auth.md](embedded-app-auth.md) — reaching web-admin/portal/weather from this app:
   plain external links (full app switch, real Safari/Chrome cookie jar), no in-app overlay/plugin
   needed — see the doc's "Revised" section for why the simpler answer turned out to be correct, not
-  just easier. *proposed*, issue #48 — pipeline excluded, follows later
+  just easier. *proposed*, issue #48 — pipeline excluded, follows later. Partly superseded by
+  `integrated-site-services.md`
+- [integrated-site-services.md](integrated-site-services.md) — web-admin and portal features
+  inside this app (web and phone), Keycloak login next to XMPP, sites by subdomain convention.
+  *proposed (brainstorming)*
 - [background-foreground-reconnect.md](background-foreground-reconnect.md) — reconnect
   automatically on any connection drop (not just backgrounding) using stored credentials, plus
   `@capacitor/app` lifecycle awareness to catch a dead socket on foreground resume.

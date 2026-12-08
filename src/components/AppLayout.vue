@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Strophe } from 'strophe.js'
+import { useProfiles } from '@/composables/useProfiles'
 import { useXmpp } from '@/composables/useXmpp'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useLinkedApps } from '@/composables/useLinkedApps'
@@ -9,7 +10,8 @@ import { widgetsForModule } from '@/moduleWidgets'
 
 const router = useRouter()
 const route = useRoute()
-const { jid, disconnect, modules, recentLogins } = useXmpp()
+const { jid, disconnect, modules } = useXmpp()
+const { findByJid } = useProfiles()
 const { isCompact } = useBreakpoint()
 const { linkedApps } = useLinkedApps()
 // Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
@@ -62,12 +64,12 @@ function goBack() {
 const appVersion = __APP_VERSION__
 
 // Shown in both shells' header so it's always visible which server/account this
-// session is talking to — see issue #52. Prefers the user's own connection label
-// (set in Connections/Edit Connection) over the bare domain, since that's the name
-// the user actually chose to recognize this connection by.
+// session is talking to — see issue #52. Prefers the user's own profile label
+// (set in Profiles/Edit profile) over the bare domain, since that's the name
+// the user actually chose to recognize this profile by.
 const serverLabel = computed(() => {
   if (!jid.value) return ''
-  const label = recentLogins.value.find((entry) => entry.jid === jid.value)?.label
+  const label = findByJid(jid.value)?.label
   return label || Strophe.getDomainFromJid(jid.value) || ''
 })
 </script>

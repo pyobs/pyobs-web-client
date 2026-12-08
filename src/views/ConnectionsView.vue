@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
-import { useXmpp } from '@/composables/useXmpp'
+import { useProfiles } from '@/composables/useProfiles'
+import { useSites } from '@/composables/useSites'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 
-// Offline-usable app start screen: saved JIDs (recentLogins, addable without
+// "Profiles", the offline-usable app start screen: saved profiles (addable without
 // ever connecting), each showing whether a password is remembered. Editing
-// a connection's server/VFS settings moved to EditConnectionView.vue (see
+// a profile's server/VFS settings moved to EditConnectionView.vue (see
 // mobile-first-redesign.md's Connections mockup) — this screen just lists
 // and adds/removes.
 
 const emit = defineEmits<{ connect: [jid: string]; edit: [jid: string] }>()
 
-const { recentLogins, rememberLogin, forgetLogin } = useXmpp()
-const { getPassword, setPassword, removePassword } = useCredentialStore()
+const { xmppProfiles, saveXmppProfile } = useProfiles()
+const { getPassword, setPassword } = useCredentialStore()
+const { getSite, refreshSite, ensureSite } = useSites()
 
 const appVersion = __APP_VERSION__
 
@@ -28,33 +30,37 @@ const canRememberPassword = Capacitor.isNativePlatform()
 
 async function refreshPasswordFlags() {
   const flags = await Promise.all(
-    recentLogins.value.map(async (entry) => [entry.jid, (await getPassword(bareJidOf(entry.jid))) !== null] as const),
+    xmppProfiles.value.map(
+      async ({ xmpp }) => [xmpp.jid, (await getPassword(bareJidOf(xmpp.jid))) !== null] as const,
+    ),
   )
   jidsWithSavedPassword.value = new Set(flags.filter(([, has]) => has).map(([j]) => j))
 }
 
-watch(recentLogins, refreshPasswordFlags, { immediate: true })
+watch(xmppProfiles, refreshPasswordFlags, { immediate: true })
 
 function connectTo(jid: string) {
   emit('connect', jid)
 }
 
-function editConnection(jid: string) {
+function editProfile(jid: string) {
   emit('edit', jid)
-}
-
-// Removing a connection from this list (not from EditConnectionView's
-// explicit "Remove connection") also drops its stored password — leaving
-// an orphaned secret around for a JID no longer listed isn't a good default.
-function removeConnection(jid: string) {
-  forgetLogin(jid)
-  removePassword(bareJidOf(jid))
 }
 
 const showAddSheet = ref(false)
 const newJid = ref('')
 const newLabel = ref('')
 const newPassword = ref('')
+
+function domainOf(jid: string): string {
+  return jid.includes('@') ? (Strophe.getDomainFromJid(jid.trim()) ?? '') : ''
+}
+const newSite = computed(() => getSite(domainOf(newJid.value)).site)
+
+// On leaving the field, not on every keystroke.
+function loadNewSite() {
+  void refreshSite(domainOf(newJid.value))
+}
 
 function openAddSheet() {
   newJid.value = ''
@@ -66,7 +72,8 @@ function openAddSheet() {
 async function confirmAdd() {
   const j = newJid.value.trim()
   if (!j) return
-  rememberLogin(j, newLabel.value.trim() || undefined)
+  await ensureSite(domainOf(j))
+  saveXmppProfile(j, newLabel.value.trim() || getSite(domainOf(j)).site?.name)
   if (newPassword.value) {
     await setPassword(bareJidOf(j), newPassword.value)
     await refreshPasswordFlags()
@@ -80,40 +87,40 @@ async function confirmAdd() {
     <div class="d-flex flex-column align-items-center gap-2 mb-4">
       <img src="/pyobs-logo-dark.gif" alt="pyobs" style="height:30px" />
       <div class="text-muted text-center" style="font-size:0.8rem">
-        Saved connections work offline — add, edit, or remove them without a live server.
+        Profiles work offline — add, edit, or remove them without a live server.
       </div>
     </div>
 
     <div class="text-muted mb-2" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:.06em">
-      Saved connections
+      Profiles
     </div>
 
-    <p v-if="recentLogins.length === 0" class="text-muted" style="font-size:0.85rem">
+    <p v-if="xmppProfiles.length === 0" class="text-muted" style="font-size:0.85rem">
       <i class="bi bi-info-circle me-1"></i>
-      No saved connections yet.
+      No profiles yet.
     </p>
 
     <div
-      v-for="entry in recentLogins"
-      :key="entry.jid"
+      v-for="entry in xmppProfiles"
+      :key="entry.id"
       class="rounded-3 mb-2"
       style="background-color:#1a1d21; border:1px solid #2d3035"
     >
-      <div class="d-flex align-items-center gap-2" style="min-height:64px; padding:14px 8px 14px 16px; cursor:pointer" @click="connectTo(entry.jid)">
+      <div class="d-flex align-items-center gap-2" style="min-height:64px; padding:14px 8px 14px 16px; cursor:pointer" @click="connectTo(entry.xmpp.jid)">
         <div class="flex-grow-1 text-break" style="min-width:0">
-          <div class="text-light fw-semibold text-truncate" style="font-size:0.98rem">{{ entry.label || entry.jid }}</div>
-          <div v-if="entry.label" class="text-muted text-truncate" style="font-size:0.78rem">{{ entry.jid }}</div>
-          <div class="d-flex align-items-center gap-1" style="font-size:0.78rem" :class="jidsWithSavedPassword.has(entry.jid) ? 'text-info' : 'text-muted'">
-            <i v-if="jidsWithSavedPassword.has(entry.jid)" class="bi bi-lock-fill"></i>
-            {{ jidsWithSavedPassword.has(entry.jid) ? 'Password saved' : 'No saved password' }}
+          <div class="text-light fw-semibold text-truncate" style="font-size:0.98rem">{{ entry.label || entry.xmpp.jid }}</div>
+          <div v-if="entry.label" class="text-muted text-truncate" style="font-size:0.78rem">{{ entry.xmpp.jid }}</div>
+          <div class="d-flex align-items-center gap-1" style="font-size:0.78rem" :class="jidsWithSavedPassword.has(entry.xmpp.jid) ? 'text-info' : 'text-muted'">
+            <i v-if="jidsWithSavedPassword.has(entry.xmpp.jid)" class="bi bi-lock-fill"></i>
+            {{ jidsWithSavedPassword.has(entry.xmpp.jid) ? 'Password saved' : 'No saved password' }}
           </div>
         </div>
         <button
           type="button"
           class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0"
           style="width:40px; height:40px; color:#8b929a"
-          title="Edit connection"
-          @click.stop="editConnection(entry.jid)"
+          title="Edit profile"
+          @click.stop="editProfile(entry.xmpp.jid)"
         >
           <i class="bi bi-three-dots"></i>
         </button>
@@ -121,26 +128,26 @@ async function confirmAdd() {
     </div>
 
     <p class="text-muted mt-2" style="font-size:0.75rem">
-      Tap a connection to sign in. Use ⋯ to edit its server/VFS settings or remove it.
+      Tap a profile to sign in. Use ⋯ to edit its server/VFS settings or remove it.
     </p>
 
     <!-- Kept as a fallback next to the list itself (not just the FAB) since
          a plain link is easier to find without touch-target guessing. -->
     <button type="button" class="btn btn-link btn-sm text-muted p-0" style="font-size:0.8rem" @click="openAddSheet">
-      <i class="bi bi-plus-lg me-1"></i>Add a connection
+      <i class="bi bi-plus-lg me-1"></i>Add a profile
     </button>
 
     <button
       type="button"
       class="d-flex align-items-center justify-content-center"
       style="position:fixed; right:20px; bottom:max(28px, env(safe-area-inset-bottom)); width:56px; height:56px; border-radius:28px; background:#0d6efd; color:#fff; border:none; box-shadow:0 6px 16px rgba(0,0,0,0.35)"
-      aria-label="Add a connection"
+      aria-label="Add a profile"
       @click="openAddSheet"
     >
       <i class="bi bi-plus-lg" style="font-size:1.4rem"></i>
     </button>
 
-    <!-- Add-connection sheet -->
+    <!-- Add-profile sheet -->
     <div
       v-if="showAddSheet"
       style="position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:flex-end; z-index:20"
@@ -148,20 +155,26 @@ async function confirmAdd() {
     >
       <div class="w-100 p-4" style="background:#1a1d21; padding-bottom:calc(1.5rem + env(safe-area-inset-bottom)); border:1px solid #2d3035; border-top-left-radius:20px; border-top-right-radius:20px">
         <div class="mx-auto mb-3" style="width:36px; height:4px; border-radius:2px; background:#495057"></div>
-        <div class="text-light fw-semibold text-center mb-3" style="font-size:1.05rem">New connection</div>
+        <div class="text-light fw-semibold text-center mb-3" style="font-size:1.05rem">New profile</div>
         <label class="form-label text-muted" style="font-size:0.78rem">XMPP JID</label>
         <input
           v-model="newJid"
           type="text"
           class="form-control bg-dark border-secondary text-light mb-2"
           placeholder="user@xmpp.example.com"
+          @change="loadNewSite"
         />
+        <p v-if="newSite" class="text-info mb-2" style="font-size:0.72rem">
+          <i class="bi bi-check-circle me-1"></i>
+          Found {{ newSite.name || 'site information' }}
+          <span v-if="newSite.services.length">({{ newSite.services.map((s) => s.type).join(', ') }})</span>
+        </p>
         <label class="form-label text-muted" style="font-size:0.78rem">Label <span class="text-secondary">(optional)</span></label>
         <input
           v-model="newLabel"
           type="text"
           class="form-control bg-dark border-secondary text-light mb-2"
-          placeholder="e.g. My Telescope"
+          :placeholder="newSite?.name || 'e.g. My Telescope'"
         />
         <template v-if="canRememberPassword">
           <label class="form-label text-muted" style="font-size:0.78rem">Password <span class="text-secondary">(optional)</span></label>
