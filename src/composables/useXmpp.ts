@@ -16,6 +16,7 @@ import {
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useProfiles } from '@/composables/useProfiles'
 import { useSites } from '@/composables/useSites'
+import { discoInfoReply, NS_DISCO_INFO } from '@/utils/discoInfo'
 
 export type XmppStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
@@ -53,7 +54,6 @@ export type PyobsEvent = {
   data: Record<string, unknown>
 }
 
-const NS_DISCO_INFO = 'http://jabber.org/protocol/disco#info'
 const NS_PUBSUB = 'http://jabber.org/protocol/pubsub'
 const NS_PUBSUB_EVENT = 'http://jabber.org/protocol/pubsub#event'
 const NS_RPC = 'jabber:iq:rpc'
@@ -696,6 +696,17 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
         // server's roster-presence flood is captured on arrival
         connection!.addHandler(handlePresence, '', 'presence', '')
         connection!.addHandler(handlePubsubMessage, NS_PUBSUB_EVENT, 'message', '')
+        // Also before the initial presence: modules ask as soon as they see us.
+        const answering = connection!
+        answering.addHandler(
+          (request) => {
+            answering.send(discoInfoReply(request))
+            return true
+          },
+          NS_DISCO_INFO,
+          'iq',
+          'get',
+        )
         connection!.send($pres())
         probeRosterPresence()
         resolve()
