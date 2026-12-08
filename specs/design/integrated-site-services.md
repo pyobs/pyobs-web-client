@@ -259,13 +259,30 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
 
 ## Order
 
-1. Prototype: Keycloak login on Android, iOS and web, one bearer call to the portal.
-2. Router and session model: site, two optional sessions, `needs` on routes. XMPP-only unchanged.
-3. web-admin: bearer auth, roles, host per request, audit log. Then status, start/stop, logs in
-   the app.
-4. Portal: tasks and observations, then the editor.
-5. Hub: site cards, cross-site lists, then copy/move of tasks.
-6. iOS build and distribution.
+Thin vertical slices, server and client together, each released when done. Not all client
+features first: they would be built against APIs that don't exist yet.
+
+1. **Keycloak prototype: login plus the portal's task list, read-only.** The portal already accepts
+   Keycloak bearer tokens (`KeycloakAuthentication` in its `REST_FRAMEWORK`), so only Keycloak
+   config is needed (`pyobs-app` client, audience). Answers the risky questions first: OIDC plugin,
+   custom-scheme redirect, web token handling, iOS.
+2. **Profiles and router refactor, in parallel.** Needs nothing from the servers, can be released
+   on its own, XMPP-only unchanged. Biggest client change (touches every route), so early and with
+   Playwright fixtures for XMPP-only.
+3. **`pyobs.json` for our sites.** Static file, so profiles use discovery from the start.
+4. **web-admin, server first:** bearer auth, roles, host per request, audit log. Then status,
+   start/stop, logs in the client.
+5. **Hub cards**, once two services per site are available. Then cross-site lists, then
+   copy/move of tasks.
+6. **Portal editor**, the biggest piece, once the basics stand.
+7. **iOS build and distribution**, whenever the prototype in step 1 has shown it works.
+
+**Release logic:** capability detection means server and client don't need to be released
+together. A site with an old web-admin just doesn't show the admin features.
+
+**Retiring the Django UIs:** per page, only after the new screen has been in use for a while.
+web-admin's desktop-only parts (config, ACL, git, packages, XMPP users) stay, maybe for good.
+Portal pages for observers can go once the observer web build covers them.
 
 ## Open questions
 
