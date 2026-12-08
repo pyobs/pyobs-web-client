@@ -19,7 +19,6 @@ import { secureStateStore } from '@/utils/secureStateStore'
 // Never log or rethrow raw errors from oidc-client-ts: ErrorResponse.form holds the request body,
 // including the refresh token.
 
-const NATIVE_REDIRECT_URI = 'org.pyobs.app:/callback'
 const EXPIRY_MARGIN_SECONDS = 30
 
 export type KeycloakStatus = 'loading' | 'signedOut' | 'signedIn'
@@ -28,7 +27,7 @@ const status = ref<KeycloakStatus>('loading')
 const username = ref('')
 const error = ref('')
 
-let manager: UserManager | null = null
+let manager: Promise<UserManager> | null = null
 let initialized: Promise<void> | null = null
 let refreshing: Promise<User | null> | null = null
 
@@ -53,11 +52,20 @@ function webRedirectUri(): string {
   return new URL(`${import.meta.env.BASE_URL}keycloak`, window.location.origin).href
 }
 
-function getManager(): UserManager {
-  if (manager) return manager
+// From the running app, since debug builds have their own ID (org.pyobs.app.dev).
+async function nativeRedirectUri(): Promise<string> {
+  return `${(await App.getInfo()).id}:/callback`
+}
+
+function getManager(): Promise<UserManager> {
+  manager ??= createManager()
+  return manager
+}
+
+async function createManager(): Promise<UserManager> {
   const native = Capacitor.isNativePlatform()
-  const redirectUri = native ? NATIVE_REDIRECT_URI : webRedirectUri()
-  manager = new UserManager(
+  const redirectUri = native ? await nativeRedirectUri() : webRedirectUri()
+  return new UserManager(
     {
       authority: keycloakIssuer,
       client_id: keycloakClientId,
@@ -76,7 +84,6 @@ function getManager(): UserManager {
     },
     native ? browserNavigator : undefined,
   )
-  return manager
 }
 
 function describe(e: unknown): string {
@@ -96,17 +103,17 @@ function isSigninResponse(url: string): boolean {
 
 async function finishSignin(url: string): Promise<void> {
   try {
-    setUser(await getManager().signinRedirectCallback(url))
+    setUser(await (await getManager()).signinRedirectCallback(url))
     error.value = ''
   } catch (e) {
     // login_required is the normal answer to a silent attempt without a Keycloak session.
     if (!(e instanceof ErrorResponse && e.error === 'login_required')) error.value = describe(e)
-    setUser(await getManager().getUser())
+    setUser(await (await getManager()).getUser())
   }
 }
 
 async function onAppUrlOpen(url: string): Promise<void> {
-  if (!url.startsWith(NATIVE_REDIRECT_URI)) return
+  if (!url.startsWith(await nativeRedirectUri())) return
   void Browser.close().catch(() => {}) // no-op on Android, the redirect already closed the tab
   // Anything else on this URL is the return from logout, which needs no handling.
   if (isSigninResponse(url)) await finishSignin(url)
@@ -115,7 +122,7 @@ async function onAppUrlOpen(url: string): Promise<void> {
 async function initializeNative(): Promise<void> {
   // Load before listening: on a cold start the retained redirect event fires right away, and its
   // result must not be overwritten by an older read.
-  setUser(await getManager().getUser())
+  setUser(await (await getManager()).getUser())
   await App.addListener('appUrlOpen', ({ url }) => void onAppUrlOpen(url))
 }
 
@@ -126,18 +133,20 @@ async function initializeWeb(): Promise<void> {
     window.history.replaceState(window.history.state, '', window.location.pathname)
     return
   }
-  const user = await getManager().getUser()
+  const user = await (await getManager()).getUser()
   if (user) setUser(user)
   // Tokens don't survive a reload: ask Keycloak for new ones, using its SSO cookie. This leaves
   // the page and comes back to it with a signin response.
-  else await getManager().signinRedirect({ prompt: 'none' })
+  else await (await getManager()).signinRedirect({ prompt: 'none' })
 }
 
 export function useKeycloak() {
   function initialize(): Promise<void> {
     initialized ??= (async () => {
       try {
-        void getManager().clearStaleState().catch(() => {})
+        void getManager()
+          .then((m) => m.clearStaleState())
+          .catch(() => {})
         await (Capacitor.isNativePlatform() ? initializeNative() : initializeWeb())
       } catch (e) {
         error.value = describe(e)
@@ -150,7 +159,7 @@ export function useKeycloak() {
   async function login(): Promise<void> {
     error.value = ''
     try {
-      await getManager().signinRedirect()
+      await (await getManager()).signinRedirect()
     } catch (e) {
       error.value = describe(e)
     }
@@ -160,29 +169,29 @@ export function useKeycloak() {
     error.value = ''
     await refreshing?.catch(() => {})
     try {
-      await getManager().signoutRedirect()
+      await (await getManager()).signoutRedirect()
     } catch (e) {
       // Revocation or discovery failed (offline?). Forget the tokens locally anyway.
       error.value = describe(e)
-      await getManager().removeUser()
+      await (await getManager()).removeUser()
     }
     setUser(null)
   }
 
   // A valid access token, refreshed if needed. null means "log in again".
   async function accessToken(): Promise<string | null> {
-    const user = await getManager().getUser()
+    const user = await (await getManager()).getUser()
     if (user && (user.expires_in === undefined || user.expires_in > EXPIRY_MARGIN_SECONDS)) {
       return user.access_token
     }
     if (!user?.refresh_token) {
-      if (user) await getManager().removeUser()
+      if (user) await (await getManager()).removeUser()
       setUser(null)
       return null
     }
     // One refresh at a time: parallel ones would use the same refresh token.
     refreshing ??= getManager()
-      .signinSilent()
+      .then((m) => m.signinSilent())
       .finally(() => {
         refreshing = null
       })
@@ -192,7 +201,7 @@ export function useKeycloak() {
       return next?.access_token ?? null
     } catch (e) {
       if (e instanceof ErrorResponse && e.error === 'invalid_grant') {
-        await getManager().removeUser()
+        await (await getManager()).removeUser()
         setUser(null)
         return null
       }

@@ -112,6 +112,14 @@ Upload `android/app/build/outputs/bundle/release/app-release.aab` in the Play Co
 App Signing enabled. Every upload needs a higher `versionCode`, i.e. a new version in
 `package.json`. Without the properties the bundle is unsigned and Play rejects it.
 
+## Debug builds
+
+Local debug builds are a second app, `org.pyobs.app.dev` ("pyobs Dev"), so they can be installed
+next to the Play Store version. They need their own entry in Firebase
+(`android/app/google-services.json`) and `org.pyobs.app.dev:/callback` as a redirect URI of the
+Keycloak client. The GitHub release APK is built with `-PPYOBS_NO_DEV_SUFFIX` and stays
+`org.pyobs.app`.
+
 ## Notes and gotchas
 
 - **`release: published` doesn't fire from a tag push.** `release.yml` publishes via the default

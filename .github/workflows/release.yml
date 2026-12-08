@@ -58,7 +58,9 @@ jobs:
             gradle-${{ runner.os }}-
 
       - working-directory: android
-        run: ./gradlew assembleDebug
+        # No ".dev" suffix: GitHub APK users keep updating org.pyobs.app until the Play Store
+        # version is public.
+        run: ./gradlew assembleDebug -PPYOBS_NO_DEV_SUFFIX
 
       - uses: softprops/action-gh-release@v2
         with:
