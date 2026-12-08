@@ -8,7 +8,8 @@ date: 2026-12-08
 The app needs a Keycloak login on Android and on the web (iOS later): system browser, no WebView,
 authorization code flow with PKCE, refresh tokens in encrypted storage, Capacitor 8.
 Survey of `specs/plans/2026-12-08-keycloak-login-prototype.md`, step 1. Checked against the npm
-registry and the sources on 2026-12-08. Nothing has been installed or run yet.
+registry and the sources on 2026-12-08, before anything was installed. The prototype confirmed the
+choice on Android and web the same day.
 
 ## Considered Options
 

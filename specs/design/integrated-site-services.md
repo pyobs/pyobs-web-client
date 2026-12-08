@@ -1,6 +1,7 @@
 # Integrated site services: web-admin and portal inside the web client
 
-Status: proposed (brainstorming, 2026-12-07). Nothing decided for implementation yet.
+Status: proposed (2026-12-07). Step 1 of "Order" (Keycloak prototype) done on 2026-12-08, nothing
+else decided for implementation yet.
 
 Repos: pyobs-web-client, pyobs-web-admin, pyobs-portal, pyobs-auth
 
@@ -148,9 +149,23 @@ profile is what this user does with it:
   Universal Links would need every site domain declared at build time, which doesn't work with one
   domain per site. PKCE makes an intercepted code useless.
 - **Web:** PKCE redirect, tokens in memory only, silent re-login through Keycloak's SSO cookie after
-  a reload. No refresh token in `localStorage`.
+  a reload. No refresh token in `localStorage`. Only try this if the user has logged in with
+  Keycloak before: it leaves the page, which XMPP-only users must not see. (The prototype always
+  tries it.)
 - **Calls to the backends** with a bearer token. On the phone via CapacitorHttp (no CORS). For the
   web build, each backend needs CORS for `https://app.<domain>`.
+
+**Prototype results (2026-12-08)**, against the IAG50 portal:
+
+- Works on Android and on the web: login, bearer call, login kept after app restart or page reload,
+  logout. Token refresh checked on Android. A user outside the portal's group gets
+  "401: not authorized". iOS not tried.
+- Keycloak config needed for `pyobs-app`: audience mapper for the portal's client, `groups` scope,
+  "Full scope allowed" (the portal derives admin rights from the token's roles on every request).
+- Keycloak admins got 403 on the portal's user and project admin API, with or without this app.
+  Fixed in pyobs-portal 2.8.16, which is the minimum for admin features there.
+- The core of the code is kept as base (`useKeycloak`, secure token store, Android intent filter,
+  unit tests). The `/keycloak` page and `.env.keycloak` go once profiles and discovery replace them.
 
 ### Roles
 
@@ -265,7 +280,8 @@ Plans for steps 1 to 3: `specs/plans/2026-12-08-keycloak-login-prototype.md`,
 Thin vertical slices, server and client together, each released when done. Not all client
 features first: they would be built against APIs that don't exist yet.
 
-1. **Keycloak prototype: login plus the portal's task list, read-only.** The portal already accepts
+1. **Keycloak prototype: login plus the portal's task list, read-only.** (Done 2026-12-08, iOS
+   not tried.) The portal already accepts
    Keycloak bearer tokens (`KeycloakAuthentication` in its `REST_FRAMEWORK`), so only Keycloak
    config is needed (`pyobs-app` client, audience). Answers the risky questions first: OIDC on Capacitor,
    custom-scheme redirect, web token handling, iOS.
@@ -305,4 +321,4 @@ Portal pages for observers can go once the observer web build covers them.
   sites are (decides whether "move task" is realistic or "copy and adjust" is the norm).
 - Pinned Keycloak issuer: refuse or warn on a different one, and how sites run by others with
   their own Keycloak fit in.
-- Logout: does logging out of the app end the Keycloak session?
+- Logout: should logging out of the app end the Keycloak session? The prototype does.
