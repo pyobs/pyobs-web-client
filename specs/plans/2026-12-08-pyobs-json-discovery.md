@@ -1,6 +1,8 @@
 # Plan: Site discovery via `pyobs.json`
 
-Status: client implemented and IAG50 file deployed 2026-12-08, not yet tried on the web or Android.
+Status: done for IAG50 (2026-12-08). Checked on Android with an existing profile: services listed,
+connected through the file's WebSocket URL (port override cleared for the test). Not tried: adding
+a profile on Android, the web build against the real file.
 
 Repos: pyobs-web-client (client), monet fleet config (`~/monet/config`, IAG50 nginx)
 

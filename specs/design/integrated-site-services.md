@@ -1,7 +1,7 @@
 # Integrated site services: web-admin and portal inside the web client
 
-Status: proposed (2026-12-07). Step 1 of "Order" (Keycloak prototype) done on 2026-12-08, nothing
-else decided for implementation yet.
+Status: proposed (2026-12-07). Steps 1 to 3 of "Order" done on 2026-12-08, nothing else decided for
+implementation yet.
 
 Repos: pyobs-web-client, pyobs-web-admin, pyobs-portal, pyobs-auth
 
@@ -288,7 +288,8 @@ features first: they would be built against APIs that don't exist yet.
 2. **Profiles and router refactor, in parallel.** Needs nothing from the servers, can be released
    on its own, XMPP-only unchanged. Biggest client change (touches every route), so early and with
    Playwright fixtures for XMPP-only.
-3. **`pyobs.json` for our sites.** Static file, so profiles use discovery from the start.
+3. **`pyobs.json` for our sites.** Static file, so profiles use discovery from the start. (Client and IAG50 done
+   2026-12-08, the MONET sites have no file yet.)
 4. **web-admin, server first:** bearer auth, roles, host per request, audit log. Then status,
    start/stop, logs in the client.
 5. **Hub cards**, once two services per site are available. Then cross-site lists, then
