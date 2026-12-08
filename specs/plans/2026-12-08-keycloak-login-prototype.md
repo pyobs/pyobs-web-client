@@ -1,6 +1,6 @@
 # Plan: Keycloak login prototype (Android and web, portal task list)
 
-Status: done except the long idle check (2026-12-08).
+Status: done (2026-12-08).
 
 Repos: pyobs-web-client (code), central Keycloak (`pyobs` realm, config only)
 
@@ -100,7 +100,10 @@ Android, 2026-12-08: cancel, login with task list, restart, logout and normal XM
 Token refresh works too.
 
 Web, 2026-12-08: login, task list (empty, IAG50 has no tasks yet), reload and logout work. A user
-outside the group gets "401: not authorized" from the portal. Still open: long idle.
+outside the group gets "401: not authorized" from the portal.
+
+Long idle on Android, 2026-12-08: still logged in after a pause of under an hour. Days or weeks not
+tried.
 
 ## Outcome
 
@@ -113,6 +116,6 @@ outside the group gets "401: not authorized" from the portal. Still open: long i
 
 ## Open
 
-- Long idle on Android: still logged in after a long pause.
+- Does the phone login survive days or weeks (Keycloak's offline session limits)?
 - Keycloak access/refresh token lifetimes for the app client.
 - iOS.

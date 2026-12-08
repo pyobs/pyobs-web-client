@@ -158,7 +158,7 @@ profile is what this user does with it:
 **Prototype results (2026-12-08)**, against the IAG50 portal:
 
 - Works on Android and on the web: login, bearer call, login kept after app restart or page reload,
-  logout. Token refresh checked on Android. A user outside the portal's group gets
+  logout. Token refresh and a pause of under an hour checked on Android. A user outside the portal's group gets
   "401: not authorized". iOS not tried.
 - Keycloak config needed for `pyobs-app`: audience mapper for the portal's client, `groups` scope,
   "Full scope allowed" (the portal derives admin rights from the token's roles on every request).
