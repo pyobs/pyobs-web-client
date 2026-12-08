@@ -100,6 +100,24 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 - **Drift:** generate the file from the same deploy config as the services (e.g. the topology in
   `pyobs-iag50`), not by hand.
 
+### Profiles
+
+Saved XMPP logins become profiles. A site is what discovery finds (the same for everyone), a
+profile is what this user does with it:
+
+- Site (from `pyobs.json`, refreshed regularly): domain, name, XMPP WebSocket URL, Keycloak issuer,
+  services.
+- Profile (stored on the device): which site, which services are used (XMPP yes/no, portal/admin/…
+  shown or hidden), XMPP JID and password if XMPP is used, a label (e.g. "IAG50 (operator)").
+- Usually one profile per site, but more are possible (e.g. a personal and a shared operator
+  account on the same site; today's saved logins are keyed by JID, not domain).
+- Keycloak is app-wide, not per profile: one login for all sites. The profile only says whether its
+  site's Keycloak services are used. What's actually visible is decided by the roles.
+- Adding a profile: enter a domain or JID, the app loads `pyobs.json`, everything enabled by
+  default, the user unchecks what they don't need. Only the XMPP login is asked right away; Keycloak
+  on first use.
+- Old saved connections become profiles without a site file: XMPP only.
+
 ## Logins
 
 - **Two independent sessions per site**, each optional:
@@ -162,6 +180,46 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 - The shared admin/password login is the weakest point once `admin.<domain>` is reachable from
   outside with per-user roles. Restrict to localhost or remove.
 
+## Hub
+
+One app for all telescopes: views across several sites at once. Only the client side; a network
+portal (one scheduler for all telescopes) is a different topic and not part of this doc.
+
+- **Hub as home screen:** one card per site. Tapping a card opens that site's context (roughly
+  today's app).
+- **Profiles can be included in the hub or not**, all by default.
+- **Site card** (all via REST with the Keycloak token, no XMPP):
+  - weather good/bad (weather)
+  - module health, e.g. "12 running, 1 crashed" (web-admin)
+  - current or next observation (portal)
+  - roof state, if there's a REST source for it (otherwise only via XMPP)
+  - local time and day/night, since sites are in different time zones
+- **XMPP stays one connection at a time.** `useXmpp` is a singleton, and the hub doesn't need XMPP.
+  It connects when entering a site's context. Saves battery and data too.
+- **Cross-site lists:**
+  - tasks and observations from all portals, filterable by site
+  - logs and crashed modules from all web-admins ("what crashed tonight, anywhere")
+- **Copy/move a task between sites**, done by the client: read at A, validate against B's schemas
+  (`schema/…`, `validate_script/`), create at B, cancel at A. Not atomic; if the last step fails the
+  task exists twice, so the user confirms and sees the status of each step. Needs rights at both
+  sites. Since tasks carry telescope-specific settings (instruments, scripts, constraints), "move"
+  really means "translate": show what doesn't fit at B, let the user adjust in the editor against
+  B's schemas. "Copy as new task" may be the more honest default.
+- **Robustness:**
+  - one site down must not break the hub; each card shows its own error or age ("updated 5 min
+    ago")
+  - poll only what's visible, back off for sites that don't answer
+  - a card can be partly empty if the roles at that site don't allow more
+- **Push** stays with the `PushNotifier` module per site (pyobs-core, `IPushNotifications`, in
+  production since 2026-09-15, see `native-app-shell-capacitor.md`), not web-admin. It sees module
+  errors and log events directly over XMPP; web-admin only sees processes.
+  - Registration (`register_push_device`) goes over XMPP and persists server-side (JID + token), so
+    one XMPP connection per site is enough. Switching sites in the hub doesn't matter.
+  - Keycloak-only profiles (observers) never register, so they get no push. Fine for crash
+    alerts; only matters if observers should get e.g. "your observation is done" later.
+  - Nobody reports when `PushNotifier`, ejabberd or the host is down. web-admin (sees processes) or
+    a small separate watchdog could cover that. Not part of the hub.
+
 ## Backward compatibility
 
 - No discovery file: XMPP-only site, behaves like today.
@@ -206,7 +264,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 3. web-admin: bearer auth, roles, host per request, audit log. Then status, start/stop, logs in
    the app.
 4. Portal: tasks and observations, then the editor.
-5. iOS build and distribution.
+5. Hub: site cards, cross-site lists, then copy/move of tasks.
+6. iOS build and distribution.
 
 ## Open questions
 
@@ -216,12 +275,14 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 - Roles: exact group names for viewer/operator/admin per site, and how `pyobs_auth` checks roles per
   action.
 - ejabberd: can it accept Keycloak tokens (JWT auth), with which version.
-- Push: who sends "module crashed" or "roof closed" (web-admin hub, XMPP), and what
-  `usePushNotifications.ts` already covers.
+- Push: who reports when `PushNotifier`, ejabberd or the host is down (web-admin or a watchdog),
+  and whether observers without XMPP need push at all.
 - Phone UX of the task editor.
 - Where Keycloak runs, and how the realm is provisioned.
 - `pyobs.json`: final field names, who serves it on the bare domain, where it's generated from,
   and whether `xmpp.websocket` or XEP-0156 host-meta wins.
+- Hub: where the roof state comes from without XMPP, and how similar the instruments at the
+  sites are (decides whether "move task" is realistic or "copy and adjust" is the norm).
 - Pinned Keycloak issuer: refuse or warn on a different one, and how sites run by others with
   their own Keycloak fit in.
 - Logout: does logging out of the app end the Keycloak session?
