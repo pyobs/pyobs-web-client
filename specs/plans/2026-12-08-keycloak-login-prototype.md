@@ -1,6 +1,6 @@
 # Plan: Keycloak login prototype (Android and web, portal task list)
 
-Status: planned.
+Status: in progress (survey done 2026-12-08).
 
 Repos: pyobs-web-client (code), central Keycloak (`pyobs` realm, config only)
 
@@ -35,14 +35,18 @@ Candidates to check (names from memory, none verified):
 - `oidc-client-ts` for the web build
 - commercial options (e.g. Ionic's Auth Connect), for comparison only
 
-Result: a short ADR in `specs/adrs/` with the considered options and the choice.
+Result: `specs/adrs/0003-oidc-client-ts-with-official-capacitor-plugins.md`: `oidc-client-ts`,
+`@capacitor/browser` (this replaces the "not `@capacitor/browser`" requirement above, which only
+mattered for iOS cookie sharing), `@capacitor/app` and secure storage. No third-party auth plugin.
 
 ## 2. Keycloak config (together with Tim)
 
 - [ ] New public client `pyobs-app` in the `pyobs` realm: standard flow only, PKCE S256 required,
       no client secret.
 - [ ] Redirect URIs: the custom scheme (name to decide, e.g. `org.pyobs.app:/callback`) and the
-      dev server (`http://localhost:5173/*`). Web origins: the dev server.
+      dev server (`http://localhost:5173/*`). Web origins: the dev server and `https://localhost`
+      (Android app; token requests come from the WebView).
+- [ ] "Valid post logout redirect URIs": the same custom scheme and dev server.
 - [ ] `groups` client scope as default (the portal's `REQUIRED_GROUPS` check needs it, same as for
       `iag50srv-observe`).
 - [ ] Audience mapper adding `iag50srv-observe` to `aud`. `pyobs_auth` checks `aud` against the
@@ -63,8 +67,12 @@ Result: a short ADR in `specs/adrs/` with the considered options and the choice.
 
 - [ ] `useKeycloak` composable: `login()`, `logout()`, `accessToken()` (refreshes when needed),
       `status`.
-- [ ] Android: login via the chosen plugin, refresh token in secure storage
-      (`@aparajita/capacitor-secure-storage`), intent filter for the custom scheme.
+- [ ] Dependencies: `oidc-client-ts`, `@capacitor/browser@^8`.
+- [ ] Android: open the login with `@capacitor/browser`, handle the redirect via `@capacitor/app`'s
+      `appUrlOpen`, intent filter for the custom scheme.
+- [ ] `StateStore` for `oidc-client-ts` on top of `@aparajita/capacitor-secure-storage`.
+- [ ] `automaticSilentRenew: false`, refresh on demand. Never log raw auth errors (they can hold
+      the refresh token).
 - [ ] Web: PKCE redirect, tokens in memory only. After a reload, silent re-login through
       Keycloak's SSO cookie (`prompt=none` redirect).
 - [ ] Dev-only route showing the IAG50 portal's `GET /api/tasks/` with the bearer token, via
@@ -75,14 +83,15 @@ Result: a short ADR in `specs/adrs/` with the considered options and the choice.
 ## 5. Verify
 
 - [ ] Web (dev server): login, task list, reload keeps the login, logout.
-- [ ] Android on a real device: login, task list, app restart keeps the login.
+- [ ] Android on a real device: login, task list, app restart keeps the login. The Custom Tab is
+      gone after the redirect; closing it without logging in leaves a clean state.
 - [ ] Token refresh: list still loads after the access token expired.
 - [ ] Wrong user (not in the portal's group): clean error, no crash.
 - [ ] Unit tests for `useKeycloak` (token expiry, refresh, logout).
 
 ## Outcome
 
-- Findings into the design doc, plugin choice as ADR.
+- Findings into the design doc, ADR 0003 corrected if the setup doesn't work.
 - Decide: keep the code as base for the real implementation, or rewrite.
 
 ## Open

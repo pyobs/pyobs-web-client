@@ -141,9 +141,9 @@ profile is what this user does with it:
 
 - One central Keycloak run by Tim, one `pyobs` realm, one public client for the app (e.g.
   `pyobs-app`) with PKCE.
-- **Phone:** login in the system browser (Chrome Custom Tabs, `ASWebAuthenticationSession` on iOS),
-  never in the WebView (RFC 8252, and see `embedded-app-auth.md` on why `@capacitor/browser` is the
-  wrong tool on iOS). Refresh token in secure storage.
+- **Phone:** login in the system browser, never in the WebView (RFC 8252). `oidc-client-ts` with
+  `@capacitor/browser` (a Custom Tab on Android), refresh token in secure storage. See
+  `../adrs/0003-oidc-client-ts-with-official-capacitor-plugins.md`.
 - **Redirect back into the app:** custom URL scheme (e.g. `org.pyobs.app:/callback`). App Links /
   Universal Links would need every site domain declared at build time, which doesn't work with one
   domain per site. PKCE makes an intercepted code useless.
@@ -267,7 +267,7 @@ features first: they would be built against APIs that don't exist yet.
 
 1. **Keycloak prototype: login plus the portal's task list, read-only.** The portal already accepts
    Keycloak bearer tokens (`KeycloakAuthentication` in its `REST_FRAMEWORK`), so only Keycloak
-   config is needed (`pyobs-app` client, audience). Answers the risky questions first: OIDC plugin,
+   config is needed (`pyobs-app` client, audience). Answers the risky questions first: OIDC on Capacitor,
    custom-scheme redirect, web token handling, iOS.
 2. **Profiles and router refactor, in parallel.** Needs nothing from the servers, can be released
    on its own, XMPP-only unchanged. Biggest client change (touches every route), so early and with
@@ -289,8 +289,8 @@ Portal pages for observers can go once the observer web build covers them.
 
 ## Open questions
 
-- Which Capacitor plugin for OIDC with PKCE (Custom Tabs / `ASWebAuthenticationSession`), or a thin
-  native wrapper. Still open from `embedded-app-auth.md`.
+- iOS: is `SFSafariViewController` (what `@capacitor/browser` opens) good enough for the app's own
+  login, or is `ASWebAuthenticationSession` needed.
 - Token audience: one shared `AUDIENCE` or one audience mapper per backend.
 - Roles: exact group names for viewer/operator/admin per site, and how `pyobs_auth` checks roles per
   action.
