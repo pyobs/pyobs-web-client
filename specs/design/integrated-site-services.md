@@ -36,15 +36,69 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   Separate entries for operators (XMPP, admin, portal) and observers (portal only) from the same
   source, so observers never see telescope control.
 
+## Builds and layouts
+
+- **Two builds:** web (static, no Capacitor) and native (Capacitor). One native binary for phones
+  and tablets, on Android and iOS (iPhone and iPad in the same bundle).
+- **Tablets are used like a big phone.** No tablet build, no tablet mode.
+- **Layout by width**, as today with `useBreakpoint` (`isCompact` at 992 px). A tablet in portrait
+  gets the phone layout, in landscape the desktop layout.
+- **Touch target size by input type**, via `pointer: coarse`, independent of width. Today
+  `isCompact` mixes "narrow" and "touch", so a tablet in landscape gets mouse-sized buttons.
+- **Later, optional:** split views (list and detail) from around 768 px, for tablets and desktops
+  alike.
+- `specs/steering/mobile-and-desktop.md` needs a line saying that a touch device can have desktop
+  width.
+
 ## Sites
 
 - A site is one domain with subdomains: `observe.` (portal), `admin.` (web-admin), `weather.`, and
-  the XMPP domain itself. `useLinkedApps` already guesses these.
-- Discovery by convention. An optional `https://<domain>/.well-known/pyobs.json` only for what
-  can't be guessed or differs from the convention (e.g. a site without admin, minimum API
-  versions).
-- A user enters a JID or a domain, the app finds the rest. Guesses stay editable suggestions, same
-  as in `per-domain-websocket-config.md`.
+  the XMPP domain itself.
+- A user enters a JID or a domain, the app finds the rest.
+
+### Discovery: `https://<domain>/.well-known/pyobs.json`
+
+- **Our sites always have it, listing all services.** That's the normal path.
+- **Without the file:** XMPP-only site, as today. Guessing by convention (`useLinkedApps`,
+  `per-domain-websocket-config.md`) stays as fallback for sites run by others, as editable
+  suggestions.
+- **Content** (example, field names not final):
+
+  ```json
+  {
+    "version": 1,
+    "name": "IAG 50cm",
+    "xmpp": {
+      "domain": "iag50srv.astro.physik.uni-goettingen.de",
+      "websocket": "wss://iag50srv.astro.physik.uni-goettingen.de/ws"
+    },
+    "keycloak": {
+      "issuer": "https://<keycloak>/realms/pyobs",
+      "client_id": "pyobs-app",
+      "audience": "pyobs-api"
+    },
+    "services": [
+      { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
+      { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
+      { "type": "weather", "url": "https://weather.<domain>/" }
+    ]
+  }
+  ```
+
+  `version` is the file format. The app ignores fields it doesn't know. No secrets, the file is
+  public.
+- **`xmpp.websocket`** could replace the per-domain WebSocket guessing. XMPP has its own standard
+  for that (XEP-0156, `/.well-known/host-meta`) next to this file. Which one wins is open.
+- **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,
+  or ejabberd's static file serving (`mod_http_fileserver`, not checked).
+- **CORS:** the web build on `app.<domain>` fetches it cross-origin, so the file needs
+  `Access-Control-Allow-Origin: *`. Harmless, it's public. On the phone, CapacitorHttp avoids CORS.
+- **Trust:** the file decides where the app sends passwords and tokens. The app pins the central
+  Keycloak issuer as its own default and refuses (or at least warns about) a file naming a
+  different one. Otherwise whoever controls a domain's web server can send logins to a fake
+  Keycloak. HTTPS only, no HTTP fallback.
+- **Drift:** generate the file from the same deploy config as the services (e.g. the topology in
+  `pyobs-iag50`), not by hand.
 
 ## Logins
 
@@ -166,4 +220,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   `usePushNotifications.ts` already covers.
 - Phone UX of the task editor.
 - Where Keycloak runs, and how the realm is provisioned.
+- `pyobs.json`: final field names, who serves it on the bare domain, where it's generated from,
+  and whether `xmpp.websocket` or XEP-0156 host-meta wins.
+- Pinned Keycloak issuer: refuse or warn on a different one, and how sites run by others with
+  their own Keycloak fit in.
 - Logout: does logging out of the app end the Keycloak session?
