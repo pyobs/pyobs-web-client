@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import { useXmpp } from '@/composables/useXmpp'
+import { useProfiles } from '@/composables/useProfiles'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { keycloakConfigured } from '@/utils/keycloakConfig'
@@ -11,8 +12,9 @@ import ConnectionsView from '@/views/ConnectionsView.vue'
 import EditConnectionView from '@/views/EditConnectionView.vue'
 
 const router = useRouter()
-const { status, errorMessage, connect, recentLogins } = useXmpp()
-// The app opens on the Connections screen, not the login form — that's the
+const { status, errorMessage, connect } = useXmpp()
+const { xmppProfiles } = useProfiles()
+// The app opens on the Profiles screen, not the login form — that's the
 // actual offline-usable entry point; "Connect" on a saved profile is what
 // gets you to the password step below; "⋯" on a saved profile opens the
 // edit screen instead.
@@ -103,7 +105,7 @@ function pickRecentLogin(recentJid: string) {
   goToPassword()
 }
 
-// "Connect" on a saved profile in the Connections screen: if a password was
+// "Connect" on a saved profile in the Profiles screen: if a password was
 // remembered for it, skip straight to a connect attempt — that's the whole
 // point of remembering it. Otherwise prefill the JID and stop at the
 // password step like any other manual login.
@@ -146,11 +148,17 @@ async function handleLogin() {
 </script>
 
 <template>
-  <div
-    class="d-flex align-items-center justify-content-center vh-100"
-    style="background-color: #111316"
-  >
-    <div :style="{ width: '100%', maxWidth: screen === 'login' ? '360px' : '480px', padding: '0 1rem' }">
+  <!-- Centred by the child's auto margin, not align-items: that way a screen taller than the
+       window (editing a profile on a phone) scrolls instead of being cut off at the top. -->
+  <div class="d-flex vh-100 overflow-auto" style="background-color: #111316">
+    <div
+      class="m-auto"
+      :style="{
+        width: '100%',
+        maxWidth: screen === 'login' ? '360px' : '480px',
+        padding: 'calc(1rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom))',
+      }"
+    >
 
       <ConnectionsView
         v-if="screen === 'connections'"
@@ -194,26 +202,26 @@ async function handleLogin() {
           </div>
 
           <!-- Recent logins (step 1 only) -->
-          <div v-if="step === 'jid' && recentLogins.length" class="mb-3">
+          <div v-if="step === 'jid' && xmppProfiles.length" class="mb-3">
             <label class="form-label text-muted" style="font-size:0.8rem">Recent logins</label>
             <div class="d-flex flex-wrap gap-2">
               <button
-                v-for="entry in recentLogins"
-                :key="entry.jid"
+                v-for="entry in xmppProfiles"
+                :key="entry.id"
                 type="button"
                 class="btn btn-outline-secondary btn-sm lh-sm"
                 :disabled="loading"
-                @click="pickRecentLogin(entry.jid)"
+                @click="pickRecentLogin(entry.xmpp.jid)"
               >
-                <span>{{ entry.label || entry.jid }}</span>
-                <span v-if="entry.label" class="d-block text-secondary" style="font-size:0.7rem">{{ entry.jid }}</span>
+                <span>{{ entry.label || entry.xmpp.jid }}</span>
+                <span v-if="entry.label" class="d-block text-secondary" style="font-size:0.7rem">{{ entry.xmpp.jid }}</span>
               </button>
             </div>
           </div>
 
           <div v-if="step === 'jid'" class="mb-3 text-end">
             <button type="button" class="btn btn-link btn-sm p-0 text-muted" style="font-size:0.75rem" @click="screen = 'connections'">
-              <i class="bi bi-gear me-1"></i>Manage connections
+              <i class="bi bi-gear me-1"></i>Manage profiles
             </button>
           </div>
 

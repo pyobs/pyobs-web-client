@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
-import { useXmpp } from '@/composables/useXmpp'
+import { useProfiles } from '@/composables/useProfiles'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useVfsConfig, type VfsEndpoint } from '@/composables/useVfsConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
@@ -11,7 +11,7 @@ import { useConfirmArm } from '@/composables/useConfirmArm'
 const props = defineProps<{ jid: string }>()
 const emit = defineEmits<{ back: []; 'save-and-connect': [jid: string] }>()
 
-const { recentLogins, setLoginLabel, forgetLogin } = useXmpp()
+const { findByJid, setProfileLabel, removeProfile } = useProfiles()
 const { getForceSecure, setForceSecure, getPort, setPort } = useServerConfig()
 const { getPassword, setPassword, removePassword } = useCredentialStore()
 
@@ -23,11 +23,11 @@ const bareJid = computed(() => Strophe.getBareJidFromJid(props.jid) ?? props.jid
 const labelInput = ref('')
 watch(
   () => props.jid,
-  (jid) => (labelInput.value = recentLogins.value.find((entry) => entry.jid === jid)?.label ?? ''),
+  (jid) => (labelInput.value = findByJid(jid)?.label ?? ''),
   { immediate: true },
 )
 function commitLabel() {
-  setLoginLabel(props.jid, labelInput.value.trim() || undefined)
+  setProfileLabel(props.jid, labelInput.value.trim() || undefined)
 }
 function saveAndClose() {
   commitLabel()
@@ -133,8 +133,8 @@ async function save() {
 // Tap-to-arm confirmation — see #38.
 const confirmArm = useConfirmArm()
 
-function removeConnection() {
-  forgetLogin(props.jid)
+function remove() {
+  removeProfile(props.jid)
   removePassword(bareJid.value)
   emit('back')
 }
@@ -156,7 +156,16 @@ function removeConnection() {
           class="form-control form-control-sm bg-dark border-secondary text-light mb-2"
           placeholder="e.g. My Telescope"
         />
-        <div class="text-muted" style="font-size:0.75rem">Shown instead of the JID in the connections list and recent logins.</div>
+        <div class="text-muted" style="font-size:0.75rem">Shown instead of the JID in the profile list and recent logins.</div>
+      </div>
+    </div>
+
+    <!-- Only XMPP for now, other services appear with site discovery. -->
+    <div class="mb-4">
+      <div class="text-muted mb-2" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:.06em">Services</div>
+      <div class="rounded-3 p-3" style="background-color:#1a1d21; border:1px solid #2d3035">
+        <div class="text-light" style="font-size:0.9rem">XMPP</div>
+        <div class="text-muted text-break" style="font-size:0.75rem">Telescope control as {{ jid }}</div>
       </div>
     </div>
 
@@ -215,7 +224,7 @@ function removeConnection() {
       </div>
 
       <p v-if="vfsEndpoints.length === 0 && editingIndex === null" class="text-muted" style="font-size:0.85rem">
-        No VFS endpoints configured for this connection yet.
+        No VFS endpoints configured for this profile yet.
       </p>
 
       <div
@@ -274,10 +283,10 @@ function removeConnection() {
           ? 'height:48px; border-radius:12px; border:1px solid #dc3545; background:#dc354520; color:#ff8f8f'
           : 'height:48px; border-radius:12px; border:1px solid #dc354540; color:#ff8f8f'
       "
-      @click="confirmArm.confirm('remove') && removeConnection()"
+      @click="confirmArm.confirm('remove') && remove()"
     >
       <i class="bi bi-trash"></i>
-      {{ confirmArm.isArmed('remove') ? 'Confirm remove?' : 'Remove connection' }}
+      {{ confirmArm.isArmed('remove') ? 'Confirm remove?' : 'Remove profile' }}
     </button>
   </div>
 </template>

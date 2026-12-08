@@ -9,6 +9,7 @@ import SettingsView from '@/views/SettingsView.vue'
 import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
 import { keycloakConfigured } from '@/utils/keycloakConfig'
+import { guardRoute } from './guard'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -22,19 +23,19 @@ const router = createRouter({
       path: '/',
       name: 'dashboard',
       component: DashboardView,
-      meta: { requiresAuth: true },
+      meta: { needs: ['xmpp'] },
     },
     {
       path: '/shell',
       name: 'shell',
       component: ShellView,
-      meta: { requiresAuth: true },
+      meta: { needs: ['xmpp'] },
     },
     {
       path: '/module/:jid/:tab?',
       name: 'module',
       component: ModulePageView,
-      meta: { requiresAuth: true },
+      meta: { needs: ['xmpp'] },
     },
     // The 7 routes below are what /module/:jid/:tab replaces — see
     // specs/plans/module-page-rework.md. Kept as redirects, not deleted outright, so existing
@@ -61,25 +62,25 @@ const router = createRouter({
       path: '/logging',
       name: 'logging',
       component: LoggingView,
-      meta: { requiresAuth: true },
+      meta: { needs: ['xmpp'] },
     },
     {
       path: '/events',
       name: 'events',
       component: EventsView,
-      meta: { requiresAuth: true },
+      meta: { needs: ['xmpp'] },
     },
     {
       path: '/settings',
       name: 'settings',
       component: SettingsView,
-      meta: { requiresAuth: true },
+      meta: { needs: ['xmpp'] },
     },
     {
       path: '/more',
       name: 'more',
       component: MoreView,
-      meta: { requiresAuth: true },
+      meta: { needs: ['xmpp'] },
     },
     // Prototype, only in `--mode keycloak` builds. standalone: App.vue shows it without XMPP.
     ...(keycloakConfigured
@@ -95,16 +96,6 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
-  const { status } = useXmpp()
-  // During 'connecting', the App.vue spinner is shown — don't redirect yet.
-  // Only block access when we know the user is not (and won't be) authenticated.
-  if (to.meta.requiresAuth && status.value !== 'connected' && status.value !== 'connecting') {
-    return { name: 'login' }
-  }
-  if (to.name === 'login' && status.value === 'connected') {
-    return { name: 'dashboard' }
-  }
-})
+router.beforeEach((to) => guardRoute(to, useXmpp().status.value))
 
 export default router
