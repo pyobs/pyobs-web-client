@@ -180,6 +180,20 @@ profile is what this user does with it:
   (`pyobs_auth/settings.py:54`). A token from `pyobs-app` is rejected unless Keycloak adds the
   backend to `aud` (audience mapper per backend), or all backends share one `AUDIENCE`. The second is
   simpler, but then a token for site A is valid at site B and only the site-scoped groups stop it.
+- **Where tokens may go (decided 2026-12-08):** a token from `pyobs-app` is valid at every backend
+  it has an audience for, and `pyobs.json` can come from any domain a user adds. So the app sends
+  Keycloak tokens only to services on a built-in list of our own site domains (and below them).
+  Other domains keep working for XMPP. Needed before the app sends tokens to discovered services
+  (step 4).
+  - Candidates for the list: `iag50srv.astro.physik.uni-goettingen.de`,
+    `iagvtsrv.astro.physik.uni-goettingen.de`, `monet.saao.ac.za`, `monet.as.utexas.edu`,
+    `monet.uni-goettingen.de`. To be confirmed when implementing.
+  - A new site needs an app release.
+  - Accepted risk: a compromised server of a listed site could reuse a token at the other sites.
+    Revisit if a site is administered by someone who shouldn't have that reach.
+  - Not taken: one audience per site (also closes that, but needs Keycloak scopes, config in every
+    backend and tokens per site in the app), device-bound tokens (DPoP, every backend has to verify
+    them).
 - MFA (TOTP or passkeys) for operator and admin.
 - An audit log in web-admin: who started/stopped/killed what. Remote hosts only see the hub, so the
   hub has to log it.
@@ -317,9 +331,6 @@ Portal pages for observers can go once the observer web build covers them.
 - Phone UX of the task editor.
 - Where Keycloak runs, and how the realm is provisioned.
 - `pyobs.json`: where it's generated from (hand-written for IAG50 so far).
-- A token from `pyobs-app` is valid at every backend it has an audience for. A profile for a
-  malicious domain could receive it and replay it elsewhere. Needs an answer before the app sends
-  tokens to discovered services (step 4), e.g. per-site tokens or an allow-list of site domains.
 - Hub: where the roof state comes from without XMPP, and how similar the instruments at the
   sites are (decides whether "move task" is realistic or "copy and adjust" is the norm).
 - Pinned Keycloak issuer: refuse or warn on a different one, and how sites run by others with
