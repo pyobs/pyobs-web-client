@@ -15,6 +15,11 @@ def appVersionCode = (versionParts[0] as Integer) * 10000 +
     (versionParts[1] as Integer) * 100 +
     (versionParts[2] as Integer)
 
+// Play Store upload key. Lives outside the repo; set PYOBS_UPLOAD_* in
+// ~/.gradle/gradle.properties (see RELEASING.md). Without them, release builds
+// stay unsigned and debug builds are unaffected.
+def uploadStoreFile = findProperty('PYOBS_UPLOAD_STORE_FILE')
+
 android {
     namespace = "org.pyobs.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -44,12 +49,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (uploadStoreFile) {
+            release {
+                storeFile file(uploadStoreFile)
+                storePassword findProperty('PYOBS_UPLOAD_STORE_PASSWORD')
+                keyAlias findProperty('PYOBS_UPLOAD_KEY_ALIAS')
+                keyPassword findProperty('PYOBS_UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
+            if (uploadStoreFile) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
