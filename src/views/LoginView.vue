@@ -11,6 +11,7 @@ import { useCredentialStore } from '@/composables/useCredentialStore'
 import { keycloakConfigured } from '@/utils/keycloakConfig'
 import ConnectionsView from '@/views/ConnectionsView.vue'
 import EditConnectionView from '@/views/EditConnectionView.vue'
+import PrivacyLink from '@/components/PrivacyLink.vue'
 
 const router = useRouter()
 const { status, errorMessage, connect } = useXmpp()
@@ -351,6 +352,8 @@ async function handleLogin() {
       <div v-if="keycloakConfigured && screen === 'connections'" class="text-center mt-3">
         <RouterLink to="/keycloak" class="small">Keycloak prototype</RouterLink>
       </div>
+
+      <PrivacyLink />
 
     </div>
   </div>

@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { useVfsConfig, type VfsEndpoint } from '@/composables/useVfsConfig'
 import { useLinkedApps, type LinkedApp } from '@/composables/useLinkedApps'
 import { usePushNotifications } from '@/composables/usePushNotifications'
+import PrivacyLink from '@/components/PrivacyLink.vue'
 
 const { vfsEndpoints, addEndpoint, updateEndpoint, removeEndpoint, hasToken } = useVfsConfig()
 const { linkedApps, addLink, updateLink, removeLink } = useLinkedApps()
@@ -339,5 +340,7 @@ const brokenLinkIcons = ref<Record<number, boolean>>({})
         </div>
       </template>
     </div>
+
+    <PrivacyLink />
   </div>
 </template>
