@@ -12,6 +12,8 @@ A release is a `vX.Y.Z` tag on `main`. Pushing the tag runs the whole pipeline:
    auto-generated release notes (`generate_release_notes: true`).
 2. **`docker.yml`** — when that Release workflow completes, builds and pushes
    `ghcr.io/pyobs/pyobs-web-client:<tag>` and `:latest`.
+3. **`play.yml`** — uploads the signed Android bundle to Play internal testing, see
+   [Play Store bundle](#play-store-bundle).
 
 ## Branch model
 
@@ -82,7 +84,28 @@ Pushing the tag is what triggers `release.yml`.
 
 ## Play Store bundle
 
-Built by hand for now, CI only builds the debug APK.
+A release tag also runs **`play.yml`**, which builds the signed bundle and uploads it to the
+internal testing track. Every upload needs a higher `versionCode`, i.e. a new version in
+`package.json`.
+
+### CI setup (once)
+
+1. In a Google Cloud project, enable the *Google Play Android Developer API* and create a service
+   account with a JSON key.
+2. In the Play Console under *Users and permissions*, invite the service account's email address,
+   for the pyobs app only, with permission to release to testing tracks.
+3. In the GitHub repository settings, create the environment `play`, limit its deployments to tags
+   matching `v*`, and add these environment secrets:
+   - `PLAY_SERVICE_ACCOUNT_JSON`: content of the JSON key
+   - `PLAY_UPLOAD_KEYSTORE_BASE64`: output of `base64 -w0 pyobs-upload.jks`
+   - `PLAY_UPLOAD_STORE_PASSWORD`
+   - `PLAY_UPLOAD_KEY_PASSWORD`
+4. Set the repository variable `PLAY_UPLOAD` to `true`. Without it the workflow is skipped.
+
+If Play refuses a `completed` release because the app is not published yet, also set the repository
+variable `PLAY_RELEASE_STATUS` to `draft` and roll the release out in the Play Console.
+
+### Building by hand
 
 Once, create an upload key outside the repo and back it up:
 
@@ -109,8 +132,7 @@ cd android && ./gradlew bundleRelease
 ```
 
 Upload `android/app/build/outputs/bundle/release/app-release.aab` in the Play Console, with Play
-App Signing enabled. Every upload needs a higher `versionCode`, i.e. a new version in
-`package.json`. Without the properties the bundle is unsigned and Play rejects it.
+App Signing enabled. Without the properties the bundle is unsigned and Play rejects it.
 
 ## Debug builds
 

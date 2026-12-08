@@ -1,0 +1,64 @@
+name: Play Store
+
+# Builds the signed app bundle for a release tag and uploads it to the internal testing track.
+# Its own workflow, not a job in release.yml: docker.yml only runs if "Release" succeeds, and a
+# failed Play upload shouldn't hold back the Docker image. Setup: see RELEASING.md.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  upload:
+    # Off until the repository variable PLAY_UPLOAD is set to "true".
+    if: vars.PLAY_UPLOAD == 'true'
+    runs-on: ubuntu-latest
+    # Holds the secrets; restrict it to v* tags in the repository settings.
+    environment: play
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Third-party actions are pinned to a commit here, since this job handles the signing key.
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - run: npx cap sync android
+
+      - name: Build signed bundle
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          ORG_GRADLE_PROJECT_PYOBS_UPLOAD_STORE_FILE: ${{ runner.temp }}/pyobs-upload.jks
+          ORG_GRADLE_PROJECT_PYOBS_UPLOAD_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_PYOBS_UPLOAD_KEY_ALIAS: upload
+          ORG_GRADLE_PROJECT_PYOBS_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$ORG_GRADLE_PROJECT_PYOBS_UPLOAD_STORE_FILE"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$ORG_GRADLE_PROJECT_PYOBS_UPLOAD_STORE_FILE"
+          ./gradlew bundleRelease
+
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: org.pyobs.app
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          # Set the variable to "draft" if Play rejects "completed" for a not yet published app.
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
