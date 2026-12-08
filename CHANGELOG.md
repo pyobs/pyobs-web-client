@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-08
+
+### Added
+
+- Site discovery: the app reads `https://<xmpp domain>/.well-known/pyobs.json` for the site's name,
+  WebSocket address and services (portal, admin, weather). New accounts get their linked apps from
+  it. Only `https`/`wss` addresses on the site's own domain are accepted. Sites without the file
+  work as before, and your own port and `wss` settings still apply on top.
+
+### Changed
+
+- Saved logins are now profiles. Existing logins are migrated, saved passwords and settings are
+  kept, and the old list is still updated, so a downgrade keeps working.
+- Debug builds made locally install as a separate app, `org.pyobs.app.dev` ("pyobs Dev"). The APK
+  attached to GitHub releases is still `org.pyobs.app`.
+
+### Fixed
+
+- The profile screens scroll when they are taller than the window.
+
+### Security
+
+- Updated dependencies with open security alerts.
+
+## [0.14.0] - 2026-10-04
+
+### Added
+
+- Live view: stretch, cut, scale and quality controls per camera for the MJPEG stream (#58).
+- Live view: raw mode with stretching in the browser, zoom and pan (the server crops to the view),
+  cursor readout, and per-camera binning and maximum frame rate (#58). Not available on phones or
+  in the native app. Needs `cors_origins` on the camera module (pyobs-core 2.14.0) if it runs on
+  another origin.
+
 ## [0.13.0] - 2026-09-29
 
 ### Added
