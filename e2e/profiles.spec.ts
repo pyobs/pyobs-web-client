@@ -26,3 +26,29 @@ test('login works from a migrated profile', async ({ page }) => {
   await page.getByRole('button', { name: /connect/i }).click()
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 20000 })
 })
+
+test('a site file fills in services and the profile name', async ({ page }) => {
+  await page.route('https://site.example/.well-known/pyobs.json', (route) =>
+    route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: {
+        version: 1,
+        name: 'Site telescope',
+        xmpp: { websocket: 'wss://site.example/ws' },
+        services: [{ type: 'portal', url: 'https://observe.site.example/' }],
+      },
+    }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Add a profile' }).first().click()
+  const jid = page.getByPlaceholder('user@xmpp.example.com')
+  await jid.fill('someone@site.example')
+  await jid.blur()
+  await expect(page.getByText('Found Site telescope')).toBeVisible()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('Site telescope')).toBeVisible()
+
+  await page.getByTitle('Edit profile').click()
+  await expect(page.getByText('https://observe.site.example/')).toBeVisible()
+  await expect(page.getByText('Address from the site: wss://site.example/ws')).toBeVisible()
+})

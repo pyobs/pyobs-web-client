@@ -15,6 +15,7 @@ import {
 } from '@/pyobs-codec'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useProfiles } from '@/composables/useProfiles'
+import { useSites } from '@/composables/useSites'
 
 export type XmppStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
@@ -95,12 +96,13 @@ let connectionGeneration = 0
 let intentionalDisconnect = false
 
 function buildWsUrl(domain: string): string {
-  const base = import.meta.env.VITE_XMPP_WS_URL
-    ? (import.meta.env.VITE_XMPP_WS_URL as string)
-    : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${domain}:5280/ws`
+  const base =
+    (import.meta.env.VITE_XMPP_WS_URL as string | undefined) ||
+    useSites().getSite(domain).site?.xmpp?.websocket ||
+    `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${domain}:5280/ws`
 
   // Both overrides only ever apply on top of whatever URL would otherwise be
-  // used (env var or auto-construction) — they must never replace the
+  // used (env var, site file or auto-construction) — they must never replace the
   // host/path wholesale, or a configured VITE_XMPP_WS_URL (e.g. a non-default
   // port for local dev) becomes unreachable the instant any override exists.
   const config = useServerConfig()

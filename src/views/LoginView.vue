@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import { useXmpp } from '@/composables/useXmpp'
 import { useProfiles } from '@/composables/useProfiles'
+import { useSites } from '@/composables/useSites'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { keycloakConfigured } from '@/utils/keycloakConfig'
@@ -14,6 +15,7 @@ import EditConnectionView from '@/views/EditConnectionView.vue'
 const router = useRouter()
 const { status, errorMessage, connect } = useXmpp()
 const { xmppProfiles } = useProfiles()
+const { ensureSite, refreshSite } = useSites()
 // The app opens on the Profiles screen, not the login form — that's the
 // actual offline-usable entry point; "Connect" on a saved profile is what
 // gets you to the password step below; "⋯" on a saved profile opens the
@@ -112,6 +114,7 @@ function pickRecentLogin(recentJid: string) {
 async function onConnectFromConnections(selectedJid: string) {
   jid.value = selectedJid
   screen.value = 'login'
+  void refreshSite(Strophe.getDomainFromJid(selectedJid) ?? '')
   const bareJid = Strophe.getBareJidFromJid(selectedJid) ?? selectedJid
   const savedPassword = await getPassword(bareJid)
   if (savedPassword) {
@@ -127,6 +130,8 @@ async function handleLogin() {
   if (!jid.value || !password.value) return
   loading.value = true
   try {
+    // The site file may name the WebSocket URL.
+    await ensureSite(domain.value)
     await connect(jid.value, password.value)
     if (rememberPassword.value) {
       const bareJid = Strophe.getBareJidFromJid(jid.value) ?? jid.value

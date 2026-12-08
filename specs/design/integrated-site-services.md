@@ -63,7 +63,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 - **Without the file:** XMPP-only site, as today. Guessing by convention (`useLinkedApps`,
   `per-domain-websocket-config.md`) stays as fallback for sites run by others, as editable
   suggestions.
-- **Content** (example, field names not final):
+- **Content** (format version 1):
 
   ```json
   {
@@ -75,8 +75,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
     },
     "keycloak": {
       "issuer": "https://<keycloak>/realms/pyobs",
-      "client_id": "pyobs-app",
-      "audience": "pyobs-api"
+      "client_id": "pyobs-app"
     },
     "services": [
       { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
@@ -87,9 +86,10 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   ```
 
   `version` is the file format. The app ignores fields it doesn't know. No secrets, the file is
-  public.
-- **`xmpp.websocket`** could replace the per-domain WebSocket guessing. XMPP has its own standard
-  for that (XEP-0156, `/.well-known/host-meta`) next to this file. Which one wins is open.
+  public. `keycloak.audience` and `services[].api`/`schema` are optional. All URLs have to be
+  `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored.
+- **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
+  apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
 - **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,
   or ejabberd's static file serving (`mod_http_fileserver`, not checked).
 - **CORS:** the web build on `app.<domain>` fetches it cross-origin, so the file needs
@@ -315,8 +315,10 @@ Portal pages for observers can go once the observer web build covers them.
   and whether observers without XMPP need push at all.
 - Phone UX of the task editor.
 - Where Keycloak runs, and how the realm is provisioned.
-- `pyobs.json`: final field names, who serves it on the bare domain, where it's generated from,
-  and whether `xmpp.websocket` or XEP-0156 host-meta wins.
+- `pyobs.json`: where it's generated from (hand-written for IAG50 so far).
+- A token from `pyobs-app` is valid at every backend it has an audience for. A profile for a
+  malicious domain could receive it and replay it elsewhere. Needs an answer before the app sends
+  tokens to discovered services (step 4), e.g. per-site tokens or an allow-list of site domains.
 - Hub: where the roof state comes from without XMPP, and how similar the instruments at the
   sites are (decides whether "move task" is realistic or "copy and adjust" is the norm).
 - Pinned Keycloak issuer: refuse or warn on a different one, and how sites run by others with

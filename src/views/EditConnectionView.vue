@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import { useProfiles } from '@/composables/useProfiles'
+import { useSites } from '@/composables/useSites'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useVfsConfig, type VfsEndpoint } from '@/composables/useVfsConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
@@ -17,6 +18,10 @@ const { getPassword, setPassword, removePassword } = useCredentialStore()
 
 const domain = computed(() => Strophe.getDomainFromJid(props.jid) ?? '')
 const bareJid = computed(() => Strophe.getBareJidFromJid(props.jid) ?? props.jid)
+
+const { getSite, refreshSite } = useSites()
+const siteFile = computed(() => getSite(domain.value))
+watch(domain, (d) => void refreshSite(d), { immediate: true })
 
 // Local until Save/Save and connect commits it — Cancel just discards it
 // (no blur-save: this screen has real "leave without saving" semantics now).
@@ -160,12 +165,22 @@ function remove() {
       </div>
     </div>
 
-    <!-- Only XMPP for now, other services appear with site discovery. -->
+    <!-- Read-only: nothing in the app depends on the other services yet. -->
     <div class="mb-4">
       <div class="text-muted mb-2" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:.06em">Services</div>
       <div class="rounded-3 p-3" style="background-color:#1a1d21; border:1px solid #2d3035">
         <div class="text-light" style="font-size:0.9rem">XMPP</div>
         <div class="text-muted text-break" style="font-size:0.75rem">Telescope control as {{ jid }}</div>
+        <div v-for="service in siteFile.site?.services" :key="service.url" class="mt-2">
+          <div class="text-light text-capitalize" style="font-size:0.9rem">{{ service.type }}</div>
+          <div class="text-muted text-break" style="font-size:0.75rem">{{ service.url }}</div>
+        </div>
+        <div v-for="warning in siteFile.warnings" :key="warning" class="text-warning mt-2" style="font-size:0.75rem">
+          <i class="bi bi-exclamation-triangle me-1"></i>{{ warning }}
+        </div>
+        <div v-if="!siteFile.site && !siteFile.warnings.length" class="text-muted mt-2" style="font-size:0.75rem">
+          No site information from {{ domain }}.
+        </div>
       </div>
     </div>
 
@@ -178,6 +193,10 @@ function remove() {
             <div class="text-muted" style="font-size:0.75rem">Applies to every account on {{ domain }}</div>
           </div>
           <input id="editForceSecureWs" v-model="forceSecure" type="checkbox" class="form-check-input flex-shrink-0" role="switch" />
+        </div>
+
+        <div v-if="siteFile.site?.xmpp?.websocket" class="text-muted text-break mt-2" style="font-size:0.75rem">
+          Address from the site: {{ siteFile.site.xmpp.websocket }}. The settings here change it.
         </div>
 
         <hr class="border-secondary-subtle my-3" />

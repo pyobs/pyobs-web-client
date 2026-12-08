@@ -10,7 +10,6 @@ export type Profile = {
   domain: string
   xmpp?: { jid: string }
   services: Record<string, boolean>
-  site?: Record<string, unknown> // filled by discovery later
 }
 
 export type XmppProfile = Profile & { xmpp: { jid: string } }
@@ -60,7 +59,6 @@ function parseProfile(value: unknown): Profile | null {
     domain: value.domain,
     ...(xmpp ? { xmpp } : {}),
     services: isObject(value.services) ? (value.services as Record<string, boolean>) : {},
-    ...(isObject(value.site) ? { site: value.site } : {}),
   }
 }
 

@@ -1,0 +1,115 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { fetchSiteInfo, parseSiteInfo } from '../utils/siteInfo'
+
+const ISSUER = 'https://auth.example.org/realms/pyobs'
+
+const file = {
+  version: 1,
+  name: 'Telescope',
+  xmpp: { domain: 'site.example', websocket: 'wss://site.example/ws' },
+  keycloak: { issuer: ISSUER, client_id: 'pyobs-app' },
+  services: [
+    { type: 'portal', url: 'https://observe.site.example/', api: 'https://observe.site.example/api/' },
+    { type: 'weather', url: 'https://weather.site.example/' },
+  ],
+}
+
+const parse = (raw: unknown) => parseSiteInfo(raw, 'site.example', ISSUER)
+
+describe('parseSiteInfo', () => {
+  it('reads a valid file', () => {
+    expect(parse(file)).toEqual({
+      site: {
+        name: 'Telescope',
+        xmpp: { websocket: 'wss://site.example/ws' },
+        keycloak: { issuer: ISSUER, clientId: 'pyobs-app' },
+        services: file.services,
+      },
+      warnings: [],
+    })
+  })
+
+  it('ignores unknown fields', () => {
+    expect(parse({ ...file, future: true })).toEqual(parse(file))
+  })
+
+  it('does not use an unknown version or a non-object', () => {
+    for (const raw of [{ ...file, version: 2 }, [], 'x', null]) {
+      const result = parse(raw)
+      expect(result.site).toBeUndefined()
+      expect(result.warnings).toHaveLength(1)
+    }
+  })
+
+  it('drops a foreign Keycloak, keeping the rest', () => {
+    const result = parse({ ...file, keycloak: { issuer: 'https://evil.example/realms/pyobs', client_id: 'x' } })
+    expect(result.site?.keycloak).toBeUndefined()
+    expect(result.site?.services).toHaveLength(2)
+    expect(result.warnings).toHaveLength(1)
+  })
+
+  it.each([
+    'ws://site.example/ws',
+    'wss://evil.example/ws',
+    'wss://evilsite.example/ws',
+    'wss://site.example.evil.example/ws',
+    'wss://site.example@evil.example/ws',
+  ])('drops the WebSocket URL %s', (websocket) => {
+    const result = parse({ ...file, xmpp: { websocket } })
+    expect(result.site?.xmpp).toBeUndefined()
+    expect(result.warnings).toHaveLength(1)
+  })
+
+  it('drops services that are not https on this domain', () => {
+    const result = parse({
+      ...file,
+      services: [
+        { type: 'portal', url: 'http://observe.site.example/' },
+        { type: 'admin', url: 'https://admin.evil.example/' },
+        { type: 'weather', url: 'https://weather.site.example/', api: 'https://evil.example/api/' },
+        { nonsense: true },
+      ],
+    })
+    expect(result.site?.services).toEqual([{ type: 'weather', url: 'https://weather.site.example/' }])
+    expect(result.warnings).toHaveLength(2)
+  })
+})
+
+describe('fetchSiteInfo', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const respond = (status: number, body = '', url = '') =>
+    vi.fn().mockResolvedValue({ status, ok: status === 200, url, text: async () => body })
+
+  it('asks the well-known path over https', async () => {
+    const fetch = respond(200, JSON.stringify(file))
+    vi.stubGlobal('fetch', fetch)
+    expect(await fetchSiteInfo('site.example')).toEqual({ kind: 'file', raw: file })
+    expect(fetch.mock.calls[0]![0]).toBe('https://site.example/.well-known/pyobs.json')
+  })
+
+  it('reports no file for a 404 or a page that is not JSON', async () => {
+    vi.stubGlobal('fetch', respond(404))
+    expect(await fetchSiteInfo('site.example')).toEqual({ kind: 'none' })
+    vi.stubGlobal('fetch', respond(200, '<!doctype html>'))
+    expect(await fetchSiteInfo('site.example')).toEqual({ kind: 'none' })
+  })
+
+  it('reports unreachable on a timeout, a server error or a redirect to http', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('timeout', 'TimeoutError')))
+    expect(await fetchSiteInfo('site.example')).toEqual({ kind: 'unreachable' })
+    vi.stubGlobal('fetch', respond(500))
+    expect(await fetchSiteInfo('site.example')).toEqual({ kind: 'unreachable' })
+    vi.stubGlobal('fetch', respond(200, JSON.stringify(file), 'http://site.example/pyobs.json'))
+    expect(await fetchSiteInfo('site.example')).toEqual({ kind: 'unreachable' })
+  })
+
+  it('does not fetch anything that is not a plain host name', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    for (const domain of ['', 'a/b', 'user@host', 'host?x=1']) {
+      expect(await fetchSiteInfo(domain)).toEqual({ kind: 'none' })
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

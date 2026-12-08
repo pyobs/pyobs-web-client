@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import { useProfiles } from '@/composables/useProfiles'
+import { useSites } from '@/composables/useSites'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 
 // "Profiles", the offline-usable app start screen: saved profiles (addable without
@@ -15,6 +16,7 @@ const emit = defineEmits<{ connect: [jid: string]; edit: [jid: string] }>()
 
 const { xmppProfiles, saveXmppProfile } = useProfiles()
 const { getPassword, setPassword } = useCredentialStore()
+const { getSite, refreshSite, ensureSite } = useSites()
 
 const appVersion = __APP_VERSION__
 
@@ -50,6 +52,16 @@ const newJid = ref('')
 const newLabel = ref('')
 const newPassword = ref('')
 
+function domainOf(jid: string): string {
+  return jid.includes('@') ? (Strophe.getDomainFromJid(jid.trim()) ?? '') : ''
+}
+const newSite = computed(() => getSite(domainOf(newJid.value)).site)
+
+// On leaving the field, not on every keystroke.
+function loadNewSite() {
+  void refreshSite(domainOf(newJid.value))
+}
+
 function openAddSheet() {
   newJid.value = ''
   newLabel.value = ''
@@ -60,7 +72,8 @@ function openAddSheet() {
 async function confirmAdd() {
   const j = newJid.value.trim()
   if (!j) return
-  saveXmppProfile(j, newLabel.value.trim() || undefined)
+  await ensureSite(domainOf(j))
+  saveXmppProfile(j, newLabel.value.trim() || getSite(domainOf(j)).site?.name)
   if (newPassword.value) {
     await setPassword(bareJidOf(j), newPassword.value)
     await refreshPasswordFlags()
@@ -149,13 +162,19 @@ async function confirmAdd() {
           type="text"
           class="form-control bg-dark border-secondary text-light mb-2"
           placeholder="user@xmpp.example.com"
+          @change="loadNewSite"
         />
+        <p v-if="newSite" class="text-info mb-2" style="font-size:0.72rem">
+          <i class="bi bi-check-circle me-1"></i>
+          Found {{ newSite.name || 'site information' }}
+          <span v-if="newSite.services.length">({{ newSite.services.map((s) => s.type).join(', ') }})</span>
+        </p>
         <label class="form-label text-muted" style="font-size:0.78rem">Label <span class="text-secondary">(optional)</span></label>
         <input
           v-model="newLabel"
           type="text"
           class="form-control bg-dark border-secondary text-light mb-2"
-          placeholder="e.g. My Telescope"
+          :placeholder="newSite?.name || 'e.g. My Telescope'"
         />
         <template v-if="canRememberPassword">
           <label class="form-label text-muted" style="font-size:0.78rem">Password <span class="text-secondary">(optional)</span></label>
