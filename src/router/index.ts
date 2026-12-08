@@ -8,6 +8,7 @@ import EventsView from '@/views/EventsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
+import { keycloakConfigured } from '@/utils/keycloakConfig'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -80,6 +81,17 @@ const router = createRouter({
       component: MoreView,
       meta: { requiresAuth: true },
     },
+    // Prototype, only in `--mode keycloak` builds. standalone: App.vue shows it without XMPP.
+    ...(keycloakConfigured
+      ? [
+          {
+            path: '/keycloak',
+            name: 'keycloak',
+            component: () => import('@/views/KeycloakView.vue'),
+            meta: { standalone: true },
+          },
+        ]
+      : []),
   ],
 })
 

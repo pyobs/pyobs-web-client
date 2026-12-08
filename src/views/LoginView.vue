@@ -6,6 +6,7 @@ import { Strophe } from 'strophe.js'
 import { useXmpp } from '@/composables/useXmpp'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
+import { keycloakConfigured } from '@/utils/keycloakConfig'
 import ConnectionsView from '@/views/ConnectionsView.vue'
 import EditConnectionView from '@/views/EditConnectionView.vue'
 
@@ -332,6 +333,11 @@ async function handleLogin() {
         </form>
       </div>
       </template>
+
+      <!-- Prototype, only in `--mode keycloak` builds -->
+      <div v-if="keycloakConfigured && screen === 'connections'" class="text-center mt-3">
+        <RouterLink to="/keycloak" class="small">Keycloak prototype</RouterLink>
+      </div>
 
     </div>
   </div>

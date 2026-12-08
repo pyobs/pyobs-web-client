@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
 import LoginView from '@/views/LoginView.vue'
 import { useXmpp } from '@/composables/useXmpp'
@@ -9,6 +10,7 @@ import { useExitGuard } from '@/composables/useExitGuard'
 import { useKeyboardAvoidance } from '@/composables/useKeyboardAvoidance'
 
 const { status } = useXmpp()
+const route = useRoute()
 
 // A no-op on the web (see usePushNotifications.ts) — safe to call
 // unconditionally regardless of login state.
@@ -20,9 +22,12 @@ useKeyboardAvoidance()
 </script>
 
 <template>
+  <!-- Pages that work without XMPP -->
+  <RouterView v-if="route.meta.standalone" />
+
   <!-- Full-screen spinner while (re)connecting — prevents login-screen flash on reload -->
   <div
-    v-if="status === 'connecting'"
+    v-else-if="status === 'connecting'"
     class="d-flex align-items-center justify-content-center vh-100"
     style="background-color: #111316"
   >

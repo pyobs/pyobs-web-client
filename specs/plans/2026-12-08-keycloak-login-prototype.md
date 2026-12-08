@@ -41,53 +41,63 @@ mattered for iOS cookie sharing), `@capacitor/app` and secure storage. No third-
 
 ## 2. Keycloak config (together with Tim)
 
-- [ ] New public client `pyobs-app` in the `pyobs` realm: standard flow only, PKCE S256 required,
+- [x] New public client `pyobs-app` in the `pyobs` realm: standard flow only, PKCE S256 required,
       no client secret.
-- [ ] Redirect URIs: the custom scheme (name to decide, e.g. `org.pyobs.app:/callback`) and the
+- [x] Redirect URIs: the custom scheme `org.pyobs.app:/callback` and the
       dev server (`http://localhost:5173/*`). Web origins: the dev server and `https://localhost`
       (Android app; token requests come from the WebView).
-- [ ] "Valid post logout redirect URIs": the same custom scheme and dev server.
-- [ ] `groups` client scope as default (the portal's `REQUIRED_GROUPS` check needs it, same as for
+- [x] "Valid post logout redirect URIs": the same custom scheme and dev server.
+- [x] `groups` client scope as default (the portal's `REQUIRED_GROUPS` check needs it, same as for
       `iag50srv-observe`).
-- [ ] Audience mapper adding `iag50srv-observe` to `aud`. `pyobs_auth` checks `aud` against the
+- [x] Audience mapper adding `iag50srv-observe` to `aud`. `pyobs_auth` checks `aud` against the
       portal's `CLIENT_ID` (or `AUDIENCE`), so without it the portal rejects the token. Only for
       the prototype; one shared audience vs. one mapper per backend stays open.
-- [ ] Check that the test user is in the group the IAG50 portal requires.
+- [ ] Keep "Full scope allowed" on. The portal sets `is_superuser` from the `portal-admin` role in
+      the token on every request, so a token without it would demote an admin.
+- [x] `offline_access` as optional scope, so the phone login outlives the SSO session.
+- [x] Check that the test user is in `/pyobs-portal-iag50srv`.
 
 ## 3. Portal at IAG50 (check, change only together with Tim)
 
-- [ ] Portal's Keycloak env (`KEYCLOAK_SERVER_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`) is
-      set in the deployed config (`~/astro/monet/config`, `iag50/iag50srv/portal`).
-- [ ] Check that `KeycloakAuthentication` also applies `REQUIRED_GROUPS` to bearer tokens, not only
-      to the browser login.
-- [ ] CORS: `CORS_ALLOWED_ORIGINS` needs `http://localhost:5173` for the web dev build. On Android,
+- [x] Portal's Keycloak env is set in `~/monet/config`, `iag50/iag50srv/portal` (issuer
+      `https://auth.monet.uni-goettingen.de/realms/pyobs`, client `iag50srv-observe`).
+- [x] `KeycloakAuthentication` applies `REQUIRED_GROUPS` to bearer tokens too (`pyobs_auth` 2.1.2,
+      local copy).
+- [ ] CORS: `CORS_ALLOWED_ORIGINS` is not set at IAG50, it needs `http://localhost:5173` for the web dev build. On Android,
       CapacitorHttp avoids CORS.
 
 ## 4. Client
 
-- [ ] `useKeycloak` composable: `login()`, `logout()`, `accessToken()` (refreshes when needed),
+- [x] `useKeycloak` composable: `login()`, `logout()`, `accessToken()` (refreshes when needed),
       `status`.
-- [ ] Dependencies: `oidc-client-ts`, `@capacitor/browser@^8`.
-- [ ] Android: open the login with `@capacitor/browser`, handle the redirect via `@capacitor/app`'s
+- [x] Dependencies: `oidc-client-ts`, `@capacitor/browser@^8`.
+- [x] Android: open the login with `@capacitor/browser`, handle the redirect via `@capacitor/app`'s
       `appUrlOpen`, intent filter for the custom scheme.
-- [ ] `StateStore` for `oidc-client-ts` on top of `@aparajita/capacitor-secure-storage`.
-- [ ] `automaticSilentRenew: false`, refresh on demand. Never log raw auth errors (they can hold
+- [x] `StateStore` for `oidc-client-ts` on top of `@aparajita/capacitor-secure-storage`.
+- [x] `automaticSilentRenew: false`, refresh on demand. Never log raw auth errors (they can hold
       the refresh token).
-- [ ] Web: PKCE redirect, tokens in memory only. After a reload, silent re-login through
+- [x] Web: PKCE redirect, tokens in memory only. After a reload, silent re-login through
       Keycloak's SSO cookie (`prompt=none` redirect).
-- [ ] Dev-only route showing the IAG50 portal's `GET /api/tasks/` with the bearer token, via
+- [x] Dev-only route showing the IAG50 portal's `GET /api/tasks/` with the bearer token, via
       CapacitorHttp on Android.
-- [ ] Keycloak issuer and client ID from build config (`VITE_KEYCLOAK_ISSUER`,
-      `VITE_KEYCLOAK_CLIENT_ID`) for now; later from `pyobs.json` with the pinned issuer.
+- [x] Keycloak issuer and client ID from build config (`VITE_KEYCLOAK_ISSUER`,
+      `VITE_KEYCLOAK_CLIENT_ID`, `VITE_PORTAL_URL`, in `.env.keycloak`) for now; later from `pyobs.json` with the pinned issuer.
+
+Built on branch `feature/keycloak-login`, verified on Android 2026-12-08 (see 5). The page is
+`/keycloak`, only in builds made with `--mode keycloak`. Other builds still contain its code chunks,
+but no route to them.
 
 ## 5. Verify
 
 - [ ] Web (dev server): login, task list, reload keeps the login, logout.
-- [ ] Android on a real device: login, task list, app restart keeps the login. The Custom Tab is
+- [x] Android on a real device: login, task list, app restart keeps the login. The Custom Tab is
       gone after the redirect; closing it without logging in leaves a clean state.
 - [ ] Token refresh: list still loads after the access token expired.
 - [ ] Wrong user (not in the portal's group): clean error, no crash.
-- [ ] Unit tests for `useKeycloak` (token expiry, refresh, logout).
+- [x] Unit tests for `useKeycloak` (token expiry, refresh, logout).
+
+Android, 2026-12-08: cancel, login with task list, restart, logout and normal XMPP use work.
+Still open: token refresh, long idle, wrong user, web.
 
 ## Outcome
 
@@ -96,5 +106,4 @@ mattered for iOS cookie sharing), `@capacitor/app` and secure storage. No third-
 
 ## Open
 
-- Name of the custom URL scheme.
 - Keycloak access/refresh token lifetimes for the app client.
