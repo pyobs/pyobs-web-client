@@ -259,6 +259,9 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
 
 ## Order
 
+Plans for steps 1 to 3: `specs/plans/2026-12-08-keycloak-login-prototype.md`,
+`2026-12-08-profiles-and-route-needs.md`, `2026-12-08-pyobs-json-discovery.md`.
+
 Thin vertical slices, server and client together, each released when done. Not all client
 features first: they would be built against APIs that don't exist yet.
 
