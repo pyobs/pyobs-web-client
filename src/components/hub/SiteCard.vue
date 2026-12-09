@@ -20,7 +20,8 @@ const age = computed(() => {
   const at = props.card.fetchedAt.value
   return at === null ? '' : formatAge((props.now - at) / 1000)
 })
-const unreadable = computed(() => props.card.hosts.value.filter((h) => h.error !== null))
+// The card's own message already covers a site where every host failed, so the hosts are listed only when some answered.
+const unreadable = computed(() => (error.value ? [] : props.card.hosts.value.filter((h) => h.error !== null)))
 
 const place = computed(() => {
   const location = props.site?.location
