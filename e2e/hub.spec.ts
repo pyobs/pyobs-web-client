@@ -17,11 +17,14 @@ type Options = {
   portalStatus?: number
   // What IAG50's weather API answers: 'good', 'bad', 'old' (the station stopped reporting) or an HTTP error status.
   weather?: 'good' | 'bad' | 'old' | number
+  // The motion status IAG50's roof module published.
+  roof?: string
 }
 
 const row = (name: string, status: string) => ({ name, status, stats: null, restarting: false })
 
-async function mockAdmin(page: Page, api: string, modules: Record<string, unknown[]>, delay = 0) {
+// `roofs`: the motion status per host of a roof module; without it the web-admin has no `state/` (404).
+async function mockAdmin(page: Page, api: string, modules: Record<string, unknown[]>, delay = 0, roofs?: Record<string, string>) {
   const hosts = Object.keys(modules).map((name) => ({ name, label: name }))
   await page.route(`${api}**`, async (route: Route) => {
     const request = route.request()
@@ -35,6 +38,13 @@ async function mockAdmin(page: Page, api: string, modules: Record<string, unknow
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
       const host = url.searchParams.get('host') ?? hosts[0]?.name ?? ''
       return route.fulfill({ headers: CORS, json: { modules: modules[host] ?? [], installed: {} } }).catch(() => {})
+    }
+    if (roofs && url.pathname.endsWith('/state/')) {
+      const motion = roofs[url.searchParams.get('host') ?? '']
+      const entries = motion
+        ? [{ name: 'roof', process: 'roof', status: 'running', interfaces: ['IMotion', 'IRoof'], states: { IMotion: { status: motion } }, updated: { IMotion: Date.now() / 1000 } }]
+        : []
+      return route.fulfill({ headers: CORS, json: { modules: entries } })
     }
     return route.fulfill({ status: 404, headers: CORS, json: {} })
   })
@@ -109,7 +119,7 @@ async function mockSites(page: Page, options: Options = {}) {
   await mockAdmin(page, IAG_ADMIN, {
     iag50srv: [row('telescope', 'running'), row('dome', 'stopped'), row('_old', 'stopped')],
     iag50cam: [row('camera', 'failed')],
-  })
+  }, 0, { iag50srv: options.roof ?? 'parked' })
   await mockAdmin(page, MONET_ADMIN, { Frontend: [row('a', 'running'), row('b', 'running')] }, options.monetDelay ?? 0)
   await mockPortal(page, options.portalStatus)
   await mockWeather(page, options.weather ?? 'good')
@@ -167,6 +177,7 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(iag.getByText(/Now: Andromeda \(until \d\d:\d\d\)/)).toBeVisible()
   await expect(iag).not.toContainText('STALE')
   await expect(iag.getByTestId('hub-weather')).toHaveText('Weather: good')
+  await expect(iag.getByTestId('hub-roof')).toHaveText('Roof: closed')
   // the weather API is public: no login token goes to it
   expect(weatherAuth.length).toBeGreaterThan(0)
   expect(weatherAuth.every((h) => h === undefined)).toBe(true)
@@ -177,6 +188,15 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(monet.getByText('2 running')).toBeVisible()
   // no portal service in that site file: no observation row
   await expect(monet.getByText(/Now:|Next:|No observation/)).toHaveCount(0)
+  // a web-admin without `state/` has no roof row
+  await expect(monet.getByTestId('hub-roof')).toHaveCount(0)
+})
+
+test('an open roof is shown as open', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { roof: 'positioned' })
+  await page.goto('/')
+  await expect(card(page, IAG).getByTestId('hub-roof')).toHaveText('Roof: open', { timeout: 15000 })
 })
 
 test('a cached observation that is long over is not shown as running', async ({ page }) => {

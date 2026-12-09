@@ -21,8 +21,10 @@ import {
   type HostCache,
   type ObservationCache,
   type ObservationPart,
+  type RoofCache,
   type WeatherCache,
 } from '@/features/hub/hubCache'
+import { fetchRoofs } from '@/features/hub/roofApi'
 import { fetchWeather, type WeatherError } from '@/features/hub/weatherApi'
 import {
   fetchCurrentAndNext,
@@ -69,6 +71,8 @@ export function createSiteCard(domain: string) {
   // The weather part, the same way: what it said last, and why it can't say more now. No login needed.
   const weather = ref<WeatherCache | null>(cached?.weather ?? null)
   const weatherError = ref<WeatherError | null>(null)
+  // The roof modules of the hosts: what they said last. A host whose web-admin has no `state/` has none.
+  const roofs = ref<RoofCache[]>(cached?.roofs ?? [])
   // The whole site: signed out, no access, no admin, or nothing answers.
   const error = ref<AdminError | null>(null)
   const loading = ref(true)
@@ -112,6 +116,7 @@ export function createSiteCard(domain: string) {
       hosts: hosts.value.map(({ name, label, counts: c, problems, at }) => ({ name, label, counts: c, problems, at })),
       ...(observation.value ? { observation: observation.value } : {}),
       ...(weather.value ? { weather: weather.value } : {}),
+      ...(roofs.value.length ? { roofs: roofs.value } : {}),
     })
   }
 
@@ -258,11 +263,33 @@ export function createSiteCard(domain: string) {
     persist()
   }
 
+  // After the statuses, which give the host list. A roof that was known but is not in the answer (its module
+  // is stopped, so it lists no interfaces) stays, without a state. A host that doesn't answer keeps its last.
+  async function loadRoofs(): Promise<void> {
+    const api = adminApi(key)
+    if (!api || error.value) return
+    const names = hosts.value.map((h) => h.name)
+    const results = await Promise.all(names.map(async (host) => ({ host, result: await fetchRoofs(api, host) })))
+    const at = Date.now()
+    let next = roofs.value.filter((r) => names.includes(r.host))
+    for (const { host, result } of results) {
+      if (!result.ok) {
+        if (result.unsupported) next = next.filter((r) => r.host !== host)
+        continue
+      }
+      const seen = new Set(result.value.map((r) => r.name))
+      const gone = next.filter((r) => r.host === host && !seen.has(r.name)).map((r) => ({ ...r, motion: null, updated: null }))
+      next = [...next.filter((r) => r.host !== host), ...result.value.map((r) => ({ ...r, host, at })), ...gone]
+    }
+    roofs.value = next
+    persist()
+  }
+
   async function loadOnce(): Promise<void> {
     refreshing.value = true
     // Each part on its own: a portal that doesn't answer doesn't hold up the module counts.
     await Promise.all([
-      loadAdmin(),
+      loadAdmin().then(() => loadRoofs().catch(() => {})),
       loadPortal().catch(() => (portalError.value = 'unavailable')),
       loadWeather().catch(() => (weatherError.value = 'unavailable')),
     ])
@@ -318,6 +345,7 @@ export function createSiteCard(domain: string) {
     portalError.value = null
     weather.value = null
     weatherError.value = null
+    roofs.value = []
     failures = 0
     hostsAt = 0
     portalDenied = false
@@ -361,6 +389,7 @@ export function createSiteCard(domain: string) {
     weather,
     weatherError,
     hasWeather,
+    roofs,
     loading,
     refreshing,
     refresh: refreshNow,
