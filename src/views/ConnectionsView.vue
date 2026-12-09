@@ -7,6 +7,7 @@ import { useSites } from '@/composables/useSites'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { useRouter } from 'vue-router'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
+import AccountSection from '@/components/AccountSection.vue'
 
 // "Profiles", the offline-usable app start screen: saved profiles (addable without
 // ever connecting), each showing whether a password is remembered. Editing
@@ -156,6 +157,10 @@ async function confirmAdd() {
     <button type="button" class="btn btn-link btn-sm text-muted p-0" style="font-size:0.8rem" @click="openAddSheet">
       <i class="bi bi-plus-lg me-1"></i>Add a profile
     </button>
+
+    <!-- The pyobs account, here too: sign-in doesn't need XMPP, so it has to work from the start
+         screen (admin works when ejabberd is down). -->
+    <AccountSection class="mt-4 mb-5" />
 
     <button
       type="button"
