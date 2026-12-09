@@ -24,7 +24,7 @@ function norm360(deg: number): number {
   return r < 0 ? r + 360 : r
 }
 
-function julianDate(date: Date): number {
+export function julianDate(date: Date): number {
   // Unix epoch (1970-01-01T00:00:00 UTC) is JD 2440587.5 — exact, no
   // Gregorian-calendar arithmetic needed since Date.getTime() is already
   // UTC milliseconds.
@@ -32,7 +32,7 @@ function julianDate(date: Date): number {
 }
 
 // Greenwich Mean Sidereal Time, in degrees (IAU 1982 formula).
-function gmstDeg(jd: number): number {
+export function gmstDeg(jd: number): number {
   const T = (jd - 2451545.0) / 36525.0
   const gmst = 280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T - (T * T * T) / 38710000.0
   return norm360(gmst)
