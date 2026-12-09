@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { useProfiles } from '@/composables/useProfiles'
+import { useSiteList } from '@/composables/useSiteList'
 import { formatAge } from '@/features/admin/format'
 import { isRunning } from '@/features/hub/portalApi'
 import type { SiteCard } from '@/features/hub/useHub'
@@ -14,7 +14,7 @@ const WEATHER_STALE_S = 15 * 60
 // One site on the hub: module health, local time and day or night, and how old the data is.
 const props = defineProps<{ card: SiteCard; site: SiteInfo | undefined; now: number }>()
 const router = useRouter()
-const { xmppProfiles } = useProfiles()
+const { loginsOf } = useSiteList()
 
 const name = computed(() => props.site?.name ?? props.card.domain)
 const counts = computed(() => props.card.counts.value)
@@ -103,15 +103,17 @@ const weatherLine = computed<{ text: string; tone: 'good' | 'bad' | 'muted' } | 
   return { text, tone: old ? 'muted' : tone }
 })
 
-const canConnect = computed(() => xmppProfiles.value.some((p) => p.domain.toLowerCase() === props.card.domain))
+const canConnect = computed(() => loginsOf(props.card.domain).length > 0)
 
 function open(): void {
   void router.push(`/admin/${encodeURIComponent(props.card.domain)}`)
 }
 
-// The profile list is where connecting happens (password, remembered login).
+// Connects with the site's most recently used XMPP login (the first one); the login screen takes the
+// saved password or asks for it.
 function connect(): void {
-  void router.push({ name: 'login' })
+  const login = loginsOf(props.card.domain)[0]
+  void router.push(login ? { name: 'login', query: { connect: login.jid } } : { name: 'login' })
 }
 
 const message = computed(() => {

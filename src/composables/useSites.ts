@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { fetchSiteInfo, parseSiteInfo, type ParsedSite } from '@/utils/siteInfo'
 
-// Cache of the sites' pyobs.json, keyed by domain: a site is the same for every profile on it.
+// Cache of the sites' pyobs.json, keyed by domain: a site is the same for every XMPP login on it.
 // The file is stored as received and checked again on every read.
 const SITES_KEY = 'pyobs_sites'
 

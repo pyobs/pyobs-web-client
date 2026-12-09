@@ -110,6 +110,10 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 
 ### Profiles
 
+**Superseded by `xmpp-login-and-sites.md`** (0.20): the profile list is split into a list of sites
+(domains) and a list of XMPP logins attached to a domain, XMPP optional. The text below is the
+0.15 to 0.19 model.
+
 Saved XMPP logins become profiles. A site is what discovery finds (the same for everyone), a
 profile is what this user does with it:
 
@@ -314,7 +318,8 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 ## Backward compatibility
 
 - No discovery file: XMPP-only site, behaves like today.
-- Saved connections become sites with only XMPP. Stored credentials must survive the migration
+- Saved connections become sites with only XMPP (0.20: a site with an XMPP login, see
+  `xmpp-login-and-sites.md`). Stored credentials must survive the migration
   (test on Android with secure storage).
 - Capability detection, not version checks: a backend without bearer support or schema endpoint
   just hides its features.

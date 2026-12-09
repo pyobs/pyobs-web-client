@@ -7,7 +7,8 @@ vi.mock('@/composables/useXmpp', () => ({
   useXmpp: () => ({ jid }),
 }))
 
-const KEY = 'pyobs_linked_apps'
+const KEY = 'pyobs_site_linked_apps'
+const OLD_KEY = 'pyobs_linked_apps'
 
 // The store is read once at module load (module-level singleton), so the load-time migration can
 // only be exercised by seeding localStorage first and importing a fresh copy of the module.
@@ -59,9 +60,9 @@ describe('migrateLinkedApps', () => {
 
 describe('useLinkedApps', () => {
   it('migrates entries stored before kind existed and writes them back', async () => {
-    localStorage.setItem(KEY, JSON.stringify({ 'old@x': [{ label: 'Weather', url: 'https://weather.x' }] }))
+    localStorage.setItem(KEY, JSON.stringify({ x: [{ label: 'Weather', url: 'https://weather.x' }] }))
     const { useLinkedApps } = await importFresh()
-    expect(JSON.parse(localStorage.getItem(KEY)!)['old@x'][0].kind).toBe('weather')
+    expect(JSON.parse(localStorage.getItem(KEY)!)['x'][0].kind).toBe('weather')
 
     jid.value = 'old@x/pyobs'
     const { linkedApps } = useLinkedApps()
@@ -80,36 +81,83 @@ describe('useLinkedApps', () => {
   })
 
   it('persists kind on added and updated links', async () => {
-    localStorage.setItem(KEY, JSON.stringify({ 'u@x': [] }))
+    localStorage.setItem(KEY, JSON.stringify({ x: [] }))
     const { useLinkedApps } = await importFresh()
     jid.value = 'u@x/pyobs'
     const { linkedApps, addLink, updateLink } = useLinkedApps()
 
     addLink({ label: 'IAG', url: 'https://wx.example.org', kind: 'weather' })
-    expect(JSON.parse(localStorage.getItem(KEY)!)['u@x'][0].kind).toBe('weather')
+    expect(JSON.parse(localStorage.getItem(KEY)!)['x'][0].kind).toBe('weather')
 
     updateLink(0, { ...linkedApps.value[0]!, kind: 'other' })
-    expect(JSON.parse(localStorage.getItem(KEY)!)['u@x'][0].kind).toBe('other')
+    expect(JSON.parse(localStorage.getItem(KEY)!)['x'][0].kind).toBe('other')
+  })
+})
+
+describe('links by site', () => {
+  it('migrates the per-JID store of 0.19.0 to one list per domain, as a union without duplicates', async () => {
+    localStorage.setItem(
+      OLD_KEY,
+      JSON.stringify({
+        'tim@a.example': [{ label: 'Weather', url: 'https://weather.a.example', kind: 'weather' }, { label: 'Mine', url: 'https://m', kind: 'other' }],
+        'op@a.example': [{ label: 'Weather', url: 'https://weather.a.example', kind: 'weather' }, { label: 'Shared', url: 'https://s', kind: 'other' }],
+        'u@b.example': [{ label: 'Portal', url: 'https://observe.b.example', kind: 'other' }],
+      }),
+    )
+    await importFresh()
+    const migrated = JSON.parse(localStorage.getItem(KEY)!)
+    expect(migrated['a.example'].map((a: { label: string }) => a.label)).toEqual(['Weather', 'Mine', 'Shared'])
+    expect(migrated['b.example']).toHaveLength(1)
+    expect(localStorage.getItem(OLD_KEY)).not.toBeNull()
+  })
+
+  it('does not migrate again once the new store exists', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ x: [] }))
+    localStorage.setItem(OLD_KEY, JSON.stringify({ 'u@y': [{ label: 'L', url: 'https://l', kind: 'other' }] }))
+    await importFresh()
+    expect(Object.keys(JSON.parse(localStorage.getItem(KEY)!))).toEqual(['x'])
+  })
+
+  it('copies a changed list to every login of the domain in the old store, for a downgrade', async () => {
+    localStorage.setItem('pyobs_xmpp_logins', JSON.stringify([{ jid: 'tim@x' }, { jid: 'op@x/res' }, { jid: 'u@y' }]))
+    localStorage.setItem(KEY, JSON.stringify({ x: [] }))
+    const { useLinkedApps } = await importFresh()
+    jid.value = 'tim@x/pyobs'
+    useLinkedApps().addLink({ label: 'L', url: 'https://l', kind: 'other' })
+    const old = JSON.parse(localStorage.getItem(OLD_KEY)!)
+    expect(old['tim@x']).toHaveLength(1)
+    expect(old['op@x']).toHaveLength(1)
+    expect(old['u@y']).toBeUndefined()
+  })
+
+  it('also serves a site without an XMPP login: the active site when nothing is connected', async () => {
+    localStorage.setItem('pyobs_site_list', JSON.stringify([{ domain: 'monet.example.org' }]))
+    localStorage.setItem('pyobs_active_site', 'monet.example.org')
+    const { useLinkedApps } = await importFresh()
+    const { linkedApps } = useLinkedApps()
+    expect(linkedApps.value.map((a) => a.label)).toEqual(['Weather', 'Portal', 'Web Admin'])
+  })
+
+  it('removes the links of a removed site', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ x: [{ label: 'L', url: 'https://l', kind: 'other' }], y: [] }))
+    const { removeLinkedApps } = await importFresh()
+    removeLinkedApps('X')
+    expect(Object.keys(JSON.parse(localStorage.getItem(KEY)!))).toEqual(['y'])
   })
 })
 
 describe('siteWeatherInstances', () => {
-  const profile = (id: string, domain: string, label?: string) => ({
-    id,
-    domain,
-    ...(label ? { label } : {}),
-    services: {},
-  })
+  const entry = (domain: string, label?: string) => ({ domain, ...(label ? { label } : {}) })
   const weather = (domain: string) => ({ type: 'weather', url: `https://weather.${domain}/`, api: `https://weather.${domain}/api/` })
 
-  it('lists the weather service of every profile with a site file, also without an XMPP login', async () => {
+  it('lists the weather service of every site with a site file, also without an XMPP login', async () => {
     localStorage.setItem(
-      'pyobs_profiles',
+      'pyobs_site_list',
       JSON.stringify([
-        profile('1', 'iag50srv.example.org', 'IAG 50cm'),
-        profile('2', 'monet.example.org'),
-        profile('3', 'plain.example.org'),
-        profile('4', 'noweather.example.org'),
+        entry('iag50srv.example.org', 'IAG 50cm'),
+        entry('monet.example.org'),
+        entry('plain.example.org'),
+        entry('noweather.example.org'),
       ]),
     )
     localStorage.setItem(
@@ -121,14 +169,14 @@ describe('siteWeatherInstances', () => {
       }),
     )
     const { siteWeatherInstances } = await importFresh()
-    // the profile name first, else the name in the site file
+    // the site label first, else the name in the site file
     expect(siteWeatherInstances()).toEqual([
       { url: 'https://weather.iag50srv.example.org/', label: 'IAG 50cm' },
       { url: 'https://weather.monet.example.org/', label: 'MONET South' },
     ])
   })
 
-  it('is empty without profiles or site files', async () => {
+  it('is empty without sites or site files', async () => {
     const { siteWeatherInstances } = await importFresh()
     expect(siteWeatherInstances()).toEqual([])
   })
@@ -148,7 +196,7 @@ describe('syncWeatherWidgets', () => {
     }))
     vi.doMock('../utils/siteInfo', async (original) => ({ ...(await original<typeof import('../utils/siteInfo')>()), fetchSiteInfo }))
     try {
-      localStorage.setItem('pyobs_profiles', JSON.stringify([{ id: '1', domain: 'monet.example.org', services: {} }]))
+      localStorage.setItem('pyobs_site_list', JSON.stringify([{ domain: 'monet.example.org' }]))
       const { syncWeatherWidgets } = await import('../composables/useLinkedApps')
       const { useSites } = await import('../composables/useSites')
       await syncWeatherWidgets()
@@ -156,7 +204,7 @@ describe('syncWeatherWidgets', () => {
 
       await useSites().refreshSite('monet.example.org')
       await Promise.resolve()
-      expect(sync).toHaveBeenLastCalledWith({}, {}, [{ url: 'https://weather.monet.example.org/', label: 'MONET' }])
+      expect(sync).toHaveBeenLastCalledWith({}, { 'monet.example.org': 'MONET' }, [{ url: 'https://weather.monet.example.org/', label: 'MONET' }])
     } finally {
       vi.doUnmock('@/native/weatherWidget')
       vi.doUnmock('../utils/siteInfo')

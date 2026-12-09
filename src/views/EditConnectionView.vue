@@ -2,17 +2,18 @@
 import { ref, computed, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
-import { useProfiles } from '@/composables/useProfiles'
+import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useVfsConfig, type VfsEndpoint } from '@/composables/useVfsConfig'
+import { forgetLoginData } from '@/composables/useLoginCleanup'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { useConfirmArm } from '@/composables/useConfirmArm'
 
 const props = defineProps<{ jid: string }>()
 const emit = defineEmits<{ back: []; 'save-and-connect': [jid: string] }>()
 
-const { findByJid, setProfileLabel, removeProfile } = useProfiles()
+const { findLogin, setLoginLabel, removeLogin } = useSiteList()
 const { getForceSecure, setForceSecure, getPort, setPort } = useServerConfig()
 const { getPassword, setPassword, removePassword } = useCredentialStore()
 
@@ -28,11 +29,11 @@ watch(domain, (d) => void refreshSite(d), { immediate: true })
 const labelInput = ref('')
 watch(
   () => props.jid,
-  (jid) => (labelInput.value = findByJid(jid)?.label ?? ''),
+  (jid) => (labelInput.value = findLogin(jid)?.label ?? ''),
   { immediate: true },
 )
 function commitLabel() {
-  setProfileLabel(props.jid, labelInput.value.trim() || undefined)
+  setLoginLabel(props.jid, labelInput.value.trim() || undefined)
 }
 function saveAndClose() {
   commitLabel()
@@ -138,9 +139,11 @@ async function save() {
 // Tap-to-arm confirmation — see #38.
 const confirmArm = useConfirmArm()
 
+// The login goes with its password, VFS endpoints and tokens, and cached push selection. The site
+// and its linked apps stay.
 function remove() {
-  removeProfile(props.jid)
-  removePassword(bareJid.value)
+  removeLogin(props.jid)
+  void forgetLoginData(props.jid)
   emit('back')
 }
 </script>
@@ -161,7 +164,7 @@ function remove() {
           class="form-control form-control-sm bg-dark border-secondary text-light mb-2"
           placeholder="e.g. My Telescope"
         />
-        <div class="text-muted" style="font-size:0.75rem">Shown instead of the JID in the profile list and recent logins.</div>
+        <div class="text-muted" style="font-size:0.75rem">Shown instead of the JID in the site list and recent logins.</div>
       </div>
     </div>
 
@@ -243,7 +246,7 @@ function remove() {
       </div>
 
       <p v-if="vfsEndpoints.length === 0 && editingIndex === null" class="text-muted" style="font-size:0.85rem">
-        No VFS endpoints configured for this profile yet.
+        No VFS endpoints configured for this login yet.
       </p>
 
       <div
@@ -305,7 +308,10 @@ function remove() {
       @click="confirmArm.confirm('remove') && remove()"
     >
       <i class="bi bi-trash"></i>
-      {{ confirmArm.isArmed('remove') ? 'Confirm remove?' : 'Remove profile' }}
+      {{ confirmArm.isArmed('remove') ? 'Confirm remove?' : 'Remove XMPP login' }}
     </button>
+    <p class="text-muted text-center mt-2" style="font-size:0.72rem">
+      Also removes the saved password, VFS endpoints and tokens of this login. The site stays.
+    </p>
   </div>
 </template>
