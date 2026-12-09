@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { clearHubCache, loadHubCache, saveSiteCache } from '../features/hub/hubCache'
 
 const counts = { total: 5, running: 3, problems: 1, stopped: 1 }
-const site = { hosts: [{ name: 'a', label: 'A', counts, at: 1000 }] }
+const site = { hosts: [{ name: 'a', label: 'A', counts, problems: [{ name: 'focus', status: 'failed' as const }], at: 1000 }] }
 
 describe('hubCache', () => {
   beforeEach(() => localStorage.clear())
@@ -35,8 +35,21 @@ describe('hubCache', () => {
         'b.example': { hosts: [{ name: 'a', label: 'A', counts, at: null }] },
       }),
     )
-    expect(loadHubCache()['a.example']?.hosts[0]).toEqual({ name: 'a', label: 'A', counts: null, at: null })
-    expect(loadHubCache()['b.example']?.hosts[0]).toEqual({ name: 'a', label: 'A', counts: null, at: null })
+    expect(loadHubCache()['a.example']?.hosts[0]).toEqual({ name: 'a', label: 'A', counts: null, problems: [], at: null })
+    expect(loadHubCache()['b.example']?.hosts[0]).toEqual({ name: 'a', label: 'A', counts: null, problems: [], at: null })
+  })
+
+  it('reads a host saved before problems were kept as having none, and drops bad entries', () => {
+    const bad = [{ name: 'x', status: 'failed' }, { name: 'y', status: 'weird' }, { status: 'failed' }, 'z']
+    localStorage.setItem(
+      'pyobs_hub_cache',
+      JSON.stringify({
+        'a.example': { hosts: [{ name: 'a', label: 'A', counts, at: 5 }] },
+        'b.example': { hosts: [{ name: 'a', label: 'A', counts, problems: bad, at: 5 }] },
+      }),
+    )
+    expect(loadHubCache()['a.example']?.hosts[0]?.problems).toEqual([])
+    expect(loadHubCache()['b.example']?.hosts[0]?.problems).toEqual([{ name: 'x', status: 'failed' }])
   })
 
   it('is cleared on sign-out', () => {
@@ -71,6 +84,34 @@ describe('hubCache', () => {
     it('reads an older cache without one', () => {
       saveSiteCache('a.example', site)
       expect(loadHubCache()['a.example']).toEqual(site)
+    })
+  })
+
+  describe('weather part', () => {
+    const weather = { good: false, bad: ['wind'], time: 5, at: 9 }
+
+    it('round trips with the site', () => {
+      saveSiteCache('a.example', { ...site, weather })
+      expect(loadHubCache()['a.example']?.weather).toEqual(weather)
+    })
+
+    it('keeps a null verdict and a null time', () => {
+      saveSiteCache('a.example', { ...site, weather: { good: null, bad: [], time: null, at: 9 } })
+      expect(loadHubCache()['a.example']?.weather).toEqual({ good: null, bad: [], time: null, at: 9 })
+    })
+
+    it('drops the weather alone when it does not fit', () => {
+      for (const bad of [{ ...weather, good: 'yes' }, { ...weather, at: 'x' }, { ...weather, bad: 'wind' }, { ...weather, time: 'x' }, 'x']) {
+        localStorage.setItem('pyobs_hub_cache', JSON.stringify({ 'a.example': { ...site, weather: bad } }))
+        const loaded = loadHubCache()['a.example']
+        expect(loaded?.weather).toBeUndefined()
+        expect(loaded?.hosts).toEqual(site.hosts)
+      }
+    })
+
+    it('leaves out the entries of bad that are not text', () => {
+      localStorage.setItem('pyobs_hub_cache', JSON.stringify({ 'a.example': { ...site, weather: { ...weather, bad: ['wind', 3, null] } } }))
+      expect(loadHubCache()['a.example']?.weather?.bad).toEqual(['wind'])
     })
   })
 })

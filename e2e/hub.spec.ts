@@ -8,12 +8,15 @@ const IAG = 'iag50srv.astro.physik.uni-goettingen.de'
 const MONET = 'monet.saao.ac.za'
 const IAG_ADMIN = `https://admin.${IAG}/api/`
 const IAG_PORTAL = `https://observe.${IAG}/api/`
+const IAG_WEATHER = `https://weather.${IAG}/api/`
 const MONET_ADMIN = `https://admin.${MONET}/api/`
 
 type Options = {
   // Milliseconds MONET South's `statuses` takes to answer.
   monetDelay?: number
   portalStatus?: number
+  // What IAG50's weather API answers: 'good', 'bad', 'old' (the station stopped reporting) or an HTTP error status.
+  weather?: 'good' | 'bad' | 'old' | number
 }
 
 const row = (name: string, status: string) => ({ name, status, stats: null, restarting: false })
@@ -47,11 +50,36 @@ async function mockPortal(page: Page, status = 200) {
     const url = new URL(request.url())
     if (url.pathname.endsWith('/observations/')) {
       const state = url.searchParams.get('state')
-      const results = state === 'in_progress' ? [obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
+      // An old observation the portal never closed comes first, as it orders by start: the hub must skip it.
+      const stuck = obs(2, 'STALE', 'in_progress', now - 150 * 86_400_000, now - 150 * 86_400_000 + 600_000)
+      const results = state === 'in_progress' ? [stuck, obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
       return route.fulfill({ headers: CORS, json: { count: results.length, results } })
     }
     if (url.pathname.endsWith('/tasks/M31/')) return route.fulfill({ headers: CORS, json: { id: 'M31', name: 'Andromeda' } })
     return route.fulfill({ status: 404, headers: CORS, json: {} })
+  })
+}
+
+// The weather API needs no login: the requests are collected so the test can check that no token went along.
+const weatherAuth: (string | undefined)[] = []
+
+async function mockWeather(page: Page, mode: NonNullable<Options['weather']>) {
+  weatherAuth.length = 0
+  await page.route(`${IAG_WEATHER}**`, (route: Route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    weatherAuth.push(request.headers()['authorization'])
+    if (typeof mode === 'number') return route.fulfill({ status: mode, headers: CORS, json: { detail: 'no' } })
+    const bad = mode === 'bad'
+    const time = new Date(Date.now() - (mode === 'old' ? 3 * 3600_000 : 60_000)).toISOString()
+    return route.fulfill({
+      headers: CORS,
+      json: {
+        time,
+        good: !bad,
+        sensors: { temp: { good: true, value: 3 }, wind: { good: !bad, value: 14 }, rain: { good: null, value: null } },
+      },
+    })
   })
 }
 
@@ -67,6 +95,7 @@ async function mockSites(page: Page, options: Options = {}) {
         services: [
           { type: 'admin', url: `https://admin.${IAG}/`, api: IAG_ADMIN },
           { type: 'portal', url: `https://observe.${IAG}/`, api: IAG_PORTAL },
+          { type: 'weather', url: `https://weather.${IAG}/`, api: IAG_WEATHER },
         ],
       },
     }),
@@ -83,18 +112,29 @@ async function mockSites(page: Page, options: Options = {}) {
   })
   await mockAdmin(page, MONET_ADMIN, { Frontend: [row('a', 'running'), row('b', 'running')] }, options.monetDelay ?? 0)
   await mockPortal(page, options.portalStatus)
+  await mockWeather(page, options.weather ?? 'good')
 }
 
 // A browser that has logged in before, with a profile on each site.
-async function seed(page: Page, options: { cache?: boolean } = {}) {
+async function seed(page: Page, options: { cache?: boolean; staleObservation?: boolean } = {}) {
   await page.addInitScript(
-    ([iag, monet, cache]) => {
+    ([iag, monet, cache, stale]) => {
       localStorage.setItem('pyobs_keycloak_used', '1')
       if (!localStorage.getItem('pyobs_profiles')) {
         const profile = (id: string, label: string, domain: string) => ({ id, label, domain, xmpp: { jid: `tim@${domain}` }, services: {} })
         localStorage.setItem('pyobs_profiles', JSON.stringify([profile('p1', 'IAG50', iag!), profile('p2', 'MONET South', monet!)]))
         localStorage.setItem('pyobs_active_profile', 'p1')
-        if (cache) {
+        if (stale) {
+          // an observation the portal said was running months ago, still in the cache
+          const day = 86_400_000
+          const observation = {
+            current: { task: 'STALE', name: 'Stale Observation', start: Date.now() - 150 * day, end: Date.now() - 150 * day + 600_000 },
+            next: null,
+            superuser: true,
+            at: Date.now() - 60_000,
+          }
+          localStorage.setItem('pyobs_hub_cache', JSON.stringify({ [iag!]: { hosts: [], observation } }))
+        } else if (cache) {
           const counts = { total: 3, running: 3, problems: 0, stopped: 0 }
           localStorage.setItem(
             'pyobs_hub_cache',
@@ -103,7 +143,7 @@ async function seed(page: Page, options: { cache?: boolean } = {}) {
         }
       }
     },
-    [IAG, MONET, options.cache ? '1' : ''],
+    [IAG, MONET, options.cache ? '1' : '', options.staleObservation ? '1' : ''],
   )
 }
 
@@ -118,10 +158,17 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   const iag = card(page, IAG)
   await expect(iag.getByText('IAG50', { exact: true })).toBeVisible({ timeout: 15000 })
   await expect(iag.getByText('1 failed')).toBeVisible()
+  // the failed module is named in the card, with its host (the site has two)
+  await expect(iag.getByTestId('hub-failed-list')).toContainText('camera')
   await expect(iag.getByText('1 running')).toBeVisible()
   // `_old` is deactivated and left out of the counts
   await expect(iag.getByText('1 stopped')).toBeVisible()
   await expect(iag.getByText(/Now: Andromeda \(until \d\d:\d\d\)/)).toBeVisible()
+  await expect(iag).not.toContainText('STALE')
+  await expect(iag.getByTestId('hub-weather')).toHaveText('Weather: good')
+  // the weather API is public: no login token goes to it
+  expect(weatherAuth.length).toBeGreaterThan(0)
+  expect(weatherAuth.every((h) => h === undefined)).toBe(true)
   await expect(iag.getByText(/\d\d:\d\d\s+(day|twilight|night)/)).toBeVisible()
 
   const monet = card(page, MONET)
@@ -129,6 +176,42 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(monet.getByText('2 running')).toBeVisible()
   // no portal service in that site file: no observation row
   await expect(monet.getByText(/Now:|Next:|No observation/)).toHaveCount(0)
+})
+
+test('a cached observation that is long over is not shown as running', async ({ page }) => {
+  await seed(page, { staleObservation: true })
+  // the portal does not answer, so the cached observation is what the card has
+  await mockSites(page, { portalStatus: 500 })
+  await page.goto('/hub')
+  const iag = card(page, IAG)
+  await expect(iag.getByText('IAG50', { exact: true })).toBeVisible({ timeout: 15000 })
+  await expect(iag.getByText(/No observation planned/)).toBeVisible()
+  await expect(iag).not.toContainText('Stale Observation')
+  await expect(iag).not.toContainText('Now:')
+})
+
+test('bad weather names the sensor types', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { weather: 'bad' })
+  await page.goto('/hub')
+  await expect(card(page, IAG).getByTestId('hub-weather')).toHaveText('Weather: bad (wind)', { timeout: 15000 })
+})
+
+test('a station that stopped reporting is shown as old, not as good', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { weather: 'old' })
+  await page.goto('/hub')
+  const line = card(page, IAG).getByTestId('hub-weather')
+  await expect(line).toContainText('Weather: good, last reading 3 h ago', { timeout: 15000 })
+  await expect(line).toHaveClass(/text-light/)
+})
+
+test('a failing weather API says so and leaves the module counts alone', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { weather: 503 })
+  await page.goto('/hub')
+  await expect(card(page, IAG).getByTestId('hub-weather')).toHaveText('Weather: no answer.', { timeout: 15000 })
+  await expect(card(page, IAG).getByText('1 running')).toBeVisible()
 })
 
 test('a tap on a card opens the admin list of that site', async ({ page }) => {

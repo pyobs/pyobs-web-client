@@ -3,9 +3,13 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProfiles } from '@/composables/useProfiles'
 import { formatAge } from '@/features/admin/format'
+import { isRunning } from '@/features/hub/portalApi'
 import type { SiteCard } from '@/features/hub/useHub'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { dayPhase, sunAltitude } from '@/utils/sun'
+
+// A weather station that reported longer ago than this is shown as old, not as good or bad.
+const WEATHER_STALE_S = 15 * 60
 
 // One site on the hub: module health, local time and day or night, and how old the data is.
 const props = defineProps<{ card: SiteCard; site: SiteInfo | undefined; now: number }>()
@@ -22,6 +26,14 @@ const age = computed(() => {
 })
 // The card's own message already covers a site where every host failed, so the hosts are listed only when some answered.
 const unreadable = computed(() => (error.value ? [] : props.card.hosts.value.filter((h) => h.error !== null)))
+
+// What is behind the "failed" count: host (only when the site has several) and module.
+const failedModules = computed(() => {
+  const hosts = props.card.hosts.value
+  return hosts.flatMap((h) =>
+    h.problems.map((p) => ({ key: `${h.name}/${p.name}`, host: hosts.length > 1 ? h.label : '', name: p.name, status: p.status })),
+  )
+})
 
 const place = computed(() => {
   const location = props.site?.location
@@ -54,12 +66,41 @@ const observationLine = computed<{ text: string; tone: 'muted' | 'warning' } | n
   if (!o) return problem ? { text: 'Observation: no answer.', tone: 'muted' } : null
   const label = (part: { name: string | null; task: string }): string => part.name ?? part.task
   let text: string
-  if (o.current) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
+  // What was cached can be old by now: it only counts as running while it is.
+  if (o.current && isRunning(o.current, props.now)) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
   else if (o.next) text = `Next: ${label(o.next)} at ${clock(o.next.start)}`
   // Non-superusers only see public projects and their own.
   else text = o.superuser === false ? 'None visible to you' : 'No observation planned'
   if (problem) text += ` (no answer, last data ${formatAge((props.now - o.at) / 1000)})`
   return { text, tone: 'muted' }
+})
+
+// The weather API's verdict, with how old it is (the station's own time, not when we asked) and, if the
+// last attempt failed, how old what is shown is.
+const weatherLine = computed<{ text: string; tone: 'good' | 'bad' | 'muted' } | null>(() => {
+  if (!props.card.hasWeather.value) return null
+  const w = props.card.weather.value
+  const failed = props.card.weatherError.value
+  if (!w) return failed ? { text: 'Weather: no answer.', tone: 'muted' } : null
+  let text: string
+  let tone: 'good' | 'bad' | 'muted'
+  if (w.good === null) {
+    text = 'Weather: no verdict'
+    tone = 'muted'
+  } else if (w.good) {
+    text = 'Weather: good'
+    tone = 'good'
+  } else {
+    text = w.bad.length ? `Weather: bad (${w.bad.join(', ')})` : 'Weather: bad'
+    tone = 'bad'
+  }
+  // A station that stopped reporting says nothing about the sky now.
+  const reported = w.time ?? w.at
+  const olds = (props.now - reported) / 1000
+  const old = olds > WEATHER_STALE_S
+  if (old) text += `, last reading ${formatAge(olds)}`
+  if (failed) text += ` (no answer, last data ${formatAge((props.now - w.at) / 1000)})`
+  return { text, tone: old ? 'muted' : tone }
 })
 
 const canConnect = computed(() => xmppProfiles.value.some((p) => p.domain.toLowerCase() === props.card.domain))
@@ -116,6 +157,12 @@ const message = computed(() => {
     <p v-else-if="card.loading.value && !error" class="text-muted small mb-0">
       <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…
     </p>
+    <ul v-if="failedModules.length" class="list-unstyled small mb-0" data-testid="hub-failed-list">
+      <li v-for="m in failedModules" :key="m.key" class="text-danger text-truncate">
+        <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }}
+        <span class="text-muted">({{ m.status }})</span>
+      </li>
+    </ul>
 
     <p v-if="message" class="small mb-0" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
       {{ message }}<span v-if="counts && age"> Last data {{ age }}.</span>
@@ -128,7 +175,16 @@ const message = computed(() => {
       <i class="bi bi-binoculars me-1 text-secondary"></i>{{ observationLine.text }}
     </p>
 
-    <!-- weather and roof go here (issue #73) -->
+    <p
+      v-if="weatherLine"
+      class="small mb-0"
+      :class="{ 'text-success': weatherLine.tone === 'good', 'text-danger': weatherLine.tone === 'bad', 'text-light': weatherLine.tone === 'muted' }"
+      data-testid="hub-weather"
+    >
+      <i class="bi bi-cloud-sun me-1 text-secondary"></i>{{ weatherLine.text }}
+    </p>
+
+    <!-- roof state goes here (issue #73, no REST source) -->
 
     <div class="d-flex align-items-center gap-2 mt-auto pt-1">
       <span class="text-muted small flex-grow-1">

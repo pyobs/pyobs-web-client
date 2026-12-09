@@ -12,7 +12,7 @@ A release is a `vX.Y.Z` tag on `main`. Pushing the tag runs the whole pipeline:
    auto-generated release notes (`generate_release_notes: true`).
 2. **`docker.yml`** — when that Release workflow completes, builds and pushes
    `ghcr.io/pyobs/pyobs-web-client:<tag>` and `:latest`.
-3. **`play.yml`** — uploads the signed Android bundle to Play internal testing, see
+3. **`play.yml`** — uploads the signed Android bundle to Play internal testing and to the closed test "Alpha", see
    [Play Store bundle](#play-store-bundle).
 
 ## Branch model
@@ -85,15 +85,16 @@ Pushing the tag is what triggers `release.yml`.
 ## Play Store bundle
 
 A release tag also runs **`play.yml`**, which builds the signed bundle and uploads it to the
-internal testing track. Every upload needs a higher `versionCode`, i.e. a new version in
-`package.json`.
+internal testing track and to the closed test "Alpha" (API name `alpha`). Internal testers get it at
+once; every closed release is reviewed by Google first, and closed testers keep the previous version
+until it passes. Every upload needs a higher `versionCode`, i.e. a new version in `package.json`.
 
 ### CI setup (once)
 
 1. In a Google Cloud project, enable the *Google Play Android Developer API* and create a service
    account with a JSON key.
 2. In the Play Console under *Users and permissions*, invite the service account's email address,
-   for the pyobs app only, with permission to release to testing tracks.
+   for the pyobs app only, with permission to release to testing tracks (internal and closed).
 3. In the GitHub repository settings, create the environment `play`, limit its deployments to tags
    matching `v*`, and add these environment secrets:
    - `PLAY_SERVICE_ACCOUNT_JSON`: content of the JSON key

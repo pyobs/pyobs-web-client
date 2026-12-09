@@ -12,8 +12,16 @@ import {
   type AdminHost,
 } from '@/features/admin/api'
 import { adminApi, checkAdmin } from '@/features/admin/useAdminSite'
-import { countModules, type ModuleCounts } from '@/features/admin/format'
-import { loadHubCache, saveSiteCache, type HostCache, type ObservationCache, type ObservationPart } from '@/features/hub/hubCache'
+import { countModules, problemModules, type ModuleCounts } from '@/features/admin/format'
+import {
+  loadHubCache,
+  saveSiteCache,
+  type HostCache,
+  type ObservationCache,
+  type ObservationPart,
+  type WeatherCache,
+} from '@/features/hub/hubCache'
+import { fetchWeather, type WeatherError } from '@/features/hub/weatherApi'
 import {
   fetchCurrentAndNext,
   fetchIsSuperuser,
@@ -56,6 +64,9 @@ export function createSiteCard(domain: string) {
   const observation = ref<ObservationCache | null>(cached?.observation ?? null)
   const portalError = ref<PortalError | null>(null)
   let portalDenied = false
+  // The weather part, the same way: what it said last, and why it can't say more now. No login needed.
+  const weather = ref<WeatherCache | null>(cached?.weather ?? null)
+  const weatherError = ref<WeatherError | null>(null)
   // The whole site: signed out, no access, no admin, or nothing answers.
   const error = ref<AdminError | null>(null)
   const loading = ref(true)
@@ -94,8 +105,9 @@ export function createSiteCard(domain: string) {
 
   function persist(): void {
     saveSiteCache(key, {
-      hosts: hosts.value.map(({ name, label, counts: c, at }) => ({ name, label, counts: c, at })),
+      hosts: hosts.value.map(({ name, label, counts: c, problems, at }) => ({ name, label, counts: c, problems, at })),
       ...(observation.value ? { observation: observation.value } : {}),
+      ...(weather.value ? { weather: weather.value } : {}),
     })
   }
 
@@ -106,6 +118,14 @@ export function createSiteCard(domain: string) {
     return api && mayReceiveToken(api) ? api : null
   }
   const hasPortal = computed(() => portalApiRoot() !== null)
+  // The weather API is public: only the site file's own domain is accepted for it (siteInfo), no token goes there.
+  // Without an `api` in the site file it is `<url>api/`, where pyobs-weather has it (the widgets use the same).
+  const weatherApiRoot = (): string | null => {
+    const service = services().find((s) => s.type === 'weather')
+    if (!service) return null
+    return service.api ?? `${service.url.replace(/\/+$/, '')}/api/`
+  }
+  const hasWeather = computed(() => weatherApiRoot() !== null)
 
   function setHosts(list: AdminHost[]): void {
     const old = new Map(hosts.value.map((h) => [h.name, h]))
@@ -113,6 +133,7 @@ export function createSiteCard(domain: string) {
       name: h.name,
       label: h.label,
       counts: old.get(h.name)?.counts ?? null,
+      problems: old.get(h.name)?.problems ?? [],
       at: old.get(h.name)?.at ?? null,
       error: old.get(h.name)?.error ?? null,
     }))
@@ -164,7 +185,9 @@ export function createSiteCard(domain: string) {
     hosts.value = hosts.value.map((h) => {
       const r = results.find((x) => x.name === h.name)
       if (!r) return h
-      if (r.result.ok) return { ...h, counts: countModules(r.result.value), at, error: null }
+      if (r.result.ok) {
+        return { ...h, counts: countModules(r.result.value), problems: problemModules(r.result.value), at, error: null }
+      }
       return { ...h, error: r.result.error }
     })
     if (failed.length > 0 && failed.length === results.length && results.length > 0) {
@@ -217,10 +240,27 @@ export function createSiteCard(domain: string) {
     persist()
   }
 
+  async function loadWeather(): Promise<void> {
+    const api = weatherApiRoot()
+    if (!api) return
+    const result = await fetchWeather(api)
+    if (!result.ok) {
+      weatherError.value = result.error
+      return
+    }
+    weatherError.value = null
+    weather.value = { ...result.value, at: Date.now() }
+    persist()
+  }
+
   async function loadOnce(): Promise<void> {
     refreshing.value = true
     // Each part on its own: a portal that doesn't answer doesn't hold up the module counts.
-    await Promise.all([loadAdmin(), loadPortal().catch(() => (portalError.value = 'unavailable'))])
+    await Promise.all([
+      loadAdmin(),
+      loadPortal().catch(() => (portalError.value = 'unavailable')),
+      loadWeather().catch(() => (weatherError.value = 'unavailable')),
+    ])
   }
 
   // One read at a time.
@@ -301,6 +341,9 @@ export function createSiteCard(domain: string) {
     observation,
     portalError,
     hasPortal,
+    weather,
+    weatherError,
+    hasWeather,
     loading,
     refreshing,
     refresh: refreshNow,

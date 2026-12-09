@@ -71,12 +71,57 @@ describe('fetchCurrentAndNext', () => {
     expect(keycloakFetch.mock.calls[0]?.[1]).toEqual({ timeoutMs: api.PORTAL_TIMEOUT_MS, expireOnRejected: false })
   })
 
-  it('takes the first row of each answer', async () => {
+  it('takes the first pending row, and of equally recent running rows the first', async () => {
     keycloakFetch
       .mockResolvedValueOnce(ok({ results: [obs({ id: 1, state: 'in_progress' }), obs({ id: 2, state: 'in_progress' })] }))
       .mockResolvedValueOnce(ok({ results: [obs({ id: 3 })] }))
     const result = await api.fetchCurrentAndNext(API, NOW)
     expect(result.ok && [result.value.current?.id, result.value.next?.id]).toEqual(['1', '3'])
+  })
+
+  describe('the running observation', () => {
+    const at = (offsetMs: number) => new Date(NOW + offsetMs).toISOString()
+    const running = (id: number, start: number, end: number) =>
+      obs({ id, state: 'in_progress', start: at(start), end: at(end) })
+    const currentOf = async (rows: unknown[]) => {
+      keycloakFetch.mockResolvedValueOnce(ok({ results: rows })).mockResolvedValueOnce(ok({ results: [] }))
+      const result = await api.fetchCurrentAndNext(API, NOW)
+      return result.ok ? (result.value.current?.id ?? null) : 'error'
+    }
+    const MIN = 60_000
+    const DAY = 24 * 60 * MIN
+
+    it('ignores one that ended months ago', async () => {
+      expect(await currentOf([running(1, -150 * DAY, -150 * DAY + 10 * MIN)])).toBeNull()
+    })
+
+    it('prefers the real one over an older stuck one, whatever the order', async () => {
+      const stuck = running(1, -150 * DAY, -150 * DAY + 10 * MIN)
+      const real = running(2, -10 * MIN, 20 * MIN)
+      expect(await currentOf([stuck, real])).toBe('2')
+      expect(await currentOf([real, stuck])).toBe('2')
+    })
+
+    it('keeps one that ran past its end by less than 30 min, and drops it after that', async () => {
+      expect(await currentOf([running(1, -60 * MIN, -29 * MIN)])).toBe('1')
+      expect(await currentOf([running(1, -60 * MIN, -31 * MIN)])).toBeNull()
+    })
+
+    it('ignores one that has not started yet', async () => {
+      expect(await currentOf([running(1, 5 * MIN, 30 * MIN)])).toBeNull()
+    })
+
+    it('takes the one that started last when several are running', async () => {
+      expect(await currentOf([running(1, -40 * MIN, 20 * MIN), running(2, -10 * MIN, 20 * MIN)])).toBe('2')
+    })
+  })
+
+  it('isRunning: started, and not past the end by 30 min or more', () => {
+    const o = { start: NOW - 3_600_000, end: NOW }
+    expect(api.isRunning(o, NOW)).toBe(true)
+    expect(api.isRunning(o, NOW + 29 * 60_000)).toBe(true)
+    expect(api.isRunning(o, NOW + 30 * 60_000)).toBe(false)
+    expect(api.isRunning({ start: NOW + 1, end: NOW + 1000 }, NOW)).toBe(false)
   })
 
   it('says nothing is running or planned for empty pages', async () => {

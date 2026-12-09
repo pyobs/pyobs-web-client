@@ -75,6 +75,18 @@ describe('hub site card', () => {
     card.release()
   })
 
+  it('keeps the names of the failed modules per host, and caches them', async () => {
+    call.mockImplementation(async (url: string) =>
+      site(['h'], [row('camera', 'running'), row('focus', 'failed'), row('_old', 'failed')])(url),
+    )
+    const card = createSiteCard('a.example')
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(card.hosts.value[0]?.problems).toEqual([{ name: 'focus', status: 'failed' }])
+    expect(loadHubCache()['a.example']?.hosts[0]?.problems).toEqual([{ name: 'focus', status: 'failed' }])
+    card.release()
+  })
+
   it('uses a longer timeout for statuses', async () => {
     call.mockImplementation(async (url: string) => site(['h'])(url))
     const card = createSiteCard('a.example')

@@ -30,9 +30,13 @@ const DEFAULT_WEATHER_LABEL = 'Weather'
 // A link still carrying the seeded "Weather" label is shown under its connection's name instead
 // ("MONET/S", "IAG 50cm"), so the widget's tiles tell the sites apart. `connectionLabels` maps bare
 // JID to that name.
+// `siteInstances` are the weather services of the sites' pyobs.json (see siteWeatherInstances in
+// useLinkedApps.ts): they come after the linked apps and only fill in what no linked app has, so a link
+// the user edited keeps its label, and a site needs no account that was ever connected.
 export function weatherInstances(
   store: LinkedAppsStore,
   connectionLabels: Record<string, string> = {},
+  siteInstances: WeatherInstance[] = [],
 ): WeatherInstance[] {
   const byUrl = new Map<string, WeatherInstance>()
   for (const [bareJid, apps] of Object.entries(store)) {
@@ -44,16 +48,21 @@ export function weatherInstances(
       if (!byUrl.has(url)) byUrl.set(url, { url, label })
     }
   }
+  for (const instance of siteInstances) {
+    const url = normalizeInstanceUrl(instance.url)
+    if (!byUrl.has(url)) byUrl.set(url, { url, label: instance.label })
+  }
   return [...byUrl.values()]
 }
 
 export async function syncWeatherInstances(
   store: LinkedAppsStore,
   connectionLabels: Record<string, string> = {},
+  siteInstances: WeatherInstance[] = [],
 ): Promise<void> {
   if (Capacitor.getPlatform() !== 'android') return
   try {
-    await WeatherWidget.setInstances({ instances: weatherInstances(store, connectionLabels) })
+    await WeatherWidget.setInstances({ instances: weatherInstances(store, connectionLabels, siteInstances) })
   } catch (e) {
     // Widgets just keep their last list; nothing in the app depends on this succeeding.
     console.warn('WeatherWidget.setInstances failed', e)

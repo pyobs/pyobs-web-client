@@ -2,8 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import { syncWeatherWidgets } from './composables/useLinkedApps'
-import { useProfiles } from './composables/useProfiles'
-import { useSites } from './composables/useSites'
+import { startSiteRefresh } from './composables/useSiteRefresh'
 import { useKeycloak } from './composables/useKeycloak'
 import './assets/main.css'
 
@@ -17,5 +16,5 @@ app.mount('#app')
 
 void syncWeatherWidgets()
 
-// Fresh site files for all saved profiles.
-for (const { domain } of useProfiles().profiles.value) void useSites().refreshSite(domain)
+// Fresh site files for all saved profiles, and again later (see useSiteRefresh).
+startSiteRefresh()

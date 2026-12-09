@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.0] - 2026-12-09
+
+### Added
+
+- Hub: a card lists the failed modules of its site, one line per module with the host (only when the site has several)
+  and the status. The list is kept in the cache like the counts, so a greyed card keeps its last list.
+- Hub: a card shows the weather, "good", "bad (wind, ...)" with the sensor types that are not good, or "no verdict".
+  It reads the `weather` service of the site file (`api/current/` of pyobs-weather, no login needed, no token is sent;
+  `api` defaults to `<url>api/`). A reading older than 15 min is shown as old, not as good or bad. A weather API that
+  does not answer never affects the module counts. The web client needs CORS headers on the weather API for this, the
+  Android app does not.
+- Android weather widgets: the list of weather sites also comes from the `weather` services of the site files of all
+  saved profiles, also for profiles that were never connected over XMPP. A linked app keeps its label.
+
+### Changed
+
+- Hub: a module that is not running but being restarted by systemd (a restart loop) counts as failed.
+- Site files (`pyobs.json`) are read again when they are older than an hour: at the start, when the app comes back from
+  the background, every 10 min while it runs, and when the hub opens. The widgets follow a changed site file.
+- The Play upload of a release goes to the internal testing track and to the closed test "Alpha".
+
+### Fixed
+
+- Hub: an observation that the portal still lists as `in_progress` long after its end was shown as "Now". Only one
+  that has started and is not more than 30 min past its end counts as running, and of several the latest start wins.
+  A cached observation is checked the same way, so an old one no longer shows for the first seconds after the start.
+
 ## [0.18.0] - 2026-12-09
 
 ### Added
@@ -296,6 +323,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial versioned release.
 
+[0.19.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.19.0
 [0.15.1]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.15.1
 [0.15.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.15.0
 [0.14.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.14.0

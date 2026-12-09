@@ -48,4 +48,46 @@ describe('useSites', () => {
     await ensureSite('site.example')
     expect(fetchSiteInfo).toHaveBeenCalledTimes(1)
   })
+
+  describe('refreshStale', () => {
+    it('asks once, then not again within the hour, and again after it', async () => {
+      vi.useFakeTimers()
+      try {
+        fetchSiteInfo.mockResolvedValue({ kind: 'file', raw: file })
+        const { refreshStale } = await freshSites()
+        await refreshStale('site.example')
+        await refreshStale('Site.Example')
+        expect(fetchSiteInfo).toHaveBeenCalledTimes(1)
+        vi.advanceTimersByTime(59 * 60_000)
+        await refreshStale('site.example')
+        expect(fetchSiteInfo).toHaveBeenCalledTimes(1)
+        vi.advanceTimersByTime(2 * 60_000)
+        await refreshStale('site.example')
+        expect(fetchSiteInfo).toHaveBeenCalledTimes(2)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('asks again at once when the site was not reached, but also counts a site without a file as read', async () => {
+      const { refreshStale } = await freshSites()
+      fetchSiteInfo.mockResolvedValue({ kind: 'unreachable' })
+      await refreshStale('down.example')
+      await refreshStale('down.example')
+      expect(fetchSiteInfo).toHaveBeenCalledTimes(2)
+      fetchSiteInfo.mockReset()
+      fetchSiteInfo.mockResolvedValue({ kind: 'none' })
+      await refreshStale('plain.example')
+      await refreshStale('plain.example')
+      expect(fetchSiteInfo).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives the cache as a ref, so a change can be watched', async () => {
+      fetchSiteInfo.mockResolvedValue({ kind: 'file', raw: file })
+      const { refreshSite, sites } = await freshSites()
+      expect(sites.value).toEqual({})
+      await refreshSite('site.example')
+      expect(sites.value['site.example']).toEqual(file)
+    })
+  })
 })
