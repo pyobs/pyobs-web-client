@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 
-const profiles = ref<{ domain: string }[]>([])
-const active = ref<{ domain: string } | undefined>(undefined)
+const sites = ref<{ domain: string; hub?: boolean }[]>([])
+const active = ref<{ domain: string; hub?: boolean } | undefined>(undefined)
 const files: Record<string, unknown> = {}
 
-vi.mock('@/composables/useProfiles', () => ({ useProfiles: () => ({ profiles, activeProfile: active }) }))
+vi.mock('@/composables/useSiteList', () => ({ useSiteList: () => ({ sites, activeSite: active }) }))
 vi.mock('@/composables/useKeycloak', () => ({
   useKeycloak: () => ({ status: ref('signedIn'), hasLoggedInBefore: () => true }),
 }))
@@ -25,14 +25,14 @@ const adminSite = (domain: string) => ({
 
 describe('useHubSites', () => {
   beforeEach(() => {
-    profiles.value = []
+    sites.value = []
     active.value = undefined
     for (const k of Object.keys(files)) delete files[k]
   })
 
-  it('lists a domain once, however many profiles it has', () => {
+  it('lists a domain once, however often it is saved', () => {
     files[IAG] = adminSite(IAG)
-    profiles.value = [{ domain: IAG }, { domain: IAG.toUpperCase() }]
+    sites.value = [{ domain: IAG }, { domain: IAG }]
     expect(useHubSites().sites.value).toEqual([IAG])
   })
 
@@ -40,21 +40,29 @@ describe('useHubSites', () => {
     files['monet.saao.ac.za'] = { services: [{ type: 'weather', url: 'https://monet.saao.ac.za/w/' }] }
     files['example.org'] = adminSite('example.org')
     files[IAG] = adminSite(IAG)
-    profiles.value = [{ domain: 'monet.saao.ac.za' }, { domain: 'example.org' }, { domain: IAG }, { domain: 'unknown.org' }]
+    sites.value = [{ domain: 'monet.saao.ac.za' }, { domain: 'example.org' }, { domain: IAG }, { domain: 'unknown.org' }]
     expect(useHubSites().sites.value).toEqual([IAG])
   })
 
-  it('puts the active profile first, then the list order', () => {
+  it('puts the active site first, then the list order', () => {
     files[IAG] = adminSite(IAG)
     files['monet.saao.ac.za'] = adminSite('monet.saao.ac.za')
-    profiles.value = [{ domain: IAG }, { domain: 'monet.saao.ac.za' }]
+    sites.value = [{ domain: IAG }, { domain: 'monet.saao.ac.za' }]
     active.value = { domain: 'monet.saao.ac.za' }
     expect(useHubSites().sites.value).toEqual(['monet.saao.ac.za', IAG])
   })
 
   it('takes a site with only a portal', () => {
     files[IAG] = { services: [{ type: 'portal', url: `https://observe.${IAG}/`, api: `https://observe.${IAG}/api/` }] }
-    profiles.value = [{ domain: IAG }]
+    sites.value = [{ domain: IAG }]
     expect(useHubSites().sites.value).toEqual([IAG])
+  })
+
+  it('leaves out a site with hub: false, also when it is the active one', () => {
+    files[IAG] = adminSite(IAG)
+    files['monet.saao.ac.za'] = adminSite('monet.saao.ac.za')
+    sites.value = [{ domain: IAG, hub: false }, { domain: 'monet.saao.ac.za' }]
+    active.value = { domain: IAG, hub: false }
+    expect(useHubSites().sites.value).toEqual(['monet.saao.ac.za'])
   })
 })

@@ -7,7 +7,7 @@ vi.mock('@/composables/useSites', () => ({ useSites: () => ({ getSite: (d: strin
 vi.mock('@/composables/useKeycloak', () => ({
   useKeycloak: () => ({ status: { value: 'signedOut' }, hasLoggedInBefore: () => false }),
 }))
-vi.mock('@/composables/useProfiles', () => ({ useProfiles: () => ({ activeProfile: { value: undefined } }) }))
+vi.mock('@/composables/useSiteList', () => ({ useSiteList: () => ({ activeSite: { value: undefined } }) }))
 vi.mock('@/features/admin/api', async (original) => ({
   ...(await original<typeof import('../features/admin/api')>()),
   fetchAppInfo,

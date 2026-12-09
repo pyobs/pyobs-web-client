@@ -47,6 +47,17 @@ function persist(bareJid: string, endpoints: StoredVfsEndpoint[]): void {
   localStorage.setItem(VFS_CONFIG_KEY, JSON.stringify(store.value))
 }
 
+// Removing a saved XMPP login also removes its endpoints and their tokens (design question 6). The
+// stored token is looked up through the endpoint list, since it lives in secure storage under each root.
+export async function clearVfsConfig(bareJid: string): Promise<void> {
+  const endpoints = store.value[bareJid] ?? []
+  const { [bareJid]: _gone, ...rest } = store.value
+  store.value = rest
+  localStorage.setItem(VFS_CONFIG_KEY, JSON.stringify(rest))
+  const { removeVfsToken } = useCredentialStore()
+  await Promise.all(endpoints.map((e) => removeVfsToken(bareJid, e.root)))
+}
+
 function stripToken(endpoint: VfsEndpoint): StoredVfsEndpoint {
   const { token: _token, ...rest } = endpoint
   return rest

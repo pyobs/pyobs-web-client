@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useSites } from '@/composables/useSites'
 import { useKeycloak } from '@/composables/useKeycloak'
-import { useProfiles } from '@/composables/useProfiles'
+import { useSiteList } from '@/composables/useSiteList'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 import { API_VERSION, fetchAppInfo } from '@/features/admin/api'
 
@@ -35,7 +35,7 @@ export function checkAdmin(domain: string, options: { force?: boolean } = {}): P
     return known
   }
   state.value = { ...state.value, [key]: 'checking' }
-  // The site file first: a profile may never have been looked at in this session.
+  // The site file first: a site may never have been looked at in this session.
   const check = useSites()
     .ensureSite(key)
     .then(async () => {
@@ -66,13 +66,13 @@ export function isAdminAvailable(domain: string): boolean {
   return state.value[domain.toLowerCase()] === 'available'
 }
 
-// The admin entry points (More, sidebar, profile list): shown when the site has admin screens and
+// The admin entry points (More, sidebar, site list): shown when the site has admin screens and
 // the user is signed in, or has been before, so that the silent login can bring them back.
 export function useAdminEntry() {
   const { status, hasLoggedInBefore } = useKeycloak()
-  const { activeProfile } = useProfiles()
+  const { activeSite } = useSiteList()
 
-  const domain = computed(() => activeProfile.value?.domain ?? '')
+  const domain = computed(() => activeSite.value?.domain ?? '')
   watch(domain, (value) => value && void checkAdmin(value), { immediate: true })
   const visible = (siteDomain: string): boolean =>
     isAdminAvailable(siteDomain) && (status.value === 'signedIn' || hasLoggedInBefore())

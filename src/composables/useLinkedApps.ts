@@ -1,7 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { Strophe } from 'strophe.js'
 import { useXmpp } from '@/composables/useXmpp'
-import { useProfiles } from '@/composables/useProfiles'
+import { domainOf, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import type { SiteService } from '@/utils/siteInfo'
 import { syncWeatherInstances, type WeatherInstance } from '@/native/weatherWidget'
@@ -23,10 +23,13 @@ export type LinkedApp = {
 
 export type LinkedAppKind = 'weather' | 'other'
 
-const LINKED_APPS_KEY = 'pyobs_linked_apps'
+const LINKED_APPS_KEY = 'pyobs_site_linked_apps'
+// Keyed by bare JID in 0.19.0 and before. Read once to migrate, then kept up to date for one release so
+// that a downgrade still finds the links (design question 7 and 11).
+const OLD_LINKED_APPS_KEY = 'pyobs_linked_apps'
 
-// Keyed by bare JID — same reasoning as VFS endpoints: different accounts on the same install may
-// want different links (different fleet, different domain).
+// Keyed by lowercase site domain: the links belong to the site, so they also exist for a site without
+// an XMPP login (specs/design/xmpp-login-and-sites.md, question 7).
 export type LinkedAppsStore = Record<string, LinkedApp[]>
 
 // Best guess for entries stored before `kind` existed: the seeded weather link, and any site
@@ -44,8 +47,8 @@ export function guessKind(url: string): LinkedAppKind {
 export function migrateLinkedApps(store: LinkedAppsStore): { store: LinkedAppsStore; changed: boolean } {
   let changed = false
   const next: LinkedAppsStore = {}
-  for (const [bareJid, apps] of Object.entries(store)) {
-    next[bareJid] = apps.map((app) => {
+  for (const [key, apps] of Object.entries(store)) {
+    next[key] = apps.map((app) => {
       if (app.kind) return app
       changed = true
       return { ...app, kind: guessKind(app.url) }
@@ -54,63 +57,103 @@ export function migrateLinkedApps(store: LinkedAppsStore): { store: LinkedAppsSt
   return { store: next, changed }
 }
 
-function loadStore(): LinkedAppsStore {
+function readStore(key: string): LinkedAppsStore | null {
   let raw: unknown
   try {
-    raw = JSON.parse(localStorage.getItem(LINKED_APPS_KEY) ?? '{}')
+    raw = JSON.parse(localStorage.getItem(key) ?? 'null')
   } catch {
-    return {}
+    return null
   }
-  if (!raw || typeof raw !== 'object') return {}
-  const { store, changed } = migrateLinkedApps(raw as LinkedAppsStore)
-  if (changed) localStorage.setItem(LINKED_APPS_KEY, JSON.stringify(store))
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as LinkedAppsStore) : null
+}
+
+// The old per-JID store becomes one list per domain: all links of the logins on a domain, as a union,
+// a duplicate (same label and URL) once. Nothing is dropped.
+export function linkedAppsByDomain(old: LinkedAppsStore): LinkedAppsStore {
+  const out: LinkedAppsStore = {}
+  for (const [bareJid, apps] of Object.entries(old)) {
+    const domain = domainOf(bareJid)
+    if (!domain || !Array.isArray(apps)) continue
+    const list = out[domain] ?? []
+    for (const app of apps) {
+      if (!list.some((a) => a.label === app.label && a.url === app.url)) list.push(app)
+    }
+    out[domain] = list
+  }
+  return out
+}
+
+function loadStore(): LinkedAppsStore {
+  const stored = readStore(LINKED_APPS_KEY)
+  const source = stored ?? linkedAppsByDomain(readStore(OLD_LINKED_APPS_KEY) ?? {})
+  const { store, changed } = migrateLinkedApps(source)
+  if (changed || (!stored && Object.keys(store).length)) localStorage.setItem(LINKED_APPS_KEY, JSON.stringify(store))
   return store
 }
 
 const store = ref<LinkedAppsStore>(loadStore())
 
-function persist(bareJid: string, apps: LinkedApp[]): void {
-  store.value = { ...store.value, [bareJid]: apps }
+// Downgrade: every login of the domain gets a copy of its site's list in the old per-JID store. Entries
+// of JIDs that are not logins any more are left as they are.
+function writeOldStore(domain: string, apps: LinkedApp[]): void {
+  const old = readStore(OLD_LINKED_APPS_KEY) ?? {}
+  for (const login of useSiteList().loginsOf(domain)) old[Strophe.getBareJidFromJid(login.jid) ?? login.jid] = apps
+  localStorage.setItem(OLD_LINKED_APPS_KEY, JSON.stringify(old))
+}
+
+function persist(domain: string, apps: LinkedApp[]): void {
+  store.value = { ...store.value, [domain]: apps }
   localStorage.setItem(LINKED_APPS_KEY, JSON.stringify(store.value))
+  writeOldStore(domain, apps)
   syncWidgets()
 }
 
-// Profile names by bare JID, for the widgets' labels (see weatherInstances()).
-function profileLabels(): Record<string, string> {
+// Called when a site is removed: its links go with it.
+export function removeLinkedApps(domain: string): void {
+  const d = domain.toLowerCase()
+  if (!(d in store.value)) return
+  const { [d]: _gone, ...rest } = store.value
+  store.value = rest
+  localStorage.setItem(LINKED_APPS_KEY, JSON.stringify(rest))
+  syncWidgets()
+}
+
+// Site names by domain, for the widgets' labels (see weatherInstances()): the site's label, else the
+// label of its first login (what the user called the connection before), else the name from the site file.
+function siteLabels(): Record<string, string> {
   const labels: Record<string, string> = {}
-  for (const { label, xmpp } of useProfiles().xmppProfiles.value) {
-    if (label) labels[Strophe.getBareJidFromJid(xmpp.jid) ?? xmpp.jid] = label
+  const { sites, loginsOf } = useSiteList()
+  for (const site of sites.value) {
+    const label = site.label || loginsOf(site.domain).find((l) => l.label)?.label || useSites().getSite(site.domain).site?.name
+    if (label) labels[site.domain] = label
   }
   return labels
 }
 
-// The weather services of the site files of all saved profiles (also those never connected over XMPP),
-// named after the profile, else the site, else its domain. A profile on a domain without a site file or
+// The weather services of the site files of all saved sites (also those without an XMPP login), named
+// after the site's label, else the name from the site file, else its domain. A site without a site file or
 // weather service adds nothing.
 export function siteWeatherInstances(): WeatherInstance[] {
   const out: WeatherInstance[] = []
-  for (const profile of useProfiles().profiles.value) {
-    const site = useSites().getSite(profile.domain).site
+  for (const entry of useSiteList().sites.value) {
+    const site = useSites().getSite(entry.domain).site
     for (const service of site?.services ?? []) {
-      if (service.type === 'weather') out.push({ url: service.url, label: profile.label || site?.name || profile.domain })
+      if (service.type === 'weather') out.push({ url: service.url, label: entry.label || site?.name || entry.domain })
     }
   }
   return out
 }
 
 function syncWidgets(): Promise<void> {
-  return syncWeatherInstances(store.value, profileLabels(), siteWeatherInstances())
+  return syncWeatherInstances(store.value, siteLabels(), siteWeatherInstances())
 }
 
 // Called once at app start (main.ts), so the widgets get the current list after an install or
-// upgrade without the user having to touch a link first. Also re-syncs when a profile is
+// upgrade without the user having to touch a link first. Also re-syncs when a site or login is
 // renamed, since that name can be a widget label.
 export function syncWeatherWidgets(): Promise<void> {
-  // A renamed profile can be a widget label, and a changed profile list or site file changes the instances.
-  watch(
-    [useProfiles().profiles, useProfiles().xmppProfiles, useSites().sites],
-    () => void syncWidgets(),
-  )
+  // A renamed site or login can be a widget label, and a changed site list or site file changes the instances.
+  watch([useSiteList().sites, useSiteList().logins, useSites().sites], () => void syncWidgets())
   return syncWidgets()
 }
 
@@ -128,13 +171,13 @@ function serviceLink({ type, url }: SiteService): LinkedApp {
 // From the site file if there is one. Otherwise domain-guessed defaults, confirmed against real fleet deployments (see the design doc's
 // "Extended" section) — pre-filled, never silently trusted: the user sees and can edit/delete
 // every one of these like any other entry the moment they're seeded.
-function seedDefaults(bareJid: string, domain: string): void {
+function seedDefaults(domain: string): void {
   const services = useSites().getSite(domain).site?.services ?? []
   if (services.length) {
-    persist(bareJid, services.map(serviceLink))
+    persist(domain, services.map(serviceLink))
     return
   }
-  persist(bareJid, [
+  persist(domain, [
     { label: 'Weather', url: `https://weather.${domain}`, icon: `https://weather.${domain}/favicon.ico`, kind: 'weather' },
     { label: 'Portal', url: `https://observe.${domain}`, icon: `https://observe.${domain}/favicon.ico`, kind: 'other' },
     { label: 'Web Admin', url: `https://admin.${domain}`, icon: `https://admin.${domain}/favicon.ico`, kind: 'other' },
@@ -143,39 +186,41 @@ function seedDefaults(bareJid: string, domain: string): void {
 
 export function useLinkedApps() {
   const { jid } = useXmpp()
-  const bareJid = computed(() => (jid.value ? (Strophe.getBareJidFromJid(jid.value) ?? '') : ''))
+  const { activeSite } = useSiteList()
+  // The site of the XMPP account that is connected, else the active site: the links also work for a
+  // site without an XMPP login.
+  const domain = computed(() => (jid.value ? domainOf(jid.value) : (activeSite.value?.domain ?? '')))
 
-  // First time this account's ever been seen (no stored entry at all, not even an empty array
+  // First time this site's ever been seen (no stored entry at all, not even an empty array
   // from a user who deleted everything) — seed the defaults. A watcher, not a
   // side effect inside the computed below, so `linkedApps` stays a pure read of `store`.
   watch(
-    bareJid,
+    domain,
     (value) => {
       if (!value || store.value[value]) return
-      const domain = Strophe.getDomainFromJid(value)
-      if (domain) seedDefaults(value, domain)
+      seedDefaults(value)
     },
     { immediate: true },
   )
 
-  const linkedApps = computed<LinkedApp[]>(() => (bareJid.value ? (store.value[bareJid.value] ?? []) : []))
+  const linkedApps = computed<LinkedApp[]>(() => (domain.value ? (store.value[domain.value] ?? []) : []))
 
   function addLink(app: LinkedApp): void {
-    if (!bareJid.value) return
-    persist(bareJid.value, [...linkedApps.value, app])
+    if (!domain.value) return
+    persist(domain.value, [...linkedApps.value, app])
   }
 
   function updateLink(index: number, app: LinkedApp): void {
-    if (!bareJid.value) return
+    if (!domain.value) return
     const next = [...linkedApps.value]
     next[index] = app
-    persist(bareJid.value, next)
+    persist(domain.value, next)
   }
 
   function removeLink(index: number): void {
-    if (!bareJid.value) return
+    if (!domain.value) return
     persist(
-      bareJid.value,
+      domain.value,
       linkedApps.value.filter((_, i) => i !== index),
     )
   }
