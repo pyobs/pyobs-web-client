@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.1] - 2026-12-09
+
+### Fixed
+
+- Hub: signing out empties the site cards in memory, not only the saved cache. Before, the app (on the phone it stays
+  alive) wrote the last user's module counts, observation and weather back to the cache at the next refresh, and
+  the task names and the superuser flag stayed for the next user. A refresh that finds the user signed out or without
+  access no longer saves anything.
+- Hub: removing a site also removes its card and its saved state.
+- Hub: the host list of a site is saved with the time it was read, so a restart no longer reads it again while it is
+  younger than 10 min.
+
 ## [0.20.0] - 2026-12-09
 
 ### Changed
@@ -340,6 +352,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial versioned release.
 
+[0.20.1]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.20.1
 [0.20.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.20.0
 [0.19.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.19.0
 [0.15.1]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.15.1
