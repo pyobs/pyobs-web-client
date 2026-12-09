@@ -15,6 +15,7 @@ import { adminApi, checkAdmin } from '@/features/admin/useAdminSite'
 import { countModules, problemModules, type ModuleCounts } from '@/features/admin/format'
 import {
   loadHubCache,
+  onHubCacheCleared,
   saveSiteCache,
   type HostCache,
   type ObservationCache,
@@ -199,7 +200,8 @@ export function createSiteCard(domain: string) {
       error.value = null
       failures = failed.length > 0 ? failures + 1 : 0
     }
-    persist()
+    // Signed out or without access: what is in memory is old, and after a sign-out the cache was cleared on purpose.
+    if (error.value?.kind !== 'signedOut' && error.value?.kind !== 'forbidden') persist()
   }
 
   async function partOf(o: PortalObservation | null, api: string): Promise<ObservationPart | null> {
@@ -306,6 +308,18 @@ export function createSiteCard(domain: string) {
     listener = undefined
   }
 
+  // After a sign-out: nothing of the last user stays in memory.
+  function forget(): void {
+    hosts.value = []
+    observation.value = null
+    portalError.value = null
+    weather.value = null
+    weatherError.value = null
+    failures = 0
+    hostsAt = 0
+    portalDenied = false
+  }
+
   // The refresh button.
   function refreshNow(): Promise<void> {
     failures = 0
@@ -347,6 +361,7 @@ export function createSiteCard(domain: string) {
     loading,
     refreshing,
     refresh: refreshNow,
+    forget,
     acquire,
     release,
   }
@@ -356,6 +371,13 @@ export type SiteCard = ReturnType<typeof createSiteCard>
 
 // One card per site for the whole app session, so leaving the hub and coming back keeps its state.
 const cards = new Map<string, SiteCard>()
+
+// A sign-out clears the cache in localStorage; the cards and the per-user caches follow.
+onHubCacheCleared(() => {
+  cards.forEach((card) => card.forget())
+  taskNames.clear()
+  superusers.clear()
+})
 
 export function useSiteCard(domain: string): SiteCard {
   const key = domain.toLowerCase()

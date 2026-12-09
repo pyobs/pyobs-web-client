@@ -144,10 +144,18 @@ export function saveSiteCache(domain: string, site: SiteCache): void {
   }
 }
 
+// What holds the same data in memory (the site cards) registers here, so that one clear empties both.
+const clearedListeners = new Set<() => void>()
+
+export function onHubCacheCleared(listener: () => void): void {
+  clearedListeners.add(listener)
+}
+
 export function clearHubCache(): void {
   try {
     localStorage.removeItem(KEY)
   } catch {
     // nothing to clear
   }
+  clearedListeners.forEach((listener) => listener())
 }

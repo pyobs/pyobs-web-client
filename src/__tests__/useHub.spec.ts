@@ -17,9 +17,9 @@ vi.mock('@/features/admin/api', async (original) => ({
   call,
 }))
 
-const { createSiteCard, HUB_POLL_MS, STATUSES_TIMEOUT_MS } = await import('../features/hub/useHub')
+const { createSiteCard, useSiteCard, resetSiteCards, HUB_POLL_MS, STATUSES_TIMEOUT_MS } = await import('../features/hub/useHub')
 const { checkAdmin } = await import('@/features/admin/useAdminSite')
-const { loadHubCache } = await import('../features/hub/hubCache')
+const { loadHubCache, clearHubCache } = await import('../features/hub/hubCache')
 
 const row = (name: string, state: string) => ({ name, status: state, stats: null, restarting: false, remarks: '', restartError: '' })
 const ok = <T,>(value: T) => ({ ok: true as const, value })
@@ -190,5 +190,39 @@ describe('hub site card', () => {
     await vi.advanceTimersByTimeAsync(HUB_POLL_MS)
     expect(vi.mocked(checkAdmin)).toHaveBeenLastCalledWith('a.example', { force: false })
     card.release()
+  })
+
+  it('does not write the old counts back to the cache after a sign-out (app stays alive on the phone)', async () => {
+    call.mockImplementation(async (url: string) => site(['h'])(url))
+    const card = createSiteCard('a.example')
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(loadHubCache()['a.example']).toBeDefined()
+
+    // What logout() does, then the next read finds the user signed out.
+    clearHubCache()
+    status.value = 'signedOut'
+    call.mockImplementation(async () => ({ ok: false, error: { kind: 'signedOut' } }))
+    await card.refresh()
+
+    expect(card.error.value?.kind).toBe('signedOut')
+    expect(loadHubCache()).toEqual({})
+    card.release()
+  })
+
+  it('empties the cards in memory when the cache is cleared (sign-out)', async () => {
+    call.mockImplementation(async (url: string) => site(['h'])(url))
+    const card = useSiteCard('a.example')
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(card.counts.value?.running).toBe(1)
+
+    clearHubCache()
+
+    expect(card.counts.value).toBeNull()
+    expect(card.hosts.value).toEqual([])
+    expect(card.observation.value).toBeNull()
+    expect(card.weather.value).toBeNull()
+    resetSiteCards()
   })
 })
