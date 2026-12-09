@@ -10,6 +10,7 @@ import SettingsView from '@/views/SettingsView.vue'
 import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
 import { guardRoute } from './guard'
+import { hubSites } from '@/features/hub/useHubSites'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -102,6 +103,13 @@ const router = createRouter({
       component: () => import('@/views/AdminModuleView.vue'),
       meta: { needs: ['keycloak'], standalone: true },
     },
+    // The start screen of a signed-in user without XMPP: one card per site.
+    {
+      path: '/hub',
+      name: 'hub',
+      component: () => import('@/views/HubView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
     {
       path: '/auth/callback',
       name: 'auth-callback',
@@ -111,6 +119,11 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => guardRoute(to, useXmpp().status.value, useKeycloak().status.value))
+router.beforeEach((to) => {
+  const keycloak = useKeycloak()
+  // The hub is the start screen only when it has something to show (cached site files).
+  const hub = keycloak.hasLoggedInBefore() && hubSites().length > 0
+  return guardRoute(to, useXmpp().status.value, keycloak.status.value, hub)
+})
 
 export default router

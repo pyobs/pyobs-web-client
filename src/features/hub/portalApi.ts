@@ -1,0 +1,117 @@
+import { useKeycloak } from '@/composables/useKeycloak'
+import { keycloakFetch } from '@/utils/keycloakFetch'
+
+// The part of the portal's REST API the hub reads: the running and the next observation, task names,
+// and whether the user is a superuser (non-superusers only see public projects and their own, so
+// "no observation" can mean "none you can see"). Only the fields used are checked.
+// Portal 2.8.16: `api/observations/` (paged, `results`), `api/tasks/<code>/`, `api/me/`.
+
+export const OBSERVATION_STATES = [
+  'pending',
+  'in_progress',
+  'completed',
+  'aborted',
+  'canceled',
+  'failed',
+  'window_expired',
+] as const
+export type ObservationState = (typeof OBSERVATION_STATES)[number]
+
+export type PortalObservation = { id: string; task: string; start: number; end: number; state: ObservationState }
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function time(value: unknown): number | null {
+  if (typeof value !== 'string') return null
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? ms : null
+}
+
+// An entry that doesn't fit (also a state this app doesn't know) is left out, the rest is kept.
+export function parseObservations(raw: unknown): PortalObservation[] | null {
+  if (!isObject(raw) || !Array.isArray(raw.results)) return null
+  const list: PortalObservation[] = []
+  for (const entry of raw.results as unknown[]) {
+    if (!isObject(entry)) continue
+    const { id, task, state } = entry
+    const start = time(entry.start)
+    const end = time(entry.end)
+    if ((typeof id !== 'number' && typeof id !== 'string') || typeof task !== 'string' || !task) continue
+    if (start === null || end === null) continue
+    if (!(OBSERVATION_STATES as readonly unknown[]).includes(state)) continue
+    list.push({ id: String(id), task, start, end, state: state as ObservationState })
+  }
+  return list
+}
+
+export function parseTaskName(raw: unknown): string | null {
+  return isObject(raw) && typeof raw.name === 'string' && raw.name ? raw.name : null
+}
+
+export function parseIsSuperuser(raw: unknown): boolean | null {
+  return isObject(raw) && typeof raw.is_superuser === 'boolean' ? raw.is_superuser : null
+}
+
+// `noAccess`: the portal says this account may not use it. It answers 401 for a user outside its
+// group (not 403), so a 401 while signed in counts as "no access", not as "signed out".
+export type PortalError = 'signedOut' | 'noAccess' | 'unavailable' | 'timeout' | 'server'
+export type PortalResult<T> = { ok: true; value: T } | { ok: false; error: PortalError }
+
+export const PORTAL_TIMEOUT_MS = 5_000
+
+function endpoint(api: string, path: string, params: Record<string, string> = {}): string {
+  const query = new URLSearchParams(params).toString()
+  return `${api}${path}${query ? `?${query}` : ''}`
+}
+
+async function get<T>(
+  api: string,
+  path: string,
+  parse: (raw: unknown) => T | null,
+  params?: Record<string, string>,
+): Promise<PortalResult<T>> {
+  let response
+  try {
+    // No sign-out on a 401: it can mean "not in the portal's group", the login is fine for the rest.
+    response = await keycloakFetch(endpoint(api, path, params), { timeoutMs: PORTAL_TIMEOUT_MS, expireOnRejected: false })
+  } catch {
+    return { ok: false, error: 'unavailable' }
+  }
+  if (response.timedOut) return { ok: false, error: 'timeout' }
+  if (response.status === 401) {
+    return { ok: false, error: useKeycloak().status.value === 'signedIn' ? 'noAccess' : 'signedOut' }
+  }
+  if (response.status === 403) return { ok: false, error: 'noAccess' }
+  if (!response.available) return { ok: false, error: 'unavailable' }
+  if (response.status < 200 || response.status >= 300) return { ok: false, error: 'server' }
+  const value = parse(response.data)
+  return value === null ? { ok: false, error: 'unavailable' } : { ok: true, value }
+}
+
+export type CurrentAndNext = { current: PortalObservation | null; next: PortalObservation | null }
+
+// The running observation, and the first pending one starting within the next 24 hours. The portal
+// orders by start, so the first row is the earliest.
+export async function fetchCurrentAndNext(api: string, now: number): Promise<PortalResult<CurrentAndNext>> {
+  const [current, next] = await Promise.all([
+    get(api, 'observations/', parseObservations, { state: 'in_progress' }),
+    get(api, 'observations/', parseObservations, {
+      state: 'pending',
+      start_after: new Date(now).toISOString(),
+      start_before: new Date(now + 24 * 3600_000).toISOString(),
+    }),
+  ])
+  if (!current.ok) return current
+  if (!next.ok) return next
+  return { ok: true, value: { current: current.value[0] ?? null, next: next.value[0] ?? null } }
+}
+
+export function fetchTaskName(api: string, code: string): Promise<PortalResult<string>> {
+  return get(api, `tasks/${encodeURIComponent(code)}/`, parseTaskName)
+}
+
+export function fetchIsSuperuser(api: string): Promise<PortalResult<boolean>> {
+  return get(api, 'me/', parseIsSuperuser)
+}

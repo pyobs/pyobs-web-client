@@ -1,0 +1,221 @@
+import { test, expect, type Page, type Route } from '@playwright/test'
+import { CORS, mockKeycloak } from './keycloakMock'
+
+// The hub against a route-mocked Keycloak, two web-admins and one portal (the suite has no fixture
+// for any of them, like e2e/admin.spec.ts). Needs no XMPP server.
+
+const IAG = 'iag50srv.astro.physik.uni-goettingen.de'
+const MONET = 'monet.saao.ac.za'
+const IAG_ADMIN = `https://admin.${IAG}/api/`
+const IAG_PORTAL = `https://observe.${IAG}/api/`
+const MONET_ADMIN = `https://admin.${MONET}/api/`
+
+type Options = {
+  // Milliseconds MONET South's `statuses` takes to answer.
+  monetDelay?: number
+  portalStatus?: number
+}
+
+const row = (name: string, status: string) => ({ name, status, stats: null, restarting: false })
+
+async function mockAdmin(page: Page, api: string, modules: Record<string, unknown[]>, delay = 0) {
+  const hosts = Object.keys(modules).map((name) => ({ name, label: name }))
+  await page.route(`${api}**`, async (route: Route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/app/')) {
+      return route.fulfill({ headers: CORS, json: { api_version: 1, bearer: true, features: ['status'] } })
+    }
+    if (url.pathname.endsWith('/app/me/')) return route.fulfill({ headers: CORS, json: { username: 'tim', hosts } })
+    if (url.pathname.endsWith('/statuses/')) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+      const host = url.searchParams.get('host') ?? hosts[0]?.name ?? ''
+      return route.fulfill({ headers: CORS, json: { modules: modules[host] ?? [], installed: {} } }).catch(() => {})
+    }
+    return route.fulfill({ status: 404, headers: CORS, json: {} })
+  })
+}
+
+async function mockPortal(page: Page, status = 200) {
+  const now = Date.now()
+  const obs = (id: number, task: string, state: string, start: number, end: number) => ({ id, task, state, start: new Date(start).toISOString(), end: new Date(end).toISOString() })
+  await page.route(`${IAG_PORTAL}**`, (route: Route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    if (status !== 200) return route.fulfill({ status, headers: CORS, json: { detail: 'no' } })
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/observations/')) {
+      const state = url.searchParams.get('state')
+      const results = state === 'in_progress' ? [obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
+      return route.fulfill({ headers: CORS, json: { count: results.length, results } })
+    }
+    if (url.pathname.endsWith('/tasks/M31/')) return route.fulfill({ headers: CORS, json: { id: 'M31', name: 'Andromeda' } })
+    return route.fulfill({ status: 404, headers: CORS, json: {} })
+  })
+}
+
+async function mockSites(page: Page, options: Options = {}) {
+  await mockKeycloak(page)
+  await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) =>
+    route.fulfill({
+      headers: CORS,
+      json: {
+        version: 1,
+        name: 'IAG50',
+        location: { latitude: 51.56, longitude: 9.94, timezone: 'Europe/Berlin' },
+        services: [
+          { type: 'admin', url: `https://admin.${IAG}/`, api: IAG_ADMIN },
+          { type: 'portal', url: `https://observe.${IAG}/`, api: IAG_PORTAL },
+        ],
+      },
+    }),
+  )
+  await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) =>
+    route.fulfill({
+      headers: CORS,
+      json: { version: 1, name: 'MONET South', services: [{ type: 'admin', url: `https://admin.${MONET}/`, api: MONET_ADMIN }] },
+    }),
+  )
+  await mockAdmin(page, IAG_ADMIN, {
+    iag50srv: [row('telescope', 'running'), row('dome', 'stopped'), row('_old', 'stopped')],
+    iag50cam: [row('camera', 'failed')],
+  })
+  await mockAdmin(page, MONET_ADMIN, { Frontend: [row('a', 'running'), row('b', 'running')] }, options.monetDelay ?? 0)
+  await mockPortal(page, options.portalStatus)
+}
+
+// A browser that has logged in before, with a profile on each site.
+async function seed(page: Page, options: { cache?: boolean } = {}) {
+  await page.addInitScript(
+    ([iag, monet, cache]) => {
+      localStorage.setItem('pyobs_keycloak_used', '1')
+      if (!localStorage.getItem('pyobs_profiles')) {
+        const profile = (id: string, label: string, domain: string) => ({ id, label, domain, xmpp: { jid: `tim@${domain}` }, services: {} })
+        localStorage.setItem('pyobs_profiles', JSON.stringify([profile('p1', 'IAG50', iag!), profile('p2', 'MONET South', monet!)]))
+        localStorage.setItem('pyobs_active_profile', 'p1')
+        if (cache) {
+          const counts = { total: 3, running: 3, problems: 0, stopped: 0 }
+          localStorage.setItem(
+            'pyobs_hub_cache',
+            JSON.stringify({ [monet!]: { hosts: [{ name: 'Frontend', label: 'Frontend', counts, at: Date.now() - 60_000 }] } }),
+          )
+        }
+      }
+    },
+    [IAG, MONET, options.cache ? '1' : ''],
+  )
+}
+
+const card = (page: Page, domain: string) => page.getByTestId(`hub-card-${domain}`)
+
+test('the start screen of a signed-in browser is the hub, with both sites filled', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/hub$/)
+
+  const iag = card(page, IAG)
+  await expect(iag.getByText('IAG50', { exact: true })).toBeVisible({ timeout: 15000 })
+  await expect(iag.getByText('1 failed')).toBeVisible()
+  await expect(iag.getByText('1 running')).toBeVisible()
+  // `_old` is deactivated and left out of the counts
+  await expect(iag.getByText('1 stopped')).toBeVisible()
+  await expect(iag.getByText(/Now: Andromeda \(until \d\d:\d\d\)/)).toBeVisible()
+  await expect(iag.getByText(/\d\d:\d\d\s+(day|twilight|night)/)).toBeVisible()
+
+  const monet = card(page, MONET)
+  await expect(monet.getByText('MONET South')).toBeVisible()
+  await expect(monet.getByText('2 running')).toBeVisible()
+  // no portal service in that site file: no observation row
+  await expect(monet.getByText(/Now:|Next:|No observation/)).toHaveCount(0)
+})
+
+test('a tap on a card opens the admin list of that site', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/hub')
+  await card(page, IAG).getByText('1 running').click({ timeout: 15000 })
+  await expect(page).toHaveURL(new RegExp(`/admin/${IAG}$`))
+})
+
+test('a site that answers slowly shows its last state greyed, while the other card is complete', async ({ page }) => {
+  await seed(page, { cache: true })
+  await mockSites(page, { monetDelay: 14_000 })
+  await page.goto('/hub')
+
+  // MONET South has its last state at once, IAG50 is complete long before MONET answers.
+  const monet = card(page, MONET)
+  await expect(monet.getByText('3 running')).toBeVisible()
+  await expect(card(page, IAG).getByText('1 running')).toBeVisible({ timeout: 15000 })
+  await expect(monet).not.toHaveClass(/opacity-50/)
+
+  // After the 10 s cap for `statuses`: the old counts stay, greyed, with a note.
+  await expect(monet.getByText(/^No answer\./)).toBeVisible({ timeout: 20000 })
+  // Every host failed, so the card says it once and does not repeat it per host.
+  await expect(monet.getByText(/Frontend: no answer/)).toHaveCount(0)
+  await expect(monet).toHaveClass(/opacity-50/)
+  await expect(monet.getByText('3 running')).toBeVisible()
+  await expect(card(page, IAG).getByText('1 running')).toBeVisible()
+})
+
+test('a portal that says 401 shows no access and leaves the login and the module counts alone', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { portalStatus: 401 })
+  await page.goto('/hub')
+
+  const iag = card(page, IAG)
+  await expect(iag.getByText('No portal access for your account at IAG50.')).toBeVisible({ timeout: 15000 })
+  await expect(iag.getByText('1 running')).toBeVisible()
+  await expect(page).toHaveURL(/\/hub$/)
+  await expect(page.getByText('Signed in as')).toBeVisible()
+  await expect(page.getByText('Your login has ended')).toHaveCount(0)
+})
+
+test('a browser that never signed in with Keycloak still starts on the XMPP login', async ({ page }) => {
+  await page.addInitScript(
+    ([iag]) => {
+      const profile = { id: 'p1', label: 'IAG50', domain: iag, xmpp: { jid: `tim@${iag}` }, services: {} }
+      localStorage.setItem('pyobs_profiles', JSON.stringify([profile]))
+      localStorage.setItem('pyobs_active_profile', 'p1')
+    },
+    [IAG],
+  )
+  await mockSites(page)
+  await page.goto('/')
+  await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
+  await expect(page).not.toHaveURL(/\/hub/)
+})
+
+test('a signed-in browser without a site that has REST services starts on the login, not an empty hub', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'IAG50', services: [] } }))
+  await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'MONET', services: [] } }))
+  await page.goto('/')
+  await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
+  await expect(page).not.toHaveURL(/\/hub/)
+})
+
+for (const viewport of [
+  { name: 'phone', width: 390, height: 844, sideBySide: false },
+  { name: 'desktop', width: 1280, height: 800, sideBySide: true },
+]) {
+  test(`the layout fits on a ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await seed(page)
+    await mockSites(page)
+    await page.goto('/hub')
+    await expect(card(page, IAG).getByText('1 running')).toBeVisible({ timeout: 15000 })
+    await expect(card(page, MONET).getByText('2 running')).toBeVisible()
+
+    const noOverflow = await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+    expect(noOverflow).toBe(true)
+    const first = await card(page, IAG).boundingBox()
+    const second = await card(page, MONET).boundingBox()
+    expect(first && second).toBeTruthy()
+    // two columns on a desktop, stacked on a phone
+    if (viewport.sideBySide) expect(Math.abs((first?.y ?? 0) - (second?.y ?? 0))).toBeLessThan(2)
+    else expect((second?.y ?? 0) > (first?.y ?? 0) + (first?.height ?? 0) - 1).toBe(true)
+  })
+}

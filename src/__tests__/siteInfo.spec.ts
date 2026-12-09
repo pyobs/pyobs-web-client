@@ -29,6 +29,27 @@ describe('parseSiteInfo', () => {
     })
   })
 
+  it('reads a site location', () => {
+    const location = { latitude: 51.56, longitude: 9.94, timezone: 'Europe/Berlin' }
+    expect(parse({ ...file, location }).site?.location).toEqual(location)
+  })
+
+  it('ignores an invalid site location with a warning', () => {
+    const bad = [
+      { latitude: 91, longitude: 9, timezone: 'Europe/Berlin' },
+      { latitude: 51, longitude: 181, timezone: 'Europe/Berlin' },
+      { latitude: '51', longitude: 9, timezone: 'Europe/Berlin' },
+      { latitude: 51, longitude: 9, timezone: 'Mars/Olympus' },
+      { latitude: 51, longitude: 9 },
+      'nowhere',
+    ]
+    for (const location of bad) {
+      const result = parse({ ...file, location })
+      expect(result.site?.location).toBeUndefined()
+      expect(result.warnings).toHaveLength(1)
+    }
+  })
+
   it('ignores unknown fields', () => {
     expect(parse({ ...file, future: true })).toEqual(parse(file))
   })

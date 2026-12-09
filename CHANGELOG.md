@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] - 2026-12-09
+
+### Added
+
+- Hub: a start screen with one card per site, for a browser or app that has signed in with a pyobs account and has no
+  XMPP session. A card shows the module counts from web-admin (running, stopped, failed), the local time and day or
+  night at the site, the running or next observation from the portal, and how old the data is. A tap opens the admin
+  list, "Connect" opens the profile list. A site that does not answer shows its last state greyed, the other cards are
+  not affected. It also is an entry in More and the sidebar. A site needs an `admin` or `portal` service in its
+  `pyobs.json`. The local time needs the optional `location` there.
+
+### Changed
+
+- Stopped modules count as neutral, only failed and unknown ones are red. Modules whose config is renamed `_<name>`
+  (deactivated in web-admin) are not counted, in the hub and in the admin list.
+- The admin module page shows the host's display name.
+- Requests to the admin and portal APIs time out after 5 s (10 s for the module list).
+- A site where no host answers shows "No answer" once, not again for each host.
+
 ## [0.17.1] - 2026-12-09
 
 ### Added
