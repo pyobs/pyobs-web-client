@@ -14,6 +14,9 @@ const name = String(route.params.module)
 const admin = useAdmin(domain)
 const { isArmed, confirm } = useConfirmArm()
 
+// The server's display name for the host, like the list shows it.
+const hostLabel = computed(() => admin.hosts.value.find((h) => h.name === host)?.label ?? host)
+
 const module = computed(() => admin.modules.value[host]?.find((m) => m.name === name))
 const alive = computed(() => ['running', 'starting', 'stopping'].includes(module.value?.status ?? ''))
 const back = `/admin/${encodeURIComponent(domain)}`
@@ -104,7 +107,7 @@ const LEVEL_CLASS: Record<string, string> = {
       <div class="d-flex align-items-center gap-2 mb-3">
         <RouterLink :to="back" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">Back</RouterLink>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
-        <span class="text-muted small">{{ host }}</span>
+        <span class="text-muted small">{{ hostLabel }}</span>
       </div>
 
       <div v-if="admin.error.value?.kind === 'signedOut'">
