@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useXmpp } from '@/composables/useXmpp'
 import { useLinkedApps } from '@/composables/useLinkedApps'
 import AccountSection from '@/components/AccountSection.vue'
+import { useAdminEntry } from '@/features/admin/useAdminSite'
 
 const { linkedApps } = useLinkedApps()
 // Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
@@ -20,6 +21,7 @@ const brokenLinkIcons = ref<Record<number, boolean>>({})
 // mockup before it), since the compact shell has no sidebar to hold it.
 const router = useRouter()
 const { jid, disconnect } = useXmpp()
+const { activeDomain: adminDomain } = useAdminEntry()
 
 function navigate(to: string) {
   router.push(to)
@@ -49,6 +51,11 @@ function handleLogout() {
       <a class="more-row" @click="navigate('/shell')">
         <i class="bi bi-terminal"></i>
         <span class="flex-grow-1">Shell</span>
+        <i class="bi bi-chevron-right text-secondary" style="font-size:0.8rem"></i>
+      </a>
+      <a v-if="adminDomain" class="more-row" @click="navigate(`/admin/${adminDomain}`)">
+        <i class="bi bi-hdd-network"></i>
+        <span class="flex-grow-1">Admin</span>
         <i class="bi bi-chevron-right text-secondary" style="font-size:0.8rem"></i>
       </a>
       <a class="more-row" @click="navigate('/settings')">

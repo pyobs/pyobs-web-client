@@ -5,6 +5,8 @@ import { Strophe } from 'strophe.js'
 import { useProfiles } from '@/composables/useProfiles'
 import { useSites } from '@/composables/useSites'
 import { useCredentialStore } from '@/composables/useCredentialStore'
+import { useRouter } from 'vue-router'
+import { useAdminEntry } from '@/features/admin/useAdminSite'
 
 // "Profiles", the offline-usable app start screen: saved profiles (addable without
 // ever connecting), each showing whether a password is remembered. Editing
@@ -38,6 +40,14 @@ async function refreshPasswordFlags() {
 }
 
 watch(xmppProfiles, refreshPasswordFlags, { immediate: true })
+
+// Admin works without XMPP, so a profile of a site with admin screens gets a button for them.
+const router = useRouter()
+const { visible: adminVisible, check: checkAdmin } = useAdminEntry()
+watch(xmppProfiles, (list) => list.forEach((p) => void checkAdmin(p.domain)), { immediate: true })
+function openAdmin(domain: string) {
+  void router.push(`/admin/${encodeURIComponent(domain)}`)
+}
 
 function connectTo(jid: string) {
   emit('connect', jid)
@@ -115,6 +125,16 @@ async function confirmAdd() {
             {{ jidsWithSavedPassword.has(entry.xmpp.jid) ? 'Password saved' : 'No saved password' }}
           </div>
         </div>
+        <button
+          v-if="adminVisible(entry.domain)"
+          type="button"
+          class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0"
+          style="width:44px; height:44px; color:#8b929a"
+          title="Admin"
+          @click.stop="openAdmin(entry.domain)"
+        >
+          <i class="bi bi-hdd-network"></i>
+        </button>
         <button
           type="button"
           class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0"
