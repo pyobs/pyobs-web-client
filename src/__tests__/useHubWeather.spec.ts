@@ -62,6 +62,27 @@ describe('hub card, weather part', () => {
     card.release()
   })
 
+  it('uses <url>api/ when the site file names no api for the weather service', async () => {
+    services = [admin, { type: 'weather', url: `https://weather.${DOMAIN}/` }]
+    fetchWeather.mockResolvedValue(reading(true))
+    const card = createSiteCard(DOMAIN)
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(card.hasWeather.value).toBe(true)
+    expect(fetchWeather).toHaveBeenCalledWith(WEATHER)
+    card.release()
+  })
+
+  it('also when the url has no trailing slash', async () => {
+    services = [admin, { type: 'weather', url: `https://weather.${DOMAIN}` }]
+    fetchWeather.mockResolvedValue(reading(true))
+    const card = createSiteCard(DOMAIN)
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetchWeather).toHaveBeenCalledWith(WEATHER)
+    card.release()
+  })
+
   it('does not ask a site without a weather service', async () => {
     services = [admin]
     const card = createSiteCard(DOMAIN)

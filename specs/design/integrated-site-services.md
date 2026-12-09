@@ -289,7 +289,7 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
   day or night from `location` (day above 0°, twilight to -18°, night below), the portal's running or next
   observation within 24 h with the task name, and the age of the data. Tap opens the admin list, "Connect" opens
   the profile list. Roof is not in it (issue #73, no REST source).
-- **Weather line:** a site file with a `weather` service that has an `api` gets "Weather: good", "Weather: bad
+- **Weather line:** a site file with a `weather` service (its `api` is `<url>api/` when the file names none) gets "Weather: good", "Weather: bad
   (wind, ...)" (the sensor types that are not good), or "Weather: no verdict" when no sensor has one. The hub reads
   pyobs-weather's `api/current/`, whose `good` is the AND of all sensors with a verdict. That API needs no login,
   so no token is sent (`publicFetch`, the only token-free request). A reading whose station time is older than
