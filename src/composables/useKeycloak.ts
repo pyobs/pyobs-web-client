@@ -12,6 +12,7 @@ import {
 } from 'oidc-client-ts'
 import { keycloakClientId, keycloakIssuer } from '@/utils/keycloakConfig'
 import { secureStateStore } from '@/utils/secureStateStore'
+import { clearHubCache } from '@/features/hub/hubCache'
 
 // Keycloak login, see specs/adrs/0003. Native: login in a Custom Tab, redirect back through the
 // custom URL scheme, tokens in secure storage. Web: full-page redirect to /auth/callback, tokens in
@@ -224,6 +225,8 @@ export function useKeycloak() {
   async function logout(): Promise<void> {
     error.value = ''
     remember('localStorage', USED_KEY, false)
+    // The hub's cached site state needs a login to be read, so it goes with the login.
+    clearHubCache()
     await refreshing?.catch(() => {})
     try {
       await (await getManager()).signoutRedirect()

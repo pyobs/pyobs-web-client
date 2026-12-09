@@ -8,6 +8,7 @@ import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useLinkedApps } from '@/composables/useLinkedApps'
 import { widgetsForModule } from '@/moduleWidgets'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
+import { useHubEntry } from '@/features/hub/useHubSites'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,6 +17,7 @@ const { findByJid } = useProfiles()
 const { isCompact } = useBreakpoint()
 const { linkedApps } = useLinkedApps()
 const { activeDomain: adminDomain } = useAdminEntry()
+const { visible: hubVisible } = useHubEntry()
 // Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
 // section.
 const brokenLinkIcons = ref<Record<number, boolean>>({})
@@ -208,6 +210,16 @@ const serverLabel = computed(() => {
         >
           <i class="bi bi-broadcast" style="font-size:0.8rem"></i>
           Events
+        </a>
+
+        <a
+          v-if="hubVisible"
+          class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"
+          :class="{ active: route.name === 'hub' }"
+          @click="navigate('/hub')"
+        >
+          <i class="bi bi-grid" style="font-size:0.8rem"></i>
+          Sites
         </a>
 
         <a

@@ -52,4 +52,25 @@ describe('guardRoute', () => {
   it('ignores routes without needs', () => {
     expect(guardRoute({ name: 'account', meta: {} }, 'disconnected')).toBeUndefined()
   })
+
+  it('sends the start screen to the hub for someone who signed in before and has no XMPP session', () => {
+    expect(guardRoute(dashboard, 'disconnected', 'loading', true)).toEqual({ name: 'hub' })
+    expect(guardRoute(dashboard, 'error', 'signedIn', true)).toEqual({ name: 'hub' })
+  })
+
+  it('keeps the dashboard for a connected or restoring XMPP session, and the login for others', () => {
+    expect(guardRoute(dashboard, 'connected', 'signedIn', true)).toBeUndefined()
+    expect(guardRoute(dashboard, 'connecting', 'signedIn', true)).toBeUndefined()
+    expect(guardRoute(dashboard, 'disconnected', 'signedOut', false)).toEqual({ name: 'login' })
+    // only the start screen is redirected
+    expect(guardRoute({ name: 'shell', meta: { needs: ['xmpp' as const] } }, 'disconnected', 'signedIn', true)).toEqual({
+      name: 'login',
+    })
+  })
+
+  it('does not loop: the hub and the login are not redirected', () => {
+    const hub = { name: 'hub', fullPath: '/hub', meta: { needs: ['keycloak' as const] } }
+    expect(guardRoute(hub, 'disconnected', 'signedIn', true)).toBeUndefined()
+    expect(guardRoute(login, 'disconnected', 'signedIn', true)).toBeUndefined()
+  })
 })

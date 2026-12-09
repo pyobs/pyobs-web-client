@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useProfiles } from '@/composables/useProfiles'
+import { formatAge } from '@/features/admin/format'
+import type { SiteCard } from '@/features/hub/useHub'
+import type { SiteInfo } from '@/utils/siteInfo'
+import { dayPhase, sunAltitude } from '@/utils/sun'
+
+// One site on the hub: module health, local time and day or night, and how old the data is.
+const props = defineProps<{ card: SiteCard; site: SiteInfo | undefined; now: number }>()
+const router = useRouter()
+const { xmppProfiles } = useProfiles()
+
+const name = computed(() => props.site?.name ?? props.card.domain)
+const counts = computed(() => props.card.counts.value)
+const error = computed(() => props.card.error.value)
+const stale = computed(() => props.card.stale.value)
+const age = computed(() => {
+  const at = props.card.fetchedAt.value
+  return at === null ? '' : formatAge((props.now - at) / 1000)
+})
+const unreadable = computed(() => props.card.hosts.value.filter((h) => h.error !== null))
+
+const place = computed(() => {
+  const location = props.site?.location
+  if (!location) return null
+  const date = new Date(props.now)
+  let time = ''
+  try {
+    time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: location.timezone }).format(date)
+  } catch {
+    return null
+  }
+  const phase = dayPhase(sunAltitude({ latitudeDeg: location.latitude, longitudeDeg: location.longitude }, date))
+  const icon = { day: 'bi-sun', twilight: 'bi-sunset', night: 'bi-moon-stars' }[phase]
+  return { time, phase, icon }
+})
+
+const canConnect = computed(() => xmppProfiles.value.some((p) => p.domain.toLowerCase() === props.card.domain))
+
+function open(): void {
+  void router.push(`/admin/${encodeURIComponent(props.card.domain)}`)
+}
+
+// The profile list is where connecting happens (password, remembered login).
+function connect(): void {
+  void router.push({ name: 'login' })
+}
+
+const message = computed(() => {
+  switch (error.value?.kind) {
+    case 'forbidden':
+      return `No admin access for your account at ${name.value}.`
+    case 'unavailable':
+      return `${name.value} has no admin screens for this app.`
+    case 'signedOut':
+      return 'Sign in to see this site.'
+    case 'timeout':
+      return 'No answer.'
+    case 'server':
+      return error.value.message || `Server error ${error.value.status}`
+    default:
+      return ''
+  }
+})
+</script>
+
+<template>
+  <div
+    class="pyobs-card h-100 d-flex flex-column gap-2"
+    :class="{ 'opacity-50': stale && counts }"
+    style="cursor: pointer"
+    role="button"
+    :data-testid="`hub-card-${card.domain}`"
+    @click="open"
+  >
+    <div class="d-flex align-items-baseline gap-2">
+      <h2 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h2>
+      <span v-if="place" class="text-light small text-nowrap" :title="place.phase">
+        <i class="bi me-1" :class="place.icon"></i>{{ place.time }}
+        <span class="text-muted">{{ place.phase }}</span>
+      </span>
+    </div>
+
+    <div v-if="counts" class="d-flex flex-wrap align-items-baseline gap-2 small">
+      <span v-if="counts.problems" class="text-danger">{{ counts.problems }} failed</span>
+      <span class="text-success">{{ counts.running }} running</span>
+      <span class="text-secondary">{{ counts.stopped }} stopped</span>
+    </div>
+    <p v-else-if="card.loading.value && !error" class="text-muted small mb-0">
+      <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…
+    </p>
+
+    <p v-if="message" class="small mb-0" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
+      {{ message }}<span v-if="counts && age"> Last data {{ age }}.</span>
+    </p>
+    <p v-for="host in unreadable" :key="host.name" class="small text-warning mb-0">
+      {{ host.label }}: no answer<span v-if="host.at"> (last data {{ formatAge((now - host.at) / 1000) }})</span>
+    </p>
+
+    <!-- weather and roof go here (issue #73), observation (H3) -->
+
+    <div class="d-flex align-items-center gap-2 mt-auto pt-1">
+      <span class="text-muted small flex-grow-1">
+        <template v-if="age && !message">updated {{ age }}</template>
+      </span>
+      <button v-if="canConnect" type="button" class="btn btn-outline-secondary btn-sm" @click.stop="connect">
+        Connect
+      </button>
+    </div>
+  </div>
+</template>

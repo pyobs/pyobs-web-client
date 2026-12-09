@@ -102,6 +102,13 @@ const router = createRouter({
       component: () => import('@/views/AdminModuleView.vue'),
       meta: { needs: ['keycloak'], standalone: true },
     },
+    // The start screen of a signed-in user without XMPP: one card per site.
+    {
+      path: '/hub',
+      name: 'hub',
+      component: () => import('@/views/HubView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
     {
       path: '/auth/callback',
       name: 'auth-callback',
@@ -111,6 +118,9 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => guardRoute(to, useXmpp().status.value, useKeycloak().status.value))
+router.beforeEach((to) => {
+  const keycloak = useKeycloak()
+  return guardRoute(to, useXmpp().status.value, keycloak.status.value, keycloak.hasLoggedInBefore())
+})
 
 export default router
