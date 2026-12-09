@@ -178,6 +178,27 @@ profile is what this user does with it:
   list of sites). A 401 gets one refresh and one retry, then the login is dropped. An answer that
   is not JSON counts as "not available".
 
+### More than one Keycloak (planned, not built)
+
+Today there is one global account: one built-in issuer and client, one token for every profile. A
+second instance is planned (SAAO, for ROTSE, no date). Decided for then, so the work doesn't start
+from scratch:
+
+- **Tokens belong to an issuer, not to a profile.** A profile points at a site, a site names its
+  issuer, and the app accepts that issuer only if it is on its built-in list (an app release, as
+  with the domain list). One account per issuer, not one per profile. Two accounts on the same
+  issuer are handled by signing out and in.
+- **Each domain on the token list maps to exactly one issuer.** `keycloakFetch` sends the token of
+  that domain's issuer and no other. A token from issuer A must never go to a site of issuer B:
+  this is the one rule that needs its own test.
+- **App changes:** `pinnedIssuer` and the client ID become a list; `useKeycloak` holds a
+  `UserManager` per issuer, with its own status, user name, "used" and "silent tried" flags; the
+  account card shows one row per issuer in use.
+- **Keycloak and server side is configuration only:** a client for the app with the three redirect
+  URIs, an audience mapper per web-admin, and `PYOBS_AUTH` of that site's web-admin pointing at
+  the other issuer. Same client name `pyobs-app` is the simplest, one build then serves both.
+- **Open:** the ROTSE domain (not in `TOKEN_DOMAINS` yet) and who runs that Keycloak.
+
 ### Roles
 
 - Same as on the web: no access there, no access in the app. The server enforces, the app only
