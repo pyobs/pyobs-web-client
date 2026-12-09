@@ -7,6 +7,7 @@ import { useXmpp } from '@/composables/useXmpp'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useLinkedApps } from '@/composables/useLinkedApps'
 import { widgetsForModule } from '@/moduleWidgets'
+import { useAdminEntry } from '@/features/admin/useAdminSite'
 
 const router = useRouter()
 const route = useRoute()
@@ -14,6 +15,7 @@ const { jid, disconnect, modules } = useXmpp()
 const { findByJid } = useProfiles()
 const { isCompact } = useBreakpoint()
 const { linkedApps } = useLinkedApps()
+const { activeDomain: adminDomain } = useAdminEntry()
 // Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
 // section.
 const brokenLinkIcons = ref<Record<number, boolean>>({})
@@ -206,6 +208,15 @@ const serverLabel = computed(() => {
         >
           <i class="bi bi-broadcast" style="font-size:0.8rem"></i>
           Events
+        </a>
+
+        <a
+          v-if="adminDomain"
+          class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"
+          @click="navigate(`/admin/${adminDomain}`)"
+        >
+          <i class="bi bi-hdd-network" style="font-size:0.8rem"></i>
+          Admin
         </a>
 
         <a

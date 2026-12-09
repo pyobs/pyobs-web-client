@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { keycloakClientId, pinnedIssuer } from '@/utils/keycloakConfig'
 
 // Site discovery: https://<domain>/.well-known/pyobs.json, format version 1. See
 // specs/design/integrated-site-services.md, "Discovery".
@@ -18,8 +19,7 @@ export type SiteInfo = {
 // No site: the file can't be used at all, the warnings say why.
 export type ParsedSite = { site?: SiteInfo; warnings: string[] }
 
-export const pinnedIssuer: string =
-  import.meta.env.VITE_KEYCLOAK_ISSUER || 'https://auth.monet.uni-goettingen.de/realms/pyobs'
+export { pinnedIssuer }
 
 const TIMEOUT_MS = 4000
 
@@ -43,7 +43,12 @@ function onDomain(value: unknown, protocol: 'https:' | 'wss:', domain: string): 
   }
 }
 
-export function parseSiteInfo(raw: unknown, domain: string, issuer: string = pinnedIssuer): ParsedSite {
+export function parseSiteInfo(
+  raw: unknown,
+  domain: string,
+  issuer: string = pinnedIssuer,
+  trustedClientId: string = keycloakClientId,
+): ParsedSite {
   if (!isObject(raw)) return { warnings: ['The site file is not valid.'] }
   if (raw.version !== 1) return { warnings: ['The site file has a format this app does not know.'] }
 
@@ -65,6 +70,8 @@ export function parseSiteInfo(raw: unknown, domain: string, issuer: string = pin
     const clientId = text(raw.keycloak.client_id)
     const audience = text(raw.keycloak.audience)
     if (fileIssuer !== issuer) warnings.push('Ignored the login server: not the one this app trusts.')
+    // One app client for all sites, a file can't make the app log in with another one.
+    else if (clientId && clientId !== trustedClientId) warnings.push('Ignored the login client: not the one this app uses.')
     else if (clientId) site.keycloak = { issuer, clientId, ...(audience ? { audience } : {}) }
   }
 

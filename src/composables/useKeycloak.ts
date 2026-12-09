@@ -14,7 +14,9 @@ import { keycloakClientId, keycloakIssuer } from '@/utils/keycloakConfig'
 import { secureStateStore } from '@/utils/secureStateStore'
 
 // Keycloak login, see specs/adrs/0003. Native: login in a Custom Tab, redirect back through the
-// custom URL scheme, tokens in secure storage. Web: full-page redirect, tokens in memory only.
+// custom URL scheme, tokens in secure storage. Web: full-page redirect to /auth/callback, tokens in
+// memory only. A web user who has logged in before gets one silent attempt per tab after a reload
+// (tokens don't survive it), everyone else is never redirected without asking.
 //
 // Never log or rethrow raw errors from oidc-client-ts: ErrorResponse.form holds the request body,
 // including the refresh token.
@@ -26,6 +28,15 @@ export type KeycloakStatus = 'loading' | 'signedOut' | 'signedIn'
 const status = ref<KeycloakStatus>('loading')
 const username = ref('')
 const error = ref('')
+
+// Where the user wanted to go before the login, kept in the OIDC `state` through the redirect.
+// Taken once by whoever navigates on.
+let returnTo: string | null = null
+
+// localStorage: this browser has logged in before (no secret). sessionStorage: this tab already
+// tried a silent login, so a Keycloak session that is gone doesn't redirect on every reload.
+const USED_KEY = 'pyobs_keycloak_used'
+const TRIED_KEY = 'pyobs_keycloak_silent_tried'
 
 let manager: Promise<UserManager> | null = null
 let initialized: Promise<void> | null = null
@@ -49,7 +60,37 @@ const browserNavigator: INavigator = {
 }
 
 function webRedirectUri(): string {
-  return new URL(`${import.meta.env.BASE_URL}keycloak`, window.location.origin).href
+  return new URL(`${import.meta.env.BASE_URL}auth/callback`, window.location.origin).href
+}
+
+function remember(store: 'localStorage' | 'sessionStorage', key: string, on: boolean): void {
+  try {
+    if (on) window[store].setItem(key, '1')
+    else window[store].removeItem(key)
+  } catch {
+    // storage blocked: no silent login then, nothing else breaks
+  }
+}
+
+function remembered(store: 'localStorage' | 'sessionStorage', key: string): boolean {
+  try {
+    return window[store].getItem(key) !== null
+  } catch {
+    return false
+  }
+}
+
+// Only a path inside the app, never another site.
+function safeReturnTo(value: unknown): string | null {
+  return typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : null
+}
+
+function stateReturnTo(state: unknown): string | null {
+  return state && typeof state === 'object' ? safeReturnTo((state as { returnTo?: unknown }).returnTo) : null
+}
+
+function currentPath(): string {
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`
 }
 
 // From the running app, since debug builds have their own ID (org.pyobs.app.dev).
@@ -103,9 +144,15 @@ function isSigninResponse(url: string): boolean {
 
 async function finishSignin(url: string): Promise<void> {
   try {
-    setUser(await (await getManager()).signinRedirectCallback(url))
+    const user = await (await getManager()).signinRedirectCallback(url)
+    setUser(user)
     error.value = ''
+    returnTo = stateReturnTo(user.state)
+    remember('localStorage', USED_KEY, true)
+    // A later reload may try silently again.
+    remember('sessionStorage', TRIED_KEY, false)
   } catch (e) {
+    if (e instanceof ErrorResponse) returnTo = stateReturnTo(e.state)
     // login_required is the normal answer to a silent attempt without a Keycloak session.
     if (!(e instanceof ErrorResponse && e.error === 'login_required')) error.value = describe(e)
     setUser(await (await getManager()).getUser())
@@ -134,10 +181,19 @@ async function initializeWeb(): Promise<void> {
     return
   }
   const user = await (await getManager()).getUser()
-  if (user) setUser(user)
-  // Tokens don't survive a reload: ask Keycloak for new ones, using its SSO cookie. This leaves
-  // the page and comes back to it with a signin response.
-  else await (await getManager()).signinRedirect({ prompt: 'none' })
+  if (user) {
+    setUser(user)
+    return
+  }
+  // Tokens don't survive a reload. For someone who has logged in here before, ask Keycloak for new
+  // ones using its SSO cookie, once per tab. This leaves the page and comes back to it with a
+  // signin response. Everyone else (XMPP only) never sees a redirect.
+  if (!remembered('localStorage', USED_KEY) || remembered('sessionStorage', TRIED_KEY)) {
+    setUser(null)
+    return
+  }
+  remember('sessionStorage', TRIED_KEY, true)
+  await (await getManager()).signinRedirect({ prompt: 'none', state: { returnTo: currentPath() } })
 }
 
 export function useKeycloak() {
@@ -156,10 +212,10 @@ export function useKeycloak() {
     return initialized
   }
 
-  async function login(): Promise<void> {
+  async function login(path?: string): Promise<void> {
     error.value = ''
     try {
-      await (await getManager()).signinRedirect()
+      await (await getManager()).signinRedirect({ state: { returnTo: safeReturnTo(path) } })
     } catch (e) {
       error.value = describe(e)
     }
@@ -167,6 +223,7 @@ export function useKeycloak() {
 
   async function logout(): Promise<void> {
     error.value = ''
+    remember('localStorage', USED_KEY, false)
     await refreshing?.catch(() => {})
     try {
       await (await getManager()).signoutRedirect()
@@ -178,10 +235,15 @@ export function useKeycloak() {
     setUser(null)
   }
 
-  // A valid access token, refreshed if needed. null means "log in again".
-  async function accessToken(): Promise<string | null> {
+  // A valid access token, refreshed if needed (or if `refresh` is set, e.g. after a 401). null
+  // means "log in again".
+  async function accessToken(options: { refresh?: boolean } = {}): Promise<string | null> {
     const user = await (await getManager()).getUser()
-    if (user && (user.expires_in === undefined || user.expires_in > EXPIRY_MARGIN_SECONDS)) {
+    if (
+      !options.refresh &&
+      user &&
+      (user.expires_in === undefined || user.expires_in > EXPIRY_MARGIN_SECONDS)
+    ) {
       return user.access_token
     }
     if (!user?.refresh_token) {
@@ -209,6 +271,24 @@ export function useKeycloak() {
     }
   }
 
+  // Forget the tokens here without going to Keycloak, for a server that keeps refusing them.
+  async function expire(): Promise<void> {
+    await (await getManager()).removeUser()
+    setUser(null)
+  }
+
+  // Whether this browser or app has logged in before (a silent login can bring it back).
+  function hasLoggedInBefore(): boolean {
+    return remembered('localStorage', USED_KEY)
+  }
+
+  // The path to go on to after a login, once.
+  function takeReturnTo(): string | null {
+    const path = returnTo
+    returnTo = null
+    return path
+  }
+
   return {
     status: readonly(status),
     username: readonly(username),
@@ -217,5 +297,8 @@ export function useKeycloak() {
     login,
     logout,
     accessToken,
+    expire,
+    takeReturnTo,
+    hasLoggedInBefore,
   }
 }

@@ -25,16 +25,19 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 
 - **Frontend in this repo.** Admin and portal features live here (e.g. `src/features/admin`,
   `src/features/portal`), same Vue/TypeScript/Bootstrap stack. No widget packages in other repos.
-- **Backends stay in their repos, API only for this app.** Each publishes an OpenAPI schema
-  (`drf-spectacular`) and a version. This app generates types from a pinned schema version
-  (`openapi-typescript` + `openapi-fetch`, the same setup as fletchr). A backend change then breaks
-  the type check here, not the app on someone's phone.
+- **Backends stay in their repos, API only for this app.** Neither backend has an OpenAPI schema
+  today (checked 2026-12-08: no `drf-spectacular` in pyobs-portal, no DRF in web-admin). web-admin
+  has a small contract instead: a public `GET /api/app/` with `api_version` and `features`, the
+  allow-listed endpoints, server tests that pin their field names, and runtime validation in the
+  client. See `../plans/2026-12-08-web-admin-in-app.md`, "Design choices". Revisit OpenAPI plus
+  generated types (`openapi-typescript` + `openapi-fetch`) for the portal, which has DRF.
 - **API compatibility.** Additive changes freely, breaking changes only with a new version or a
   deprecation period, since phones update late.
 - **The Django UIs stay** until the new screens reach parity, then go away page by page (or stay,
   for the desktop-only parts of web-admin).
-- **Web build per site**, e.g. `app.<domain>`, deployed by this repo (`Dockerfile`, `deploy/`).
-  Separate entries for operators (XMPP, admin, portal) and observers (portal only) from the same
+- **One central web build**, `https://client.pyobs.org`, deployed by this repo (`Dockerfile`,
+  `deploy/`; the `central/client` stack in the monet config repo). Not one per site: CORS and the
+  Keycloak client list that one origin. Separate entries for operators (XMPP, admin, portal) and observers (portal only) from the same
   source, so observers never see telescope control.
 
 ## Builds and layouts
@@ -92,7 +95,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
 - **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,
   or ejabberd's static file serving (`mod_http_fileserver`, not checked).
-- **CORS:** the web build on `app.<domain>` fetches it cross-origin, so the file needs
+- **CORS:** the central web build (`client.pyobs.org`) fetches it cross-origin, so the file needs
   `Access-Control-Allow-Origin: *`. Harmless, it's public. On the phone, CapacitorHttp avoids CORS.
 - **Trust:** the file decides where the app sends passwords and tokens. The app pins the central
   Keycloak issuer as its own default and refuses (or at least warns about) a file naming a
@@ -149,11 +152,13 @@ profile is what this user does with it:
   Universal Links would need every site domain declared at build time, which doesn't work with one
   domain per site. PKCE makes an intercepted code useless.
 - **Web:** PKCE redirect, tokens in memory only, silent re-login through Keycloak's SSO cookie after
-  a reload. No refresh token in `localStorage`. Only try this if the user has logged in with
-  Keycloak before: it leaves the page, which XMPP-only users must not see. (The prototype always
-  tries it.)
+  a reload. No refresh token in `localStorage`. Only tried if the user has logged in with Keycloak
+  before (flag `pyobs_keycloak_used` in `localStorage`, no secret), and once per tab: it leaves the
+  page, which XMPP-only users must not see. The login comes back to `/auth/callback`, the page to
+  return to travels in the OIDC `state`. (Implemented in 0.16.0; the prototype always tried it.)
 - **Calls to the backends** with a bearer token. On the phone via CapacitorHttp (no CORS). For the
-  web build, each backend needs CORS for `https://app.<domain>`.
+  web build, each backend needs CORS for the central origin (`https://client.pyobs.org`, web-admin:
+  `CORS_ALLOWED_ORIGINS`).
 
 **Prototype results (2026-12-08)**, against the IAG50 portal:
 
@@ -165,17 +170,23 @@ profile is what this user does with it:
 - Keycloak admins got 403 on the portal's user and project admin API, with or without this app.
   Fixed in pyobs-portal 2.8.16, which is the minimum for admin features there.
 - The core of the code is kept as base (`useKeycloak`, secure token store, Android intent filter,
-  unit tests). The `/keycloak` page and `.env.keycloak` go once profiles and discovery replace them.
+  unit tests). The `/keycloak` page and `.env.keycloak` are gone since 0.16.0: issuer and client ID
+  are built in (`keycloakConfig.ts`), the login lives in an "Account" section (More, Settings,
+  `/account`).
+- **Token destinations (0.16.0):** `keycloakFetch` is the only place a token is attached, and only
+  to `https` URLs on the built-in domain list (`tokenDestinations.ts`, to be confirmed with the
+  list of sites). A 401 gets one refresh and one retry, then the login is dropped. An answer that
+  is not JSON counts as "not available".
 
 ### Roles
 
 - Same as on the web: no access there, no access in the app. The server enforces, the app only
   hides what isn't allowed.
-- Build on the existing convention of groups per service and site (e.g. `/pyobs-weather-iag50srv`,
-  see `embedded-app-auth.md`).
-- Per-action roles are new: `pyobs_auth` only gates a whole service (`REQUIRED_GROUPS` /
-  `REQUIRED_ROLES`). web-admin needs at least viewer (status, logs), operator
-  (start/stop/restart) and admin (kill, everything else).
+- Build on the existing convention of groups per service and site (e.g. `/pyobs-web-admin-iag50srv`,
+  `/pyobs-weather-iag50srv`, see `embedded-app-auth.md`).
+- **Decided 2026-12-08: no per-action roles.** The group of a service means full access, everyone
+  else has none. The bearer API limits what a token can do with an allow-list (status, start,
+  stop, restart, logs) instead, so kill, config and the rest stay in web-admin's own UI.
 - **Token audience:** `pyobs_auth` checks `aud` against `AUDIENCE` or the service's `CLIENT_ID`
   (`pyobs_auth/settings.py:54`). A token from `pyobs-app` is rejected unless Keycloak adds the
   backend to `aud` (audience mapper per backend), or all backends share one `AUDIENCE`. The second is
@@ -207,7 +218,10 @@ profile is what this user does with it:
 - The active host is stored in the session (`_active_host`). Bearer requests have no session, so
   the host has to come with the request (header or query parameter).
 - The shared admin/password login is the weakest point once `admin.<domain>` is reachable from
-  outside with per-user roles. Restrict to localhost or remove.
+  outside with per-user roles. Replaced (2026-12-08): where Keycloak is configured the password login is
+  off at `/login/` and `/admin/login/`, emergency access is a one-time link from
+  `manage.py emergency_login` (web-admin 2.8.0). Unauthenticated API calls get a 302 to `/login/`;
+  with a token (2.9.0) they get JSON 401/403.
 
 ## Hub
 
@@ -323,8 +337,6 @@ Portal pages for observers can go once the observer web build covers them.
 - iOS: is `SFSafariViewController` (what `@capacitor/browser` opens) good enough for the app's own
   login, or is `ASWebAuthenticationSession` needed.
 - Token audience: one shared `AUDIENCE` or one audience mapper per backend.
-- Roles: exact group names for viewer/operator/admin per site, and how `pyobs_auth` checks roles per
-  action.
 - ejabberd: can it accept Keycloak tokens (JWT auth), with which version.
 - Push: who reports when `PushNotifier`, ejabberd or the host is down (web-admin or a watchdog),
   and whether observers without XMPP need push at all.

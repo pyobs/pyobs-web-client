@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-09
+
+### Added
+
+- Admin screens for sites with a web-admin: the modules of all hosts with counts and host chips, and a module page with
+  status, start/stop/restart (two taps, no automatic retry) and logs (filter, older lines, wrap). They need a pyobs
+  login (Keycloak), not XMPP, so they also work when ejabberd is down. Entry points: More, the sidebar and a button on
+  each profile. A site shows up only if its `pyobs.json` names an `admin` service with an `api` URL and the server
+  answers with API version 1.
+- Sign in with a pyobs account in More and Settings. On the web the login returns to `/auth/callback` and goes back to
+  the page you came from; a browser that logged in before signs in silently, once per tab.
+- Tokens are sent only to https URLs on the built-in site domains (`src/utils/tokenDestinations.ts`), without cookies and
+  without following redirects. A site that is not on the list needs an app release.
+- `E2E_PORT` for the Playwright suite, to run next to another dev server.
+
+### Changed
+
+- The login server and the client (`pyobs-app`) are built in. A `pyobs.json` naming another client is ignored.
+
+### Removed
+
+- The `/keycloak` prototype page, `.env.keycloak` and `VITE_PORTAL_URL`.
+
 ## [0.15.2] - 2026-12-08
 
 ### Fixed

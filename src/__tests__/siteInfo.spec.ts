@@ -41,6 +41,13 @@ describe('parseSiteInfo', () => {
     }
   })
 
+  it('drops another login client, keeping the rest', () => {
+    const result = parse({ ...file, keycloak: { issuer: ISSUER, client_id: 'someone-elses-client' } })
+    expect(result.site?.keycloak).toBeUndefined()
+    expect(result.site?.services).toHaveLength(2)
+    expect(result.warnings).toEqual(['Ignored the login client: not the one this app uses.'])
+  })
+
   it('drops a foreign Keycloak, keeping the rest', () => {
     const result = parse({ ...file, keycloak: { issuer: 'https://evil.example/realms/pyobs', client_id: 'x' } })
     expect(result.site?.keycloak).toBeUndefined()
