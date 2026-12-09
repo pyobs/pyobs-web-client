@@ -151,7 +151,9 @@ test('a site that answers slowly shows its last state greyed, while the other ca
   await expect(monet).not.toHaveClass(/opacity-50/)
 
   // After the 10 s cap for `statuses`: the old counts stay, greyed, with a note.
-  await expect(monet.getByText(/Frontend: no answer/)).toBeVisible({ timeout: 20000 })
+  await expect(monet.getByText(/^No answer\./)).toBeVisible({ timeout: 20000 })
+  // Every host failed, so the card says it once and does not repeat it per host.
+  await expect(monet.getByText(/Frontend: no answer/)).toHaveCount(0)
   await expect(monet).toHaveClass(/opacity-50/)
   await expect(monet.getByText('3 running')).toBeVisible()
   await expect(card(page, IAG).getByText('1 running')).toBeVisible()
