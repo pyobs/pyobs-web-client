@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Hub: a card lists the failed modules of its site, one line per module with the host (only when the site has several)
+  and the status. The list is kept in the cache like the counts, so a greyed card keeps its last list.
+
+### Changed
+
+- Hub: a module that is not running but being restarted by systemd (a restart loop) counts as failed.
+
+### Fixed
+
+- Hub: an observation that the portal still lists as `in_progress` long after its end was shown as "Now". Only one
+  that has started and is not more than 30 min past its end counts as running, and of several the latest start wins.
+  A cached observation is checked the same way, so an old one no longer shows for the first seconds after the start.
+
 ## [0.18.0] - 2026-12-09
 
 ### Added
