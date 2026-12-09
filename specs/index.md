@@ -42,6 +42,8 @@ link to them instead:
   `specs/design/native-app-shell-capacitor.md` in this repo, which packages this app itself via
   Capacitor instead of building a second one. Kept in `pyobs-core` as the historical record of the
   transport/framework comparison.
+- `pyobs-core/specs/plans/2026-12-09-module-state-via-control-socket.md`: proposed, published module
+  state from the control socket, via web-admin's `api/state/`; step 3 is the roof row on the hub card (#73).
 - `pyobs-core/specs/steering/rpc-timeout-command-idempotency.md` — cross-client contract for
   handling an ambiguous RPC outcome (timeout/dropped connection) against physical hardware; this
   client follows it like `pyobs-gui`/`pyobs-polaris` do, not a rule of its own.

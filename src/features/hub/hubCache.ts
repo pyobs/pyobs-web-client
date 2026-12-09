@@ -1,4 +1,5 @@
 import type { ModuleCounts, ProblemModule } from '@/features/admin/format'
+import type { RoofReading } from '@/features/hub/roofApi'
 import type { WeatherReading } from '@/features/hub/weatherApi'
 
 // What the hub showed last, per site, so the cards have something to show at once and a site that
@@ -25,8 +26,10 @@ export type ObservationCache = {
 }
 // What the weather API said last, and when it was asked.
 export type WeatherCache = WeatherReading & { at: number }
+// What the roof modules of one host said last (`at`: when it was asked).
+export type RoofCache = RoofReading & { host: string; at: number }
 // `hostsAt` is when the host list (not the counts) was read from the site, so that a restart doesn't read it again at once.
-export type SiteCache = { hosts: HostCache[]; hostsAt?: number; observation?: ObservationCache; weather?: WeatherCache }
+export type SiteCache = { hosts: HostCache[]; hostsAt?: number; observation?: ObservationCache; weather?: WeatherCache; roofs?: RoofCache[] }
 export type HubCache = Record<string, SiteCache>
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -111,6 +114,20 @@ function parseWeather(value: unknown): WeatherCache | undefined {
   return { good, bad: value.bad.filter((c): c is string => typeof c === 'string'), time, at }
 }
 
+function parseRoofCache(value: unknown): RoofCache[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const out: RoofCache[] = []
+  for (const r of value) {
+    if (!isObject(r)) return undefined
+    const at = finite(r.at)
+    const updated = r.updated === null ? null : finite(r.updated)
+    if (typeof r.host !== 'string' || typeof r.name !== 'string' || at === null) return undefined
+    if ((r.updated !== null && updated === null) || (r.motion !== null && typeof r.motion !== 'string')) return undefined
+    out.push({ host: r.host, name: r.name, motion: r.motion, updated, at })
+  }
+  return out
+}
+
 function parseSite(value: unknown): SiteCache | null {
   if (!isObject(value) || !Array.isArray(value.hosts)) return null
   const hosts = value.hosts.map(parseHost)
@@ -118,12 +135,14 @@ function parseSite(value: unknown): SiteCache | null {
   // The observation and weather parts are optional and dropped alone when they don't fit.
   const observation = value.observation === undefined ? undefined : parseObservation(value.observation)
   const weather = value.weather === undefined ? undefined : parseWeather(value.weather)
+  const roofs = value.roofs === undefined ? undefined : parseRoofCache(value.roofs)
   const hostsAt = finite(value.hostsAt)
   return {
     hosts,
     ...(hostsAt !== null && hostsAt > 0 ? { hostsAt } : {}),
     ...(observation ? { observation } : {}),
     ...(weather ? { weather } : {}),
+    ...(roofs && roofs.length ? { roofs } : {}),
   }
 }
 
