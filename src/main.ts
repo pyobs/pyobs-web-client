@@ -16,5 +16,5 @@ app.mount('#app')
 
 void syncWeatherWidgets()
 
-// Fresh site files for all saved profiles, and again later (see useSiteRefresh).
+// Fresh site files for all saved sites, and again later (see useSiteRefresh).
 startSiteRefresh()

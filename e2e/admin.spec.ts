@@ -67,7 +67,8 @@ async function mockBackend(page: Page, options: { adminStatus?: number } = {}): 
   return mock
 }
 
-// A browser that has logged in before, with a profile on the site.
+// A browser that has logged in before, with a saved login on the site (seeded in the 0.19.0 format and
+// migrated to the site and login lists at the start).
 async function seed(page: Page) {
   await page.addInitScript((domain) => {
     localStorage.setItem('pyobs_keycloak_used', '1')
@@ -126,16 +127,16 @@ test('a 401 shows the sign-in card', async ({ page }) => {
   await expect(page.getByText('Your login has ended')).toBeVisible({ timeout: 15000 })
 })
 
-test('the admin entry shows in the profile list without XMPP', async ({ page }) => {
+test('the admin entry shows in the site list without XMPP', async ({ page }) => {
   await seed(page)
   await mockBackend(page)
-  // The profile list is the login screen; `/` is the hub for a signed-in browser with a site.
+  // The site list is the login screen; `/` is the hub for a signed-in browser with a site.
   await page.goto('/login')
   await page.getByTitle('Admin').click()
   await expect(page).toHaveURL(new RegExp(`/admin/${DOMAIN}$`))
 })
 
-test('signing in on the profile list brings the admin entry', async ({ page }) => {
+test('signing in on the site list brings the admin entry', async ({ page }) => {
   // A browser that never logged in: no used flag.
   await page.addInitScript((domain) => {
     const profile = { id: 'p1', label: 'IAG50', domain, xmpp: { jid: `tim@${domain}` }, services: {} }
@@ -144,7 +145,8 @@ test('signing in on the profile list brings the admin entry', async ({ page }) =
   }, DOMAIN)
   await mockBackend(page)
   await page.goto('/')
-  await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
+  // The migrated label is on the site and on its login.
+  await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
   await expect(page.getByTitle('Admin')).toHaveCount(0)
 
   // Back on `/` after the sign-in: a signed-in browser with a site starts on the hub.
@@ -152,7 +154,7 @@ test('signing in on the profile list brings the admin entry', async ({ page }) =
   await expect(page).toHaveURL(/\/hub$/, { timeout: 15000 })
   await expect(page.getByText('Signed in as')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Profiles' }).click()
+  await page.getByRole('link', { name: 'Sites' }).click()
   await expect(page.getByTitle('Admin')).toBeVisible()
 })
 
@@ -163,6 +165,7 @@ test('no admin entry for a site without an admin service', async ({ page }) => {
     route.fulfill({ headers: CORS, json: { version: 1, name: 'IAG50', services: [] } }),
   )
   await page.goto('/')
-  await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
+  // The migrated label is on the site and on its login.
+  await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
   await expect(page.getByTitle('Admin')).toHaveCount(0)
 })

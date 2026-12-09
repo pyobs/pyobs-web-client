@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-12-09
+
+### Changed
+
+- Profiles are split into **sites** and **XMPP logins**. A site is a domain you follow; the hub, the weather
+  widgets, the site refresh and the admin entry work from the site list alone. An XMPP login is a saved JID
+  attached to a site, and optional: a site without one is a full site. The start screen lists the sites with
+  their logins underneath, "Add XMPP login" is offered on a site that has none, and a new "Edit site" screen
+  changes a site's label and removes it. A site can be added by its domain, also without a site file.
+- Linked apps belong to the site, not to the login: a site without an XMPP login has them too. Existing lists
+  of several logins on one domain are merged.
+- The hub's Connect uses the most recently used XMPP login of the site and signs in with its saved password.
+- Removing an XMPP login also removes its VFS endpoints and tokens and the cached push selection (the saved
+  password went before). The site and its linked apps stay.
+- Old installs are migrated at the first start. The old lists (`pyobs_profiles`, `pyobs_recent_logins`,
+  `pyobs_linked_apps`) are kept up to date for one release, so a downgrade to 0.19 still finds everything.
+
 ## [0.19.0] - 2026-12-09
 
 ### Added
@@ -323,6 +340,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial versioned release.
 
+[0.20.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.20.0
 [0.19.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.19.0
 [0.15.1]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.15.1
 [0.15.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.15.0

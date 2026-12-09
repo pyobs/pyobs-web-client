@@ -115,7 +115,8 @@ async function mockSites(page: Page, options: Options = {}) {
   await mockWeather(page, options.weather ?? 'good')
 }
 
-// A browser that has logged in before, with a profile on each site.
+// A browser that has logged in before, with a saved login on each site (seeded in the 0.19.0 format and
+// migrated to the site and login lists at the start).
 async function seed(page: Page, options: { cache?: boolean; staleObservation?: boolean } = {}) {
   await page.addInitScript(
     ([iag, monet, cache, stale]) => {
@@ -266,7 +267,8 @@ test('a browser that never signed in with Keycloak still starts on the XMPP logi
   )
   await mockSites(page)
   await page.goto('/')
-  await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
+  // The migrated label is on the site and on its login.
+  await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
   await expect(page).not.toHaveURL(/\/hub/)
 })
 
@@ -276,7 +278,8 @@ test('a signed-in browser without a site that has REST services starts on the lo
   await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'IAG50', services: [] } }))
   await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'MONET', services: [] } }))
   await page.goto('/')
-  await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
+  // The migrated label is on the site and on its login.
+  await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
   await expect(page).not.toHaveURL(/\/hub/)
 })
 

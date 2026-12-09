@@ -1,31 +1,39 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import { useXmpp } from '@/composables/useXmpp'
-import { useProfiles } from '@/composables/useProfiles'
+import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import ConnectionsView from '@/views/ConnectionsView.vue'
 import EditConnectionView from '@/views/EditConnectionView.vue'
+import EditSiteView from '@/views/EditSiteView.vue'
 import PrivacyLink from '@/components/PrivacyLink.vue'
 
 const router = useRouter()
+const route = useRoute()
 const { status, errorMessage, connect } = useXmpp()
-const { xmppProfiles } = useProfiles()
+const { logins } = useSiteList()
 const { ensureSite, refreshSite } = useSites()
-// The app opens on the Profiles screen, not the login form — that's the
-// actual offline-usable entry point; "Connect" on a saved profile is what
-// gets you to the password step below; "⋯" on a saved profile opens the
+// The app opens on the Sites screen, not the login form — that's the
+// actual offline-usable entry point; tapping a saved XMPP login is what
+// gets you to the password step below; "⋯" on a login or a site opens the
 // edit screen instead.
-const screen = ref<'connections' | 'login' | 'edit'>('connections')
+const screen = ref<'connections' | 'login' | 'edit' | 'edit-site'>('connections')
 const editingJid = ref('')
+const editingDomain = ref('')
 
 function openEdit(jid: string) {
   editingJid.value = jid
   screen.value = 'edit'
+}
+
+function openEditSite(domain: string) {
+  editingDomain.value = domain
+  screen.value = 'edit-site'
 }
 const { getForceSecure, setForceSecure, getPort, setPort } = useServerConfig()
 const { getPassword, setPassword } = useCredentialStore()
@@ -107,7 +115,7 @@ function pickRecentLogin(recentJid: string) {
   goToPassword()
 }
 
-// "Connect" on a saved profile in the Profiles screen: if a password was
+// Tapping a saved XMPP login in the Sites screen, or "Connect" on a hub card (`?connect=<jid>`): if a password was
 // remembered for it, skip straight to a connect attempt — that's the whole
 // point of remembering it. Otherwise prefill the JID and stop at the
 // password step like any other manual login.
@@ -150,11 +158,15 @@ async function handleLogin() {
     loading.value = false
   }
 }
+// A hub card's "Connect" arrives here with the login to use; nothing is stored, and a saved password
+// connects at once.
+const wantedLogin = route.query.connect
+if (typeof wantedLogin === 'string' && wantedLogin) void onConnectFromConnections(wantedLogin)
 </script>
 
 <template>
   <!-- Centred by the child's auto margin, not align-items: that way a screen taller than the
-       window (editing a profile on a phone) scrolls instead of being cut off at the top. -->
+       window (editing a login on a phone) scrolls instead of being cut off at the top. -->
   <div class="d-flex vh-100 overflow-auto" style="background-color: #111316">
     <div
       class="m-auto"
@@ -169,6 +181,13 @@ async function handleLogin() {
         v-if="screen === 'connections'"
         @connect="onConnectFromConnections"
         @edit="openEdit"
+        @edit-site="openEditSite"
+      />
+
+      <EditSiteView
+        v-else-if="screen === 'edit-site'"
+        :domain="editingDomain"
+        @back="screen = 'connections'"
       />
 
       <EditConnectionView
@@ -207,26 +226,26 @@ async function handleLogin() {
           </div>
 
           <!-- Recent logins (step 1 only) -->
-          <div v-if="step === 'jid' && xmppProfiles.length" class="mb-3">
+          <div v-if="step === 'jid' && logins.length" class="mb-3">
             <label class="form-label text-muted" style="font-size:0.8rem">Recent logins</label>
             <div class="d-flex flex-wrap gap-2">
               <button
-                v-for="entry in xmppProfiles"
-                :key="entry.id"
+                v-for="entry in logins"
+                :key="entry.jid"
                 type="button"
                 class="btn btn-outline-secondary btn-sm lh-sm"
                 :disabled="loading"
-                @click="pickRecentLogin(entry.xmpp.jid)"
+                @click="pickRecentLogin(entry.jid)"
               >
-                <span>{{ entry.label || entry.xmpp.jid }}</span>
-                <span v-if="entry.label" class="d-block text-secondary" style="font-size:0.7rem">{{ entry.xmpp.jid }}</span>
+                <span>{{ entry.label || entry.jid }}</span>
+                <span v-if="entry.label" class="d-block text-secondary" style="font-size:0.7rem">{{ entry.jid }}</span>
               </button>
             </div>
           </div>
 
           <div v-if="step === 'jid'" class="mb-3 text-end">
             <button type="button" class="btn btn-link btn-sm p-0 text-muted" style="font-size:0.75rem" @click="screen = 'connections'">
-              <i class="bi bi-gear me-1"></i>Manage profiles
+              <i class="bi bi-gear me-1"></i>Manage sites
             </button>
           </div>
 

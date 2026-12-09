@@ -14,7 +14,7 @@ import {
   type FieldSchema,
 } from '@/pyobs-codec'
 import { useServerConfig } from '@/composables/useServerConfig'
-import { useProfiles } from '@/composables/useProfiles'
+import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { discoInfoReply, NS_DISCO_INFO } from '@/utils/discoInfo'
 
@@ -691,7 +691,7 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
         status.value = 'connected'
         sessionStorage.setItem(SESSION_JID_KEY, userJid)
         sessionStorage.setItem(SESSION_PW_KEY, password)
-        useProfiles().activateXmppProfile(userJid)
+        useSiteList().activateLogin(userJid)
         // Register presence handler before sending initial presence so the
         // server's roster-presence flood is captured on arrival
         connection!.addHandler(handlePresence, '', 'presence', '')

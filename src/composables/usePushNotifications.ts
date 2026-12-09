@@ -125,6 +125,14 @@ const preferences = computed<string[]>(() => {
   return cached ?? notificationTypes.value
 })
 
+// Removing a saved XMPP login also forgets the locally cached selection (design question 6). The
+// authoritative value lives on the server, tied to the registered device, and is not touched here.
+export function clearPushPreferences(jid: string): void {
+  const { [jid]: _gone, ...rest } = prefsStore.value
+  prefsStore.value = rest
+  localStorage.setItem(PUSH_PREFS_KEY, JSON.stringify(rest))
+}
+
 function cachePreferences(jid: string, types: string[]): void {
   prefsStore.value = { ...prefsStore.value, [jid]: types }
   localStorage.setItem(PUSH_PREFS_KEY, JSON.stringify(prefsStore.value))

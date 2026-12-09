@@ -1,13 +1,13 @@
 import { App } from '@capacitor/app'
-import { useProfiles } from '@/composables/useProfiles'
+import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 
-// Fresh site files (pyobs.json) for all saved profiles, but only those not read within the last hour: what
+// Fresh site files (pyobs.json) for all saved sites, but only those not read within the last hour: what
 // the hub, the widgets and the links are built from can change after the app has started.
 export function refreshSitesIfStale(): void {
-  const { profiles } = useProfiles()
+  const { sites } = useSiteList()
   const { refreshStale } = useSites()
-  for (const domain of new Set(profiles.value.map((p) => p.domain.toLowerCase()).filter(Boolean))) {
+  for (const domain of new Set(sites.value.map((s) => s.domain).filter(Boolean))) {
     void refreshStale(domain)
   }
 }

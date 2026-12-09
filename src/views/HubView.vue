@@ -49,7 +49,7 @@ const needsSignIn = computed(
           class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center"
           style="min-height: 36px"
         >
-          Profiles
+          Sites
         </RouterLink>
       </div>
 
@@ -59,7 +59,7 @@ const needsSignIn = computed(
       </div>
 
       <p v-if="list.length === 0" class="text-muted small">
-        No site of your profiles has admin screens for this app.
+        None of your sites has admin screens for this app.
       </p>
       <div class="row g-3">
         <div v-for="entry in list" :key="entry.card.domain" class="col-12 col-lg-6">
