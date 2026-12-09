@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.0] - 2026-12-09
+
+### Added
+
+- Hub: a roof row on the site card ("Roof: closed", "open", "moving" or "error"), from the new `api/state/` of
+  pyobs-web-admin (2.10.0, on hosts with pyobs-core 2.40.0 and a restarted roof module). A site with several roof
+  modules shows one row each, with the module's name. A state that is older than 5 min, or of a roof that is no
+  longer listed, shows as "unknown" with its age. A host whose web-admin has no `state/` gets no row. The last
+  state is saved with the other hub data.
+
 ## [0.20.1] - 2026-12-09
 
 ### Fixed
