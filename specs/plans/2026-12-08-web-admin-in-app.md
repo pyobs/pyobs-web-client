@@ -1,6 +1,9 @@
 # Plan: web-admin in the app (bearer auth, module status, start/stop/restart, logs)
 
-Status: proposed (2026-12-08). Nothing implemented, nothing deployed.
+Status (2026-12-09): S1 (pyobs-auth 2.2.0), S2 (web-admin 2.8.0) and S3 (web-admin 2.9.0) are
+released and deployed on iag50srv and iag50cam; Keycloak has the audience mappers and the central
+web origin `https://client.pyobs.org`. C1 is implemented on branch `feature/keycloak-in-app`
+(web-client 0.16.0, not released). C2 is not started.
 
 Repos: pyobs-auth, pyobs-web-admin, pyobs-web-client, central Keycloak (`pyobs` realm, config
 only), monet fleet config (`~/monet/config/iag50`)
@@ -285,64 +288,64 @@ Tests:
 
 Releasable alone: signed-in state and account screen, nothing changes for XMPP-only users.
 
-- [ ] `keycloakConfig.ts`: issuer = `pinnedIssuer`, client ID built in (`pyobs-app`,
+- [x] `keycloakConfig.ts`: issuer = `pinnedIssuer`, client ID built in (`pyobs-app`,
       `VITE_KEYCLOAK_CLIENT_ID` override for dev). Site files naming another `client_id`: ignore
       plus warning, like the issuer. Drop `VITE_PORTAL_URL`, `.env.keycloak`, `--mode keycloak`.
-- [ ] `src/utils/tokenDestinations.ts`: built-in domain list (decision 5), `mayReceiveToken(url)`
+- [x] `src/utils/tokenDestinations.ts`: built-in domain list (decision 5), `mayReceiveToken(url)`
       = `https:` and host equal to or below a listed domain. Unit tests including look-alikes
       (`evil-iag50srv...`, `iag50srv....evil.org`, `http:`).
-- [ ] `src/utils/keycloakFetch.ts`: the only place a token is attached. Refuses URLs failing
+- [x] `src/utils/keycloakFetch.ts`: the only place a token is attached. Refuses URLs failing
       `mayReceiveToken`. Native via CapacitorHttp; web via `fetch` with `credentials: 'omit'`,
       `redirect: 'error'`. 401: one `accessToken()` refresh and retry, then signed out. Returns
       `{ status, data }`; anything that isn't JSON counts as "not available" (an old web-admin
       answers with a 302 to its HTML login page, which CapacitorHttp follows).
-- [ ] Web callback route `/auth/callback` (standalone), replacing `/keycloak` in
+- [x] Web callback route `/auth/callback` (standalone), replacing `/keycloak` in
       `webRedirectUri()`. The return path goes into the OIDC `state`; after the callback the app
       navigates there.
-- [ ] Web silent login only for returning users: localStorage flag `pyobs_keycloak_used` (no
+- [x] Web silent login only for returning users: localStorage flag `pyobs_keycloak_used` (no
       secret) set on a successful login, cleared on logout. Without it, `initializeWeb()` never
       redirects. With it, at most one `prompt=none` attempt per tab (sessionStorage marker), so a
       gone Keycloak session doesn't redirect on every reload.
-- [ ] Initialize Keycloak at startup on web too (`main.ts`), not from a page.
-- [ ] Guard: `keycloak` need is met when `signedIn`; `loading` waits like XMPP `connecting`;
+- [x] Initialize Keycloak at startup on web too (`main.ts`), not from a page.
+- [x] Guard: `keycloak` need is met when `signedIn`; `loading` waits like XMPP `connecting`;
       `signedOut` goes to the account screen with `returnTo`, not to the XMPP login.
-- [ ] Where the login appears: an "Account" section (Keycloak user, sign in, sign out) in More
+- [x] Where the login appears: an "Account" section (Keycloak user, sign in, sign out) in More
       (compact) and Settings (desktop), and a sign-in card inside admin screens when signed out.
       Not on the XMPP login screen. Remove `KeycloakView.vue` and its link
       (`LoginView.vue:350-353`).
-- [ ] Unit tests: guard with keycloak needs, silent-login flag, `keycloakFetch` (refused
+- [x] Unit tests: guard with keycloak needs, silent-login flag, `keycloakFetch` (refused
       destination, 401 retry once, HTML/redirect = not available, 403 passed through).
-- [ ] Design doc corrections (see above); the plans index entry for this plan.
+- [x] Design doc corrections (see above); the plans index entry for this plan.
 
 ## Phase C2: web-client 0.17.0, admin screens
 
-- [ ] Capability detection per site: site file has an `admin` service with `api`, the domain is on
+- [x] Capability detection per site: site file has an `admin` service with `api`, the domain is on
       the token list, `GET <api>app/` returns JSON with `api_version` 1 and `bearer: true`. Cached
       per site for the app session. Anything else: no admin entry for that site.
-- [ ] `src/features/admin/`: `api.ts` (types plus runtime validation of the contract fields),
+- [x] `src/features/admin/`: `api.ts` (types plus runtime validation of the contract fields),
       `useAdmin.ts` (polling `statuses` every 10 s while the screen is visible, paused in the
       background via `useAppLifecycle`, backoff on errors, "updated x ago").
-- [ ] Routes, `needs: ['keycloak']`, keyed by domain so they work without XMPP:
+- [x] Routes, `needs: ['keycloak']`, keyed by domain so they work without XMPP:
       `/admin/:domain` (module list), `/admin/:domain/:host/:module` (module detail).
-- [ ] Module list: counts at the top ("12 running, 1 crashed"), host chips when there is more than
+- [x] Module list: counts at the top ("12 running, 1 crashed"), host chips when there is more than
       one host, one row per module with status badge, tap opens detail.
-- [ ] Module detail: status, start/stop/restart with two-tap confirm (`useConfirmArm`), output of
+- [x] Module detail: status, start/stop/restart with two-tap confirm (`useConfirmArm`), output of
       the action. No automatic retry on timeout, re-read the status instead
       (`pyobs-core/specs/steering/rpc-timeout-command-idempotency.md`).
-- [ ] Logs: last 300 lines, "load older" via `before`, text filter, level colors, bounded
+- [x] Logs: last 300 lines, "load older" via `before`, text filter, level colors, bounded
       scrolling panel with wrap toggle.
-- [ ] Errors: 401 sign-in card; 403 "your account has no admin access at <site>"; network error
+- [x] Errors: 401 sign-in card; 403 "your account has no admin access at <site>"; network error
       with last data kept and its age.
-- [ ] Entry points: More/sidebar "Admin" when the active profile's site has admin and the user is
+- [x] Entry points: More/sidebar "Admin" when the active profile's site has admin and the user is
       signed in (or the silent-login flag is set). On the Profiles screen, an admin button per
       profile under the same condition, so admin works when XMPP (ejabberd) is down. XMPP-only
       users see no change.
-- [ ] Mobile and desktop (`specs/steering/mobile-and-desktop.md`): risks are the log panel
+- [x] Mobile and desktop (`specs/steering/mobile-and-desktop.md`): risks are the log panel
       (long lines, monospace at 390 px) and the action buttons (44 px targets, not side by side
       with the status on narrow screens). Screenshot pass at 390x844 and desktop.
-- [ ] Unit tests: contract validation (valid, missing fields, unknown `api_version`), capability
+- [x] Unit tests: contract validation (valid, missing fields, unknown `api_version`), capability
       detection, polling pause.
-- [ ] Playwright: admin screens against a route-mocked admin API (`page.route`), since the e2e
+- [x] Playwright (`e2e/admin.spec.ts`, `E2E_PORT=5183` next to another dev server): admin screens against a route-mocked admin API (`page.route`), since the e2e
       suite has no Keycloak or web-admin fixture; a deviation from its "no mocked backend" rule,
       the live check is manual (below).
 

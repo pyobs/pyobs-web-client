@@ -1,0 +1,82 @@
+import { computed, ref, watch } from 'vue'
+import { useSites } from '@/composables/useSites'
+import { useKeycloak } from '@/composables/useKeycloak'
+import { useProfiles } from '@/composables/useProfiles'
+import { mayReceiveToken } from '@/utils/tokenDestinations'
+import { API_VERSION, fetchAppInfo } from '@/features/admin/api'
+
+// Which sites have admin screens for this app: the site file names an `admin` service with an
+// `api` URL, the URL may get a token, and the server says it speaks API version 1 with tokens.
+// Anything else: no admin entry for that site, no error. Asked once per site and app session.
+
+type Availability = 'checking' | 'available' | 'unavailable'
+
+const state = ref<Record<string, Availability>>({})
+const apis = new Map<string, string>()
+const checks = new Map<string, Promise<void>>()
+// A site that didn't answer (offline, restarting) is asked again after a while.
+const checkedAt = new Map<string, number>()
+export const RECHECK_MS = 60_000
+
+function siteAdminApi(domain: string): string | null {
+  const service = useSites()
+    .getSite(domain)
+    .site?.services.find((s) => s.type === 'admin')
+  return service?.api && mayReceiveToken(service.api) ? service.api : null
+}
+
+export function checkAdmin(domain: string): Promise<void> {
+  const key = domain.toLowerCase()
+  const known = checks.get(key)
+  if (known && (state.value[key] !== 'unavailable' || Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_MS)) {
+    return known
+  }
+  state.value = { ...state.value, [key]: 'checking' }
+  // The site file first: a profile may never have been looked at in this session.
+  const check = useSites()
+    .ensureSite(key)
+    .then(async () => {
+      const api = siteAdminApi(key)
+      const info = api ? await fetchAppInfo(api) : null
+      const ok = api !== null && info !== null && info.apiVersion === API_VERSION && info.bearer
+      if (ok) apis.set(key, api)
+      checkedAt.set(key, Date.now())
+      state.value = { ...state.value, [key]: ok ? 'available' : 'unavailable' }
+    })
+  checks.set(key, check)
+  return check
+}
+
+// For tests and for a new site file.
+export function resetAdminChecks(): void {
+  state.value = {}
+  apis.clear()
+  checks.clear()
+  checkedAt.clear()
+}
+
+export function adminApi(domain: string): string | null {
+  return apis.get(domain.toLowerCase()) ?? null
+}
+
+export function isAdminAvailable(domain: string): boolean {
+  return state.value[domain.toLowerCase()] === 'available'
+}
+
+// The admin entry points (More, sidebar, profile list): shown when the site has admin screens and
+// the user is signed in, or has been before, so that the silent login can bring them back.
+export function useAdminEntry() {
+  const { status, hasLoggedInBefore } = useKeycloak()
+  const { activeProfile } = useProfiles()
+
+  const domain = computed(() => activeProfile.value?.domain ?? '')
+  watch(domain, (value) => value && void checkAdmin(value), { immediate: true })
+  const visible = (siteDomain: string): boolean =>
+    isAdminAvailable(siteDomain) && (status.value === 'signedIn' || hasLoggedInBefore())
+
+  return {
+    activeDomain: computed(() => (domain.value && visible(domain.value) ? domain.value : null)),
+    visible,
+    check: checkAdmin,
+  }
+}
