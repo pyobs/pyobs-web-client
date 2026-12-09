@@ -4,7 +4,7 @@ import { useXmpp } from '@/composables/useXmpp'
 import { useProfiles } from '@/composables/useProfiles'
 import { useSites } from '@/composables/useSites'
 import type { SiteService } from '@/utils/siteInfo'
-import { syncWeatherInstances } from '@/native/weatherWidget'
+import { syncWeatherInstances, type WeatherInstance } from '@/native/weatherWidget'
 
 // Plain external links to other pyobs web apps (web-admin/portal/weather, or anything a site
 // wants to add) — see specs/design/embedded-app-auth.md (issue #48). No auth mechanism of its
@@ -72,7 +72,7 @@ const store = ref<LinkedAppsStore>(loadStore())
 function persist(bareJid: string, apps: LinkedApp[]): void {
   store.value = { ...store.value, [bareJid]: apps }
   localStorage.setItem(LINKED_APPS_KEY, JSON.stringify(store.value))
-  void syncWeatherInstances(store.value, profileLabels())
+  syncWidgets()
 }
 
 // Profile names by bare JID, for the widgets' labels (see weatherInstances()).
@@ -84,12 +84,34 @@ function profileLabels(): Record<string, string> {
   return labels
 }
 
+// The weather services of the site files of all saved profiles (also those never connected over XMPP),
+// named after the profile, else the site, else its domain. A profile on a domain without a site file or
+// weather service adds nothing.
+export function siteWeatherInstances(): WeatherInstance[] {
+  const out: WeatherInstance[] = []
+  for (const profile of useProfiles().profiles.value) {
+    const site = useSites().getSite(profile.domain).site
+    for (const service of site?.services ?? []) {
+      if (service.type === 'weather') out.push({ url: service.url, label: profile.label || site?.name || profile.domain })
+    }
+  }
+  return out
+}
+
+function syncWidgets(): Promise<void> {
+  return syncWeatherInstances(store.value, profileLabels(), siteWeatherInstances())
+}
+
 // Called once at app start (main.ts), so the widgets get the current list after an install or
 // upgrade without the user having to touch a link first. Also re-syncs when a profile is
 // renamed, since that name can be a widget label.
 export function syncWeatherWidgets(): Promise<void> {
-  watch(useProfiles().xmppProfiles, () => void syncWeatherInstances(store.value, profileLabels()))
-  return syncWeatherInstances(store.value, profileLabels())
+  // A renamed profile can be a widget label, and a changed profile list or site file changes the instances.
+  watch(
+    [useProfiles().profiles, useProfiles().xmppProfiles, useSites().sites],
+    () => void syncWidgets(),
+  )
+  return syncWidgets()
 }
 
 const SERVICE_LABELS: Record<string, string> = { portal: 'Portal', admin: 'Web Admin', weather: 'Weather' }

@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AccountSection from '@/components/AccountSection.vue'
 import SiteCard from '@/components/hub/SiteCard.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
+import { refreshSitesIfStale } from '@/composables/useSiteRefresh'
 import { useHub } from '@/features/hub/useHub'
 
 // The start screen of a signed-in user: one card per site, each read on its own over REST. Needs a
@@ -12,7 +13,11 @@ const { status } = useKeycloak()
 
 const now = ref(Date.now())
 let tick: ReturnType<typeof setInterval> | undefined
-onMounted(() => (tick = setInterval(() => (now.value = Date.now()), 5000)))
+onMounted(() => {
+  tick = setInterval(() => (now.value = Date.now()), 5000)
+  // The cards are built from the site files: ask again for those older than an hour.
+  refreshSitesIfStale()
+})
 onUnmounted(() => clearInterval(tick))
 
 const busy = computed(() => list.value.some((entry) => entry.card.refreshing.value))

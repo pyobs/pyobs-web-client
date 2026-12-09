@@ -46,6 +46,32 @@ describe('weatherInstances', () => {
   })
 })
 
+describe('weatherInstances with site files', () => {
+  const site = [
+    { url: 'https://weather.monet.saao.ac.za/', label: 'MONET South' },
+    { url: 'https://weather.iagvtsrv.astro.physik.uni-goettingen.de/', label: 'IAGVT' },
+  ]
+
+  it('lists the site file instances when no account has a link', () => {
+    expect(weatherInstances({}, {}, site)).toEqual([
+      { url: 'https://weather.monet.saao.ac.za', label: 'MONET South' },
+      { url: 'https://weather.iagvtsrv.astro.physik.uni-goettingen.de', label: 'IAGVT' },
+    ])
+  })
+
+  it('keeps the label of a link, also when the same instance comes from a site file', () => {
+    const store = { 'a@x': [{ label: 'My MONET', url: 'https://weather.monet.saao.ac.za', kind: 'weather' as const }] }
+    expect(weatherInstances(store, {}, site)).toEqual([
+      { url: 'https://weather.monet.saao.ac.za', label: 'My MONET' },
+      { url: 'https://weather.iagvtsrv.astro.physik.uni-goettingen.de', label: 'IAGVT' },
+    ])
+  })
+
+  it('lists an instance once when two site files name it', () => {
+    expect(weatherInstances({}, {}, [...site, ...site])).toHaveLength(2)
+  })
+})
+
 describe('weatherInstances labels', () => {
   const store = {
     'admin@monet.saao.ac.za': [{ label: 'Weather', url: 'https://weather.monet.saao.ac.za', kind: 'weather' as const }],
