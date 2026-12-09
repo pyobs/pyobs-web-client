@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { clearHubCache, loadHubCache, saveSiteCache } from '../features/hub/hubCache'
+import { clearHubCache, loadHubCache, removeSiteCache, saveSiteCache } from '../features/hub/hubCache'
 
 const counts = { total: 5, running: 3, problems: 1, stopped: 1 }
 const site = { hosts: [{ name: 'a', label: 'A', counts, problems: [{ name: 'focus', status: 'failed' as const }], at: 1000 }] }
@@ -56,6 +56,20 @@ describe('hubCache', () => {
     saveSiteCache('a.example', site)
     clearHubCache()
     expect(loadHubCache()).toEqual({})
+  })
+
+  it('removes one site and keeps the others', () => {
+    saveSiteCache('a.example', site)
+    saveSiteCache('b.example', site)
+    removeSiteCache('A.Example')
+    expect(Object.keys(loadHubCache())).toEqual(['b.example'])
+  })
+
+  it('round trips when the host list was read, and ignores a bad time', () => {
+    saveSiteCache('a.example', { ...site, hostsAt: 5000 })
+    expect(loadHubCache()['a.example']?.hostsAt).toBe(5000)
+    localStorage.setItem('pyobs_hub_cache', JSON.stringify({ 'a.example': { ...site, hostsAt: 'soon' } }))
+    expect(loadHubCache()['a.example']?.hostsAt).toBeUndefined()
   })
 
   describe('observation part', () => {

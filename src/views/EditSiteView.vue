@@ -5,6 +5,7 @@ import { useSites } from '@/composables/useSites'
 import { useConfirmArm } from '@/composables/useConfirmArm'
 import { forgetLoginData } from '@/composables/useLoginCleanup'
 import { removeLinkedApps } from '@/composables/useLinkedApps'
+import { dropSiteCard } from '@/features/hub/useHub'
 
 // A saved site: its label, what its site file says (read-only) and removing it, with the XMPP logins
 // that belong to it (specs/design/xmpp-login-and-sites.md).
@@ -36,6 +37,7 @@ function remove() {
   const gone = logins.value.map((l) => l.jid)
   removeSite(props.domain)
   removeLinkedApps(props.domain)
+  dropSiteCard(props.domain)
   for (const jid of gone) void forgetLoginData(jid)
   emit('back')
 }
