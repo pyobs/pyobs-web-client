@@ -37,6 +37,30 @@ const place = computed(() => {
   return { time, phase, icon }
 })
 
+function clock(ms: number): string {
+  const zone = props.site?.location?.timezone
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(ms)
+}
+
+// The portal's running or next observation, in the site's time zone (the viewer's without a location).
+const observationLine = computed<{ text: string; tone: 'muted' | 'warning' } | null>(() => {
+  if (!props.card.hasPortal.value) return null
+  const problem = props.card.portalError.value
+  if (problem === 'noAccess') return { text: `No portal access for your account at ${name.value}.`, tone: 'warning' }
+  // A login that has ended is said once, on the hub's sign-in card.
+  if (problem === 'signedOut') return null
+  const o = props.card.observation.value
+  if (!o) return problem ? { text: 'Observation: no answer.', tone: 'muted' } : null
+  const label = (part: { name: string | null; task: string }): string => part.name ?? part.task
+  let text: string
+  if (o.current) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
+  else if (o.next) text = `Next: ${label(o.next)} at ${clock(o.next.start)}`
+  // Non-superusers only see public projects and their own.
+  else text = o.superuser === false ? 'None visible to you' : 'No observation planned'
+  if (problem) text += ` (no answer, last data ${formatAge((props.now - o.at) / 1000)})`
+  return { text, tone: 'muted' }
+})
+
 const canConnect = computed(() => xmppProfiles.value.some((p) => p.domain.toLowerCase() === props.card.domain))
 
 function open(): void {
@@ -99,7 +123,11 @@ const message = computed(() => {
       {{ host.label }}: no answer<span v-if="host.at"> (last data {{ formatAge((now - host.at) / 1000) }})</span>
     </p>
 
-    <!-- weather and roof go here (issue #73), observation (H3) -->
+    <p v-if="observationLine" class="small mb-0" :class="observationLine.tone === 'warning' ? 'text-warning' : 'text-light'">
+      <i class="bi bi-binoculars me-1 text-secondary"></i>{{ observationLine.text }}
+    </p>
+
+    <!-- weather and roof go here (issue #73) -->
 
     <div class="d-flex align-items-center gap-2 mt-auto pt-1">
       <span class="text-muted small flex-grow-1">

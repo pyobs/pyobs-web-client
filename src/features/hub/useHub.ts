@@ -13,7 +13,15 @@ import {
 } from '@/features/admin/api'
 import { adminApi, checkAdmin } from '@/features/admin/useAdminSite'
 import { countModules, type ModuleCounts } from '@/features/admin/format'
-import { loadHubCache, saveSiteCache, type HostCache } from '@/features/hub/hubCache'
+import { loadHubCache, saveSiteCache, type HostCache, type ObservationCache, type ObservationPart } from '@/features/hub/hubCache'
+import {
+  fetchCurrentAndNext,
+  fetchIsSuperuser,
+  fetchTaskName,
+  type PortalError,
+  type PortalObservation,
+} from '@/features/hub/portalApi'
+import { mayReceiveToken } from '@/utils/tokenDestinations'
 import { useHubSites } from '@/features/hub/useHubSites'
 
 export const HUB_POLL_MS = 30_000
@@ -32,12 +40,22 @@ export function nextHubDelay(failures: number): number {
 
 export type HostState = HostCache & { error: AdminError | null }
 
+// Task names don't change, so they are asked once per site and code in an app session.
+const taskNames = new Map<string, string>()
+const superusers = new Map<string, boolean>()
+
 // One site's card: module counts per host from the site's web-admin, read on its own, so a site that
 // doesn't answer never holds up another. The last state stays (greyed, with its age), it is
 // kept in localStorage between app starts.
 export function createSiteCard(domain: string) {
   const key = domain.toLowerCase()
-  const hosts = ref<HostState[]>((loadHubCache()[key]?.hosts ?? []).map((h) => ({ ...h, error: null })))
+  const cached = loadHubCache()[key]
+  const hosts = ref<HostState[]>((cached?.hosts ?? []).map((h) => ({ ...h, error: null })))
+  // The portal part: what it said last, and why it can't say more now. It never counts as a problem
+  // of the site's card as a whole (the module counts above are what the card is about).
+  const observation = ref<ObservationCache | null>(cached?.observation ?? null)
+  const portalError = ref<PortalError | null>(null)
+  let portalDenied = false
   // The whole site: signed out, no access, no admin, or nothing answers.
   const error = ref<AdminError | null>(null)
   const loading = ref(true)
@@ -75,8 +93,19 @@ export function createSiteCard(domain: string) {
   const stale = computed(() => error.value !== null || hosts.value.some((h) => h.error !== null))
 
   function persist(): void {
-    saveSiteCache(key, { hosts: hosts.value.map(({ name, label, counts: c, at }) => ({ name, label, counts: c, at })) })
+    saveSiteCache(key, {
+      hosts: hosts.value.map(({ name, label, counts: c, at }) => ({ name, label, counts: c, at })),
+      ...(observation.value ? { observation: observation.value } : {}),
+    })
   }
+
+  const services = () => useSites().getSite(key).site?.services ?? []
+  const adminListed = () => services().some((s) => s.type === 'admin' && s.api !== undefined)
+  const portalApiRoot = (): string | null => {
+    const api = services().find((s) => s.type === 'portal')?.api
+    return api && mayReceiveToken(api) ? api : null
+  }
+  const hasPortal = computed(() => portalApiRoot() !== null)
 
   function setHosts(list: AdminHost[]): void {
     const old = new Map(hosts.value.map((h) => [h.name, h]))
@@ -89,8 +118,9 @@ export function createSiteCard(domain: string) {
     }))
   }
 
-  async function loadOnce(): Promise<void> {
-    refreshing.value = true
+  async function loadAdmin(): Promise<void> {
+    // A site with only a portal has no module counts to read (an unknown site file is asked below).
+    if (useSites().getSite(key).site && !adminListed()) return
     await checkAdmin(key, { force: forceCheck })
     forceCheck = false
     const api = adminApi(key)
@@ -149,6 +179,50 @@ export function createSiteCard(domain: string) {
     persist()
   }
 
+  async function partOf(o: PortalObservation | null, api: string): Promise<ObservationPart | null> {
+    if (!o) return null
+    const known = taskNames.get(`${key}/${o.task}`)
+    let name = known ?? null
+    if (!name) {
+      const result = await fetchTaskName(api, o.task)
+      if (result.ok) {
+        name = result.value
+        taskNames.set(`${key}/${o.task}`, name)
+      }
+    }
+    return { task: o.task, name, start: o.start, end: o.end }
+  }
+
+  async function loadPortal(): Promise<void> {
+    const api = portalApiRoot()
+    if (!api || portalDenied) return
+    const result = await fetchCurrentAndNext(api, Date.now())
+    if (!result.ok) {
+      portalError.value = result.error
+      if (result.error === 'noAccess') portalDenied = true
+      return
+    }
+    const [current, next] = await Promise.all([partOf(result.value.current, api), partOf(result.value.next, api)])
+    // Asked only when there is nothing to show: it words the empty answer.
+    let superuser = superusers.get(key) ?? null
+    if (superuser === null && !current && !next) {
+      const me = await fetchIsSuperuser(api)
+      if (me.ok) {
+        superuser = me.value
+        superusers.set(key, me.value)
+      }
+    }
+    portalError.value = null
+    observation.value = { current, next, superuser, at: Date.now() }
+    persist()
+  }
+
+  async function loadOnce(): Promise<void> {
+    refreshing.value = true
+    // Each part on its own: a portal that doesn't answer doesn't hold up the module counts.
+    await Promise.all([loadAdmin(), loadPortal().catch(() => (portalError.value = 'unavailable'))])
+  }
+
   // One read at a time.
   function refresh(): Promise<void> {
     running ??= loadOnce()
@@ -196,13 +270,15 @@ export function createSiteCard(domain: string) {
   function refreshNow(): Promise<void> {
     failures = 0
     forceCheck = true
+    portalDenied = false
     clearTimeout(timer)
     return refresh().then(schedule)
   }
 
   watch(useKeycloak().status, (status) => {
-    if (status === 'signedIn' && active && error.value?.kind === 'signedOut') {
+    if (status === 'signedIn' && active && (error.value?.kind === 'signedOut' || portalError.value === 'signedOut')) {
       failures = 0
+      portalDenied = false
       void refresh().then(schedule)
     }
   })
@@ -215,7 +291,22 @@ export function createSiteCard(domain: string) {
     if (users > 0 && --users === 0) stop()
   }
 
-  return { domain: key, hosts, counts, fetchedAt, stale, error, loading, refreshing, refresh: refreshNow, acquire, release }
+  return {
+    domain: key,
+    hosts,
+    counts,
+    fetchedAt,
+    stale,
+    error,
+    observation,
+    portalError,
+    hasPortal,
+    loading,
+    refreshing,
+    refresh: refreshNow,
+    acquire,
+    release,
+  }
 }
 
 export type SiteCard = ReturnType<typeof createSiteCard>
@@ -237,6 +328,8 @@ export function useSiteCard(domain: string): SiteCard {
 export function resetSiteCards(): void {
   cards.forEach((card) => card.release())
   cards.clear()
+  taskNames.clear()
+  superusers.clear()
 }
 
 // The cards of the hub screen. They poll while the screen is shown.

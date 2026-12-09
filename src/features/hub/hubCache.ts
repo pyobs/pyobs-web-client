@@ -6,7 +6,16 @@ import type { ModuleCounts } from '@/features/admin/format'
 const KEY = 'pyobs_hub_cache'
 
 export type HostCache = { name: string; label: string; counts: ModuleCounts | null; at: number | null }
-export type SiteCache = { hosts: HostCache[] }
+// What the portal said last: the running and the next observation, with the task name when it was
+// known. `superuser` decides how an empty answer is worded (null: not known yet).
+export type ObservationPart = { task: string; name: string | null; start: number; end: number }
+export type ObservationCache = {
+  current: ObservationPart | null
+  next: ObservationPart | null
+  superuser: boolean | null
+  at: number
+}
+export type SiteCache = { hosts: HostCache[]; observation?: ObservationCache }
 export type HubCache = Record<string, SiteCache>
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -36,10 +45,37 @@ function parseHost(value: unknown): HostCache | null {
   return { name: value.name, label: value.label, counts: counts && at !== null ? counts : null, at: counts ? at : null }
 }
 
+function finite(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function parsePart(value: unknown): ObservationPart | null {
+  if (!isObject(value) || typeof value.task !== 'string' || !value.task) return null
+  const start = finite(value.start)
+  const end = finite(value.end)
+  if (start === null || end === null) return null
+  return { task: value.task, name: typeof value.name === 'string' && value.name ? value.name : null, start, end }
+}
+
+function parseObservation(value: unknown): ObservationCache | undefined {
+  if (!isObject(value)) return undefined
+  const at = finite(value.at)
+  const current = value.current === null ? null : parsePart(value.current)
+  const next = value.next === null ? null : parsePart(value.next)
+  // null is "no such observation"; a part that is there but doesn't parse drops the whole entry.
+  if (at === null || (value.current !== null && current === null) || (value.next !== null && next === null)) {
+    return undefined
+  }
+  return { current, next, superuser: typeof value.superuser === 'boolean' ? value.superuser : null, at }
+}
+
 function parseSite(value: unknown): SiteCache | null {
   if (!isObject(value) || !Array.isArray(value.hosts)) return null
   const hosts = value.hosts.map(parseHost)
-  return hosts.every((h): h is HostCache => h !== null) ? { hosts } : null
+  if (!hosts.every((h): h is HostCache => h !== null)) return null
+  // The observation part is optional and dropped alone when it doesn't fit.
+  const observation = value.observation === undefined ? undefined : parseObservation(value.observation)
+  return { hosts, ...(observation ? { observation } : {}) }
 }
 
 // What can't be read is dropped, not shown.

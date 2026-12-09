@@ -44,4 +44,33 @@ describe('hubCache', () => {
     clearHubCache()
     expect(loadHubCache()).toEqual({})
   })
+
+  describe('observation part', () => {
+    const observation = {
+      current: { task: 'M31', name: 'Andromeda', start: 1, end: 2 },
+      next: null,
+      superuser: false,
+      at: 5,
+    }
+
+    it('round trips with the site', () => {
+      saveSiteCache('a.example', { ...site, observation })
+      expect(loadHubCache()['a.example']?.observation).toEqual(observation)
+    })
+
+    it('is dropped alone when it does not fit, the hosts stay', () => {
+      localStorage.setItem(
+        'pyobs_hub_cache',
+        JSON.stringify({ 'a.example': { ...site, observation: { ...observation, current: { task: 'M31' } } } }),
+      )
+      const loaded = loadHubCache()['a.example']
+      expect(loaded?.observation).toBeUndefined()
+      expect(loaded?.hosts).toEqual(site.hosts)
+    })
+
+    it('reads an older cache without one', () => {
+      saveSiteCache('a.example', site)
+      expect(loadHubCache()['a.example']).toEqual(site)
+    })
+  })
 })
