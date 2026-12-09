@@ -170,6 +170,23 @@ test('the admin entry shows in the profile list without XMPP', async ({ page }) 
   await expect(page).toHaveURL(new RegExp(`/admin/${DOMAIN}$`))
 })
 
+test('signing in on the profile list brings the admin entry', async ({ page }) => {
+  // A browser that never logged in: no used flag.
+  await page.addInitScript((domain) => {
+    const profile = { id: 'p1', label: 'IAG50', domain, xmpp: { jid: `tim@${domain}` }, services: {} }
+    localStorage.setItem('pyobs_profiles', JSON.stringify([profile]))
+    localStorage.setItem('pyobs_active_profile', 'p1')
+  }, DOMAIN)
+  await mockBackend(page)
+  await page.goto('/')
+  await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
+  await expect(page.getByTitle('Admin')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByText('Signed in as')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTitle('Admin')).toBeVisible()
+})
+
 test('no admin entry for a site without an admin service', async ({ page }) => {
   await seed(page)
   await mockBackend(page)
