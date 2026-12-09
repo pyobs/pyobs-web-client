@@ -23,6 +23,14 @@ const age = computed(() => {
 // The card's own message already covers a site where every host failed, so the hosts are listed only when some answered.
 const unreadable = computed(() => (error.value ? [] : props.card.hosts.value.filter((h) => h.error !== null)))
 
+// What is behind the "failed" count: host (only when the site has several) and module.
+const failedModules = computed(() => {
+  const hosts = props.card.hosts.value
+  return hosts.flatMap((h) =>
+    h.problems.map((p) => ({ key: `${h.name}/${p.name}`, host: hosts.length > 1 ? h.label : '', name: p.name, status: p.status })),
+  )
+})
+
 const place = computed(() => {
   const location = props.site?.location
   if (!location) return null
@@ -116,6 +124,12 @@ const message = computed(() => {
     <p v-else-if="card.loading.value && !error" class="text-muted small mb-0">
       <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…
     </p>
+    <ul v-if="failedModules.length" class="list-unstyled small mb-0" data-testid="hub-failed-list">
+      <li v-for="m in failedModules" :key="m.key" class="text-danger text-truncate">
+        <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }}
+        <span class="text-muted">({{ m.status }})</span>
+      </li>
+    </ul>
 
     <p v-if="message" class="small mb-0" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
       {{ message }}<span v-if="counts && age"> Last data {{ age }}.</span>

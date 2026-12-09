@@ -1,11 +1,18 @@
-import type { ModuleCounts } from '@/features/admin/format'
+import type { ModuleCounts, ProblemModule } from '@/features/admin/format'
 
 // What the hub showed last, per site, so the cards have something to show at once and a site that
 // doesn't answer keeps its last state (with its age). Holds data that needs a login to read, so it is
 // cleared when the user signs out. No tokens, no secrets.
 const KEY = 'pyobs_hub_cache'
 
-export type HostCache = { name: string; label: string; counts: ModuleCounts | null; at: number | null }
+export type HostCache = {
+  name: string
+  label: string
+  counts: ModuleCounts | null
+  // The modules behind counts.problems (empty without counts).
+  problems: ProblemModule[]
+  at: number | null
+}
 // What the portal said last: the running and the next observation, with the task name when it was
 // known. `superuser` decides how an empty answer is worded (null: not known yet).
 export type ObservationPart = { task: string; name: string | null; start: number; end: number }
@@ -37,12 +44,32 @@ function parseCounts(value: unknown): ModuleCounts | null {
     : { total, running, problems, stopped }
 }
 
+const PROBLEM_STATUSES = ['failed', 'unknown', 'restarting']
+
+function parseProblems(value: unknown): ProblemModule[] {
+  if (!Array.isArray(value)) return []
+  const out: ProblemModule[] = []
+  for (const p of value) {
+    if (isObject(p) && typeof p.name === 'string' && PROBLEM_STATUSES.includes(p.status as string)) {
+      out.push({ name: p.name, status: p.status as ProblemModule['status'] })
+    }
+  }
+  return out
+}
+
 function parseHost(value: unknown): HostCache | null {
   if (!isObject(value) || typeof value.name !== 'string' || typeof value.label !== 'string') return null
   const counts = parseCounts(value.counts)
   const at = typeof value.at === 'number' && Number.isFinite(value.at) ? value.at : null
   // A host with counts needs a time, otherwise the card can't say how old they are.
-  return { name: value.name, label: value.label, counts: counts && at !== null ? counts : null, at: counts ? at : null }
+  const valid = counts !== null && at !== null
+  return {
+    name: value.name,
+    label: value.label,
+    counts: valid ? counts : null,
+    problems: valid ? parseProblems(value.problems) : [],
+    at: valid ? at : null,
+  }
 }
 
 function finite(value: unknown): number | null {

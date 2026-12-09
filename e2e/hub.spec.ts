@@ -118,6 +118,8 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   const iag = card(page, IAG)
   await expect(iag.getByText('IAG50', { exact: true })).toBeVisible({ timeout: 15000 })
   await expect(iag.getByText('1 failed')).toBeVisible()
+  // the failed module is named in the card, with its host (the site has two)
+  await expect(iag.getByTestId('hub-failed-list')).toContainText('camera')
   await expect(iag.getByText('1 running')).toBeVisible()
   // `_old` is deactivated and left out of the counts
   await expect(iag.getByText('1 stopped')).toBeVisible()

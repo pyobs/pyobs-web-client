@@ -12,7 +12,7 @@ import {
   type AdminHost,
 } from '@/features/admin/api'
 import { adminApi, checkAdmin } from '@/features/admin/useAdminSite'
-import { countModules, type ModuleCounts } from '@/features/admin/format'
+import { countModules, problemModules, type ModuleCounts } from '@/features/admin/format'
 import { loadHubCache, saveSiteCache, type HostCache, type ObservationCache, type ObservationPart } from '@/features/hub/hubCache'
 import {
   fetchCurrentAndNext,
@@ -94,7 +94,7 @@ export function createSiteCard(domain: string) {
 
   function persist(): void {
     saveSiteCache(key, {
-      hosts: hosts.value.map(({ name, label, counts: c, at }) => ({ name, label, counts: c, at })),
+      hosts: hosts.value.map(({ name, label, counts: c, problems, at }) => ({ name, label, counts: c, problems, at })),
       ...(observation.value ? { observation: observation.value } : {}),
     })
   }
@@ -113,6 +113,7 @@ export function createSiteCard(domain: string) {
       name: h.name,
       label: h.label,
       counts: old.get(h.name)?.counts ?? null,
+      problems: old.get(h.name)?.problems ?? [],
       at: old.get(h.name)?.at ?? null,
       error: old.get(h.name)?.error ?? null,
     }))
@@ -164,7 +165,9 @@ export function createSiteCard(domain: string) {
     hosts.value = hosts.value.map((h) => {
       const r = results.find((x) => x.name === h.name)
       if (!r) return h
-      if (r.result.ok) return { ...h, counts: countModules(r.result.value), at, error: null }
+      if (r.result.ok) {
+        return { ...h, counts: countModules(r.result.value), problems: problemModules(r.result.value), at, error: null }
+      }
       return { ...h, error: r.result.error }
     })
     if (failed.length > 0 && failed.length === results.length && results.length > 0) {
