@@ -116,6 +116,14 @@ describe('fetchCurrentAndNext', () => {
     })
   })
 
+  it('isRunning: started, and not past the end by 30 min or more', () => {
+    const o = { start: NOW - 3_600_000, end: NOW }
+    expect(api.isRunning(o, NOW)).toBe(true)
+    expect(api.isRunning(o, NOW + 29 * 60_000)).toBe(true)
+    expect(api.isRunning(o, NOW + 30 * 60_000)).toBe(false)
+    expect(api.isRunning({ start: NOW + 1, end: NOW + 1000 }, NOW)).toBe(false)
+  })
+
   it('says nothing is running or planned for empty pages', async () => {
     keycloakFetch.mockResolvedValue(ok({ results: [] }))
     expect(await api.fetchCurrentAndNext(API, NOW)).toEqual({ ok: true, value: { current: null, next: null } })

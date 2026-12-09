@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProfiles } from '@/composables/useProfiles'
 import { formatAge } from '@/features/admin/format'
+import { isRunning } from '@/features/hub/portalApi'
 import type { SiteCard } from '@/features/hub/useHub'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { dayPhase, sunAltitude } from '@/utils/sun'
@@ -62,7 +63,8 @@ const observationLine = computed<{ text: string; tone: 'muted' | 'warning' } | n
   if (!o) return problem ? { text: 'Observation: no answer.', tone: 'muted' } : null
   const label = (part: { name: string | null; task: string }): string => part.name ?? part.task
   let text: string
-  if (o.current) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
+  // What was cached can be old by now: it only counts as running while it is.
+  if (o.current && isRunning(o.current, props.now)) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
   else if (o.next) text = `Next: ${label(o.next)} at ${clock(o.next.start)}`
   // Non-superusers only see public projects and their own.
   else text = o.superuser === false ? 'None visible to you' : 'No observation planned'

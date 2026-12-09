@@ -95,12 +95,17 @@ export type CurrentAndNext = { current: PortalObservation | null; next: PortalOb
 // An observation may run a little past its planned end, so one still counts as running this long after it.
 export const OBSERVATION_GRACE_MS = 30 * 60_000
 
-// The portal can keep an observation as `in_progress` for months (it never closed it). Only one that has
-// started and is not past its end plus the grace is running; of those, the one that started last.
+// Whether an observation is running now: started, and not past its end plus the grace.
+export function isRunning(o: { start: number; end: number }, now: number): boolean {
+  return o.start <= now && now < o.end + OBSERVATION_GRACE_MS
+}
+
+// The portal can keep an observation as `in_progress` for months (it never closed it). Only a running one
+// counts; of those, the one that started last.
 export function pickCurrent(list: PortalObservation[], now: number): PortalObservation | null {
   let best: PortalObservation | null = null
   for (const o of list) {
-    if (o.start > now || now >= o.end + OBSERVATION_GRACE_MS) continue
+    if (!isRunning(o, now)) continue
     if (best === null || o.start > best.start) best = o
   }
   return best

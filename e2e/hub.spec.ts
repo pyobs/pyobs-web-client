@@ -88,15 +88,25 @@ async function mockSites(page: Page, options: Options = {}) {
 }
 
 // A browser that has logged in before, with a profile on each site.
-async function seed(page: Page, options: { cache?: boolean } = {}) {
+async function seed(page: Page, options: { cache?: boolean; staleObservation?: boolean } = {}) {
   await page.addInitScript(
-    ([iag, monet, cache]) => {
+    ([iag, monet, cache, stale]) => {
       localStorage.setItem('pyobs_keycloak_used', '1')
       if (!localStorage.getItem('pyobs_profiles')) {
         const profile = (id: string, label: string, domain: string) => ({ id, label, domain, xmpp: { jid: `tim@${domain}` }, services: {} })
         localStorage.setItem('pyobs_profiles', JSON.stringify([profile('p1', 'IAG50', iag!), profile('p2', 'MONET South', monet!)]))
         localStorage.setItem('pyobs_active_profile', 'p1')
-        if (cache) {
+        if (stale) {
+          // an observation the portal said was running months ago, still in the cache
+          const day = 86_400_000
+          const observation = {
+            current: { task: 'STALE', name: 'Stale Observation', start: Date.now() - 150 * day, end: Date.now() - 150 * day + 600_000 },
+            next: null,
+            superuser: true,
+            at: Date.now() - 60_000,
+          }
+          localStorage.setItem('pyobs_hub_cache', JSON.stringify({ [iag!]: { hosts: [], observation } }))
+        } else if (cache) {
           const counts = { total: 3, running: 3, problems: 0, stopped: 0 }
           localStorage.setItem(
             'pyobs_hub_cache',
@@ -105,7 +115,7 @@ async function seed(page: Page, options: { cache?: boolean } = {}) {
         }
       }
     },
-    [IAG, MONET, options.cache ? '1' : ''],
+    [IAG, MONET, options.cache ? '1' : '', options.staleObservation ? '1' : ''],
   )
 }
 
@@ -134,6 +144,18 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(monet.getByText('2 running')).toBeVisible()
   // no portal service in that site file: no observation row
   await expect(monet.getByText(/Now:|Next:|No observation/)).toHaveCount(0)
+})
+
+test('a cached observation that is long over is not shown as running', async ({ page }) => {
+  await seed(page, { staleObservation: true })
+  // the portal does not answer, so the cached observation is what the card has
+  await mockSites(page, { portalStatus: 500 })
+  await page.goto('/hub')
+  const iag = card(page, IAG)
+  await expect(iag.getByText('IAG50', { exact: true })).toBeVisible({ timeout: 15000 })
+  await expect(iag.getByText(/No observation planned/)).toBeVisible()
+  await expect(iag).not.toContainText('Stale Observation')
+  await expect(iag).not.toContainText('Now:')
 })
 
 test('a tap on a card opens the admin list of that site', async ({ page }) => {
