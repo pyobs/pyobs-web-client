@@ -23,7 +23,7 @@ type Options = {
 
 const row = (name: string, status: string) => ({ name, status, stats: null, restarting: false })
 
-// `roofs`: the motion status per host of a roof module; without it the web-admin has no `state/` (404).
+// `roofs`: the motion status per host of a roof module, last changed 3 h ago (a module publishes on change); without it the web-admin has no `state/` (404).
 async function mockAdmin(page: Page, api: string, modules: Record<string, unknown[]>, delay = 0, roofs?: Record<string, string>) {
   const hosts = Object.keys(modules).map((name) => ({ name, label: name }))
   await page.route(`${api}**`, async (route: Route) => {
@@ -42,7 +42,7 @@ async function mockAdmin(page: Page, api: string, modules: Record<string, unknow
     if (roofs && url.pathname.endsWith('/state/')) {
       const motion = roofs[url.searchParams.get('host') ?? '']
       const entries = motion
-        ? [{ name: 'roof', process: 'roof', status: 'running', interfaces: ['IMotion', 'IRoof'], states: { IMotion: { status: motion } }, updated: { IMotion: Date.now() / 1000 } }]
+        ? [{ name: 'roof', process: 'roof', status: 'running', interfaces: ['IMotion', 'IRoof'], states: { IMotion: { status: motion } }, updated: { IMotion: Date.now() / 1000 - 3 * 3600 } }]
         : []
       return route.fulfill({ headers: CORS, json: { modules: entries } })
     }

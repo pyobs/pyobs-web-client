@@ -12,8 +12,9 @@ import { dayPhase, sunAltitude } from '@/utils/sun'
 // A weather station that reported longer ago than this is shown as old, not as good or bad.
 const WEATHER_STALE_S = 15 * 60
 
-// A roof state published longer ago than this is shown as unknown: the module may have hung.
-const ROOF_STALE_S = 5 * 60
+// A roof state that we last read longer ago than this is shown as unknown. A module publishes its state
+// when it changes, so how old the value itself is says nothing (a roof that stays parked for a day is fine).
+const ROOF_STALE_S = 10 * 60
 
 // One site on the hub: module health, local time and day or night, and how old the data is.
 const props = defineProps<{ card: SiteCard; site: SiteInfo | undefined; now: number }>()
@@ -108,12 +109,11 @@ const weatherLine = computed<{ text: string; tone: 'good' | 'bad' | 'muted' } | 
 })
 
 // One line per roof module (with its name when the site has several). Closed is good, an error is bad,
-// open and moving are plain, and a state that is old or missing says so and is not coloured.
+// open and moving are plain, and a state that is missing or that we could not read lately says so, uncoloured.
 const roofLines = computed(() => {
   const roofs = props.card.roofs.value
   return roofs.map((r) => {
-    const reported = r.updated ?? r.at
-    const olds = (props.now - reported) / 1000
+    const olds = (props.now - r.at) / 1000
     const status: RoofStatus = r.motion === null || olds > ROOF_STALE_S ? 'unknown' : roofStatus(r.motion)
     const tone = { closed: 'text-success', open: 'text-warning', moving: 'text-light', error: 'text-danger', unknown: 'text-muted' }[status]
     const label = roofs.length > 1 ? `Roof ${r.name}` : 'Roof'
