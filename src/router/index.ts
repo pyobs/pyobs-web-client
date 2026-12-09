@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteLocationRaw } from 'vue-router'
 import { useXmpp } from '@/composables/useXmpp'
+import { useKeycloak } from '@/composables/useKeycloak'
 import DashboardView from '@/views/DashboardView.vue'
 import ShellView from '@/views/ShellView.vue'
 import ModulePageView from '@/views/ModulePageView.vue'
@@ -8,7 +9,6 @@ import EventsView from '@/views/EventsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
-import { keycloakConfigured } from '@/utils/keycloakConfig'
 import { guardRoute } from './guard'
 
 const router = createRouter({
@@ -82,20 +82,22 @@ const router = createRouter({
       component: MoreView,
       meta: { needs: ['xmpp'] },
     },
-    // Prototype, only in `--mode keycloak` builds. standalone: App.vue shows it without XMPP.
-    ...(keycloakConfigured
-      ? [
-          {
-            path: '/keycloak',
-            name: 'keycloak',
-            component: () => import('@/views/KeycloakView.vue'),
-            meta: { standalone: true },
-          },
-        ]
-      : []),
+    // standalone: App.vue shows these without XMPP.
+    {
+      path: '/account',
+      name: 'account',
+      component: () => import('@/views/AccountView.vue'),
+      meta: { standalone: true },
+    },
+    {
+      path: '/auth/callback',
+      name: 'auth-callback',
+      component: () => import('@/views/AuthCallbackView.vue'),
+      meta: { standalone: true },
+    },
   ],
 })
 
-router.beforeEach((to) => guardRoute(to, useXmpp().status.value))
+router.beforeEach((to) => guardRoute(to, useXmpp().status.value, useKeycloak().status.value))
 
 export default router

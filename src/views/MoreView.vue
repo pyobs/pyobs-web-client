@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useXmpp } from '@/composables/useXmpp'
 import { useLinkedApps } from '@/composables/useLinkedApps'
+import AccountSection from '@/components/AccountSection.vue'
 
 const { linkedApps } = useLinkedApps()
 // Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
@@ -73,6 +74,8 @@ function handleLogout() {
         <i class="bi bi-box-arrow-up-right text-secondary" style="font-size:0.75rem"></i>
       </a>
     </div>
+
+    <AccountSection class="mt-3" />
 
     <button
       type="button"

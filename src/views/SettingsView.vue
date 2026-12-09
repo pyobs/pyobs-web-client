@@ -5,6 +5,7 @@ import { useVfsConfig, type VfsEndpoint } from '@/composables/useVfsConfig'
 import { useLinkedApps, type LinkedApp } from '@/composables/useLinkedApps'
 import { usePushNotifications } from '@/composables/usePushNotifications'
 import PrivacyLink from '@/components/PrivacyLink.vue'
+import AccountSection from '@/components/AccountSection.vue'
 
 const { vfsEndpoints, addEndpoint, updateEndpoint, removeEndpoint, hasToken } = useVfsConfig()
 const { linkedApps, addLink, updateLink, removeLink } = useLinkedApps()
@@ -138,6 +139,8 @@ const brokenLinkIcons = ref<Record<number, boolean>>({})
 <template>
   <div>
     <h5 class="text-light fw-semibold mb-4">Settings</h5>
+
+    <AccountSection class="mb-4" />
 
     <div class="d-flex align-items-center gap-3 mb-3">
       <h6 class="text-light mb-0" style="font-size:0.9rem">VFS Endpoints</h6>
