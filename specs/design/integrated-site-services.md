@@ -1,8 +1,8 @@
 # Integrated site services: web-admin and portal inside the web client
 
 Status: proposed (2026-12-07). Steps 1 to 3 of "Order" done on 2026-12-08, the admin screens (step 4
-client side) on 2026-12-09, the first slice of the hub (step 5) is on branch `feature/hub`, see
-"Hub, slice one" below.
+client side) on 2026-12-09, the first slice of the hub (step 5) merged into `develop` on 2026-12-09
+(PR #74), not released, see "Hub, slice one" below.
 
 Repos: pyobs-web-client, pyobs-web-admin, pyobs-portal, pyobs-auth
 
@@ -187,7 +187,7 @@ profile is what this user does with it:
 One Keycloak login per user is enough. A second instance (an earlier plan for SAAO and ROTSE, with one
 account per issuer) is dropped, so nothing here prepares for it: one built-in issuer and client, one
 token for every profile. The domain list in `tokenDestinations.ts` stays the only thing that decides
-where a token may go.
+where a token may go. A site with its own Keycloak is not supported, such a site stays XMPP-only in the app.
 
 ### Roles
 
@@ -198,7 +198,8 @@ where a token may go.
 - **Decided 2026-12-08: no per-action roles.** The group of a service means full access, everyone
   else has none. The bearer API limits what a token can do with an allow-list (status, start,
   stop, restart, logs) instead, so kill, config and the rest stay in web-admin's own UI.
-- **Token audience:** `pyobs_auth` checks `aud` against `AUDIENCE` or the service's `CLIENT_ID`
+- **Token audience (decided in practice: one audience mapper per backend, e.g. MONET South
+  `monets-admin-audience` on `pyobs-app`; a shared `AUDIENCE` is the rejected alternative):** `pyobs_auth` checks `aud` against `AUDIENCE` or the service's `CLIENT_ID`
   (`pyobs_auth/settings.py:54`). A token from `pyobs-app` is rejected unless Keycloak adds the
   backend to `aud` (audience mapper per backend), or all backends share one `AUDIENCE`. The second is
   simpler, but then a token for site A is valid at site B and only the site-scoped groups stop it.
@@ -207,9 +208,9 @@ where a token may go.
   Keycloak tokens only to services on a built-in list of our own site domains (and below them).
   Other domains keep working for XMPP. Needed before the app sends tokens to discovered services
   (step 4).
-  - Candidates for the list: `iag50srv.astro.physik.uni-goettingen.de`,
-    `iagvtsrv.astro.physik.uni-goettingen.de`, `monet.saao.ac.za`, `monet.as.utexas.edu`,
-    `monet.uni-goettingen.de`. To be confirmed when implementing.
+  - The list is `TOKEN_DOMAINS` in `src/utils/tokenDestinations.ts` and is authoritative. The hub's sites
+    come from the profile domains, but a site with no admin or portal `api` on the list gets no card, and
+    no error is shown.
   - A new site needs an app release.
   - Accepted risk: a compromised server of a listed site could reuse a token at the other sites.
     Revisit if a site is administered by someone who shouldn't have that reach.
@@ -243,10 +244,10 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
   today's app).
 - **Profiles can be included in the hub or not**, all by default.
 - **Site card** (all via REST with the Keycloak token, no XMPP):
-  - weather good/bad (weather)
+  - weather good/bad (weather) (not built, issue #73, no REST source)
   - module health, e.g. "12 running, 1 crashed" (web-admin)
   - current or next observation (portal)
-  - roof state, if there's a REST source for it (otherwise only via XMPP)
+  - roof state, if there's a REST source for it (otherwise only via XMPP) (not built, issue #73)
   - local time and day/night, since sites are in different time zones
 - **XMPP stays one connection at a time.** `useXmpp` is a singleton, and the hub doesn't need XMPP.
   It connects when entering a site's context. Saves battery and data too.
@@ -276,7 +277,7 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
 
 ### Hub, slice one (plan: `specs/plans/2026-12-09-hub.md`)
 
-Done on `feature/hub`, not released. What the first slice does, and where it differs from the list above:
+Merged into `develop` (PR #74), not released (0.18.0 pending). What the first slice does, and where it differs from the list above:
 
 - **Start screen:** `/hub` (Keycloak, no XMPP) replaces the start screen for a browser or app that has signed in with
   Keycloak before, has no XMPP session and has at least one site with an admin or portal service (cached site
@@ -295,6 +296,8 @@ Done on `feature/hub`, not released. What the first slice does, and where it dif
   for `statuses`. The last state is cached in `localStorage` (`pyobs_hub_cache`, cleared on sign-out) and shown
   greyed with its age when a site doesn't answer. Polling every 30 s while visible, 30 s first retry then doubling up
   to 5 min, paused in the background. The refresh button asks a silent site again at once.
+- **MONET South config:** its `pyobs.json` has no `portal` service and no `location` yet, so its card shows no
+  observation and no local time.
 - **Portal 401:** a user outside the portal's group gets 401 there. `keycloakFetch` takes `expireOnRejected: false`
   for these calls, otherwise the 401 would sign the user out of the whole app.
 - **Numbers (2026-12-09, from Göttingen):** MONET South `statuses` took 1.4 s for the local host and 3.1 s for
@@ -354,10 +357,10 @@ features first: they would be built against APIs that don't exist yet.
    on its own, XMPP-only unchanged. Biggest client change (touches every route), so early and with
    Playwright fixtures for XMPP-only.
 3. **`pyobs.json` for our sites.** Static file, so profiles use discovery from the start. (Client and IAG50 done
-   2026-12-08, the MONET sites have no file yet.)
+   2026-12-08, MONET South live 2026-12-09 with the admin service only, MONET North has none.)
 4. **web-admin, server first:** bearer auth, roles, host per request, audit log. Then status,
    start/stop, logs in the client.
-5. **Hub cards**, once two services per site are available (slice one done on `feature/hub`, see "Hub, slice one"). Then cross-site lists, then
+5. **Hub cards**, once two services per site are available (slice one merged into `develop`, see "Hub, slice one"). Then cross-site lists, then
    copy/move of tasks.
 6. **Portal editor**, the biggest piece, once the basics stand.
 7. **iOS build and distribution**, whenever the prototype in step 1 has shown it works.
@@ -373,7 +376,6 @@ Portal pages for observers can go once the observer web build covers them.
 
 - iOS: is `SFSafariViewController` (what `@capacitor/browser` opens) good enough for the app's own
   login, or is `ASWebAuthenticationSession` needed.
-- Token audience: one shared `AUDIENCE` or one audience mapper per backend.
 - ejabberd: can it accept Keycloak tokens (JWT auth), with which version.
 - Push: who reports when `PushNotifier`, ejabberd or the host is down (web-admin or a watchdog),
   and whether observers without XMPP need push at all.
@@ -382,6 +384,4 @@ Portal pages for observers can go once the observer web build covers them.
 - `pyobs.json`: where it's generated from (hand-written for IAG50 so far).
 - Hub: where the roof state comes from without XMPP, and how similar the instruments at the
   sites are (decides whether "move task" is realistic or "copy and adjust" is the norm).
-- Pinned Keycloak issuer: refuse or warn on a different one, and how sites run by others with
-  their own Keycloak fit in.
 - Logout: should logging out of the app end the Keycloak session? The prototype does.
