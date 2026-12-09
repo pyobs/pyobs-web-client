@@ -85,7 +85,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
     "services": [
       { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
-      { "type": "weather", "url": "https://weather.<domain>/" }
+      { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" }
     ]
   }
   ```
@@ -244,7 +244,7 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
   today's app).
 - **Profiles can be included in the hub or not**, all by default.
 - **Site card** (all via REST with the Keycloak token, no XMPP):
-  - weather good/bad (weather) (not built, issue #73, no REST source)
+  - weather good/bad (weather, `api/current/`, no login needed) (built, see "Hub, slice one")
   - module health, e.g. "12 running, 1 crashed" (web-admin)
   - current or next observation (portal)
   - roof state, if there's a REST source for it (otherwise only via XMPP) (not built, issue #73)
@@ -288,7 +288,15 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 - **Card:** module counts from web-admin (running, stopped, and failed or unknown as the only red), local time and
   day or night from `location` (day above 0°, twilight to -18°, night below), the portal's running or next
   observation within 24 h with the task name, and the age of the data. Tap opens the admin list, "Connect" opens
-  the profile list. Weather and roof are not in it (issue #73).
+  the profile list. Roof is not in it (issue #73, no REST source).
+- **Weather line:** a site file with a `weather` service that has an `api` gets "Weather: good", "Weather: bad
+  (wind, ...)" (the sensor types that are not good), or "Weather: no verdict" when no sensor has one. The hub reads
+  pyobs-weather's `api/current/`, whose `good` is the AND of all sensors with a verdict. That API needs no login,
+  so no token is sent (`publicFetch`, the only token-free request). A reading whose station time is older than
+  15 min is shown as "last reading N h ago" and not coloured. The answer is cached like the observation, and a
+  failing weather API never marks the card stale or touches the module counts. The web client needs CORS headers
+  on `weather.<domain>/api/` (pyobs-weather sends none, web-admin does); the Android app uses native HTTP and does
+  not.
 - **Health rule:** `stopped` is neutral, only `failed` and `unknown` are problems, and a module whose config is
   renamed `_<name>` (deactivated in web-admin) is not counted, in the hub and in the admin list. In PID-file mode
   web-admin reports a crash as `stopped`, so such a host can't show red.

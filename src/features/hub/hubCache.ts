@@ -1,4 +1,5 @@
 import type { ModuleCounts, ProblemModule } from '@/features/admin/format'
+import type { WeatherReading } from '@/features/hub/weatherApi'
 
 // What the hub showed last, per site, so the cards have something to show at once and a site that
 // doesn't answer keeps its last state (with its age). Holds data that needs a login to read, so it is
@@ -22,7 +23,9 @@ export type ObservationCache = {
   superuser: boolean | null
   at: number
 }
-export type SiteCache = { hosts: HostCache[]; observation?: ObservationCache }
+// What the weather API said last, and when it was asked.
+export type WeatherCache = WeatherReading & { at: number }
+export type SiteCache = { hosts: HostCache[]; observation?: ObservationCache; weather?: WeatherCache }
 export type HubCache = Record<string, SiteCache>
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -96,13 +99,25 @@ function parseObservation(value: unknown): ObservationCache | undefined {
   return { current, next, superuser: typeof value.superuser === 'boolean' ? value.superuser : null, at }
 }
 
+function parseWeather(value: unknown): WeatherCache | undefined {
+  if (!isObject(value)) return undefined
+  const at = finite(value.at)
+  const time = value.time === null ? null : finite(value.time)
+  const good = value.good === null || typeof value.good === 'boolean' ? value.good : undefined
+  if (at === null || good === undefined || (value.time !== null && time === null) || !Array.isArray(value.bad)) {
+    return undefined
+  }
+  return { good, bad: value.bad.filter((c): c is string => typeof c === 'string'), time, at }
+}
+
 function parseSite(value: unknown): SiteCache | null {
   if (!isObject(value) || !Array.isArray(value.hosts)) return null
   const hosts = value.hosts.map(parseHost)
   if (!hosts.every((h): h is HostCache => h !== null)) return null
-  // The observation part is optional and dropped alone when it doesn't fit.
+  // The observation and weather parts are optional and dropped alone when they don't fit.
   const observation = value.observation === undefined ? undefined : parseObservation(value.observation)
-  return { hosts, ...(observation ? { observation } : {}) }
+  const weather = value.weather === undefined ? undefined : parseWeather(value.weather)
+  return { hosts, ...(observation ? { observation } : {}), ...(weather ? { weather } : {}) }
 }
 
 // What can't be read is dropped, not shown.

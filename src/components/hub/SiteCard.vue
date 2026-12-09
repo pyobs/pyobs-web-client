@@ -8,6 +8,9 @@ import type { SiteCard } from '@/features/hub/useHub'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { dayPhase, sunAltitude } from '@/utils/sun'
 
+// A weather station that reported longer ago than this is shown as old, not as good or bad.
+const WEATHER_STALE_S = 15 * 60
+
 // One site on the hub: module health, local time and day or night, and how old the data is.
 const props = defineProps<{ card: SiteCard; site: SiteInfo | undefined; now: number }>()
 const router = useRouter()
@@ -70,6 +73,34 @@ const observationLine = computed<{ text: string; tone: 'muted' | 'warning' } | n
   else text = o.superuser === false ? 'None visible to you' : 'No observation planned'
   if (problem) text += ` (no answer, last data ${formatAge((props.now - o.at) / 1000)})`
   return { text, tone: 'muted' }
+})
+
+// The weather API's verdict, with how old it is (the station's own time, not when we asked) and, if the
+// last attempt failed, how old what is shown is.
+const weatherLine = computed<{ text: string; tone: 'good' | 'bad' | 'muted' } | null>(() => {
+  if (!props.card.hasWeather.value) return null
+  const w = props.card.weather.value
+  const failed = props.card.weatherError.value
+  if (!w) return failed ? { text: 'Weather: no answer.', tone: 'muted' } : null
+  let text: string
+  let tone: 'good' | 'bad' | 'muted'
+  if (w.good === null) {
+    text = 'Weather: no verdict'
+    tone = 'muted'
+  } else if (w.good) {
+    text = 'Weather: good'
+    tone = 'good'
+  } else {
+    text = w.bad.length ? `Weather: bad (${w.bad.join(', ')})` : 'Weather: bad'
+    tone = 'bad'
+  }
+  // A station that stopped reporting says nothing about the sky now.
+  const reported = w.time ?? w.at
+  const olds = (props.now - reported) / 1000
+  const old = olds > WEATHER_STALE_S
+  if (old) text += `, last reading ${formatAge(olds)}`
+  if (failed) text += ` (no answer, last data ${formatAge((props.now - w.at) / 1000)})`
+  return { text, tone: old ? 'muted' : tone }
 })
 
 const canConnect = computed(() => xmppProfiles.value.some((p) => p.domain.toLowerCase() === props.card.domain))
@@ -144,7 +175,16 @@ const message = computed(() => {
       <i class="bi bi-binoculars me-1 text-secondary"></i>{{ observationLine.text }}
     </p>
 
-    <!-- weather and roof go here (issue #73) -->
+    <p
+      v-if="weatherLine"
+      class="small mb-0"
+      :class="{ 'text-success': weatherLine.tone === 'good', 'text-danger': weatherLine.tone === 'bad', 'text-light': weatherLine.tone === 'muted' }"
+      data-testid="hub-weather"
+    >
+      <i class="bi bi-cloud-sun me-1 text-secondary"></i>{{ weatherLine.text }}
+    </p>
+
+    <!-- roof state goes here (issue #73, no REST source) -->
 
     <div class="d-flex align-items-center gap-2 mt-auto pt-1">
       <span class="text-muted small flex-grow-1">

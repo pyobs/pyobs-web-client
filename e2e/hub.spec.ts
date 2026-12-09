@@ -8,12 +8,15 @@ const IAG = 'iag50srv.astro.physik.uni-goettingen.de'
 const MONET = 'monet.saao.ac.za'
 const IAG_ADMIN = `https://admin.${IAG}/api/`
 const IAG_PORTAL = `https://observe.${IAG}/api/`
+const IAG_WEATHER = `https://weather.${IAG}/api/`
 const MONET_ADMIN = `https://admin.${MONET}/api/`
 
 type Options = {
   // Milliseconds MONET South's `statuses` takes to answer.
   monetDelay?: number
   portalStatus?: number
+  // What IAG50's weather API answers: 'good', 'bad', 'old' (the station stopped reporting) or an HTTP error status.
+  weather?: 'good' | 'bad' | 'old' | number
 }
 
 const row = (name: string, status: string) => ({ name, status, stats: null, restarting: false })
@@ -57,6 +60,29 @@ async function mockPortal(page: Page, status = 200) {
   })
 }
 
+// The weather API needs no login: the requests are collected so the test can check that no token went along.
+const weatherAuth: (string | undefined)[] = []
+
+async function mockWeather(page: Page, mode: NonNullable<Options['weather']>) {
+  weatherAuth.length = 0
+  await page.route(`${IAG_WEATHER}**`, (route: Route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    weatherAuth.push(request.headers()['authorization'])
+    if (typeof mode === 'number') return route.fulfill({ status: mode, headers: CORS, json: { detail: 'no' } })
+    const bad = mode === 'bad'
+    const time = new Date(Date.now() - (mode === 'old' ? 3 * 3600_000 : 60_000)).toISOString()
+    return route.fulfill({
+      headers: CORS,
+      json: {
+        time,
+        good: !bad,
+        sensors: { temp: { good: true, value: 3 }, wind: { good: !bad, value: 14 }, rain: { good: null, value: null } },
+      },
+    })
+  })
+}
+
 async function mockSites(page: Page, options: Options = {}) {
   await mockKeycloak(page)
   await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) =>
@@ -69,6 +95,7 @@ async function mockSites(page: Page, options: Options = {}) {
         services: [
           { type: 'admin', url: `https://admin.${IAG}/`, api: IAG_ADMIN },
           { type: 'portal', url: `https://observe.${IAG}/`, api: IAG_PORTAL },
+          { type: 'weather', url: `https://weather.${IAG}/`, api: IAG_WEATHER },
         ],
       },
     }),
@@ -85,6 +112,7 @@ async function mockSites(page: Page, options: Options = {}) {
   })
   await mockAdmin(page, MONET_ADMIN, { Frontend: [row('a', 'running'), row('b', 'running')] }, options.monetDelay ?? 0)
   await mockPortal(page, options.portalStatus)
+  await mockWeather(page, options.weather ?? 'good')
 }
 
 // A browser that has logged in before, with a profile on each site.
@@ -137,6 +165,10 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(iag.getByText('1 stopped')).toBeVisible()
   await expect(iag.getByText(/Now: Andromeda \(until \d\d:\d\d\)/)).toBeVisible()
   await expect(iag).not.toContainText('STALE')
+  await expect(iag.getByTestId('hub-weather')).toHaveText('Weather: good')
+  // the weather API is public: no login token goes to it
+  expect(weatherAuth.length).toBeGreaterThan(0)
+  expect(weatherAuth.every((h) => h === undefined)).toBe(true)
   await expect(iag.getByText(/\d\d:\d\d\s+(day|twilight|night)/)).toBeVisible()
 
   const monet = card(page, MONET)
@@ -156,6 +188,30 @@ test('a cached observation that is long over is not shown as running', async ({ 
   await expect(iag.getByText(/No observation planned/)).toBeVisible()
   await expect(iag).not.toContainText('Stale Observation')
   await expect(iag).not.toContainText('Now:')
+})
+
+test('bad weather names the sensor types', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { weather: 'bad' })
+  await page.goto('/hub')
+  await expect(card(page, IAG).getByTestId('hub-weather')).toHaveText('Weather: bad (wind)', { timeout: 15000 })
+})
+
+test('a station that stopped reporting is shown as old, not as good', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { weather: 'old' })
+  await page.goto('/hub')
+  const line = card(page, IAG).getByTestId('hub-weather')
+  await expect(line).toContainText('Weather: good, last reading 3 h ago', { timeout: 15000 })
+  await expect(line).toHaveClass(/text-light/)
+})
+
+test('a failing weather API says so and leaves the module counts alone', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { weather: 503 })
+  await page.goto('/hub')
+  await expect(card(page, IAG).getByTestId('hub-weather')).toHaveText('Weather: no answer.', { timeout: 15000 })
+  await expect(card(page, IAG).getByText('1 running')).toBeVisible()
 })
 
 test('a tap on a card opens the admin list of that site', async ({ page }) => {
