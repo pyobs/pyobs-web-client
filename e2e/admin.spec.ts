@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
+import { CORS, mockKeycloak } from './keycloakMock'
 
 // The admin screens against a route-mocked Keycloak and web-admin: the suite has no fixture for
 // either, so this deviates from "no mocked backend". The live check is manual (see
@@ -6,50 +7,13 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 
 const DOMAIN = 'iag50srv.astro.physik.uni-goettingen.de'
 const API = `https://admin.${DOMAIN}/api/`
-const ISSUER = 'https://auth.monet.uni-goettingen.de/realms/pyobs'
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
-
-const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
 type Mock = { calls: string[]; admin: { status: number }; actions: string[] }
 
 // Keycloak answers the silent login at once; web-admin answers like 2.9.0.
 async function mockBackend(page: Page, options: { adminStatus?: number } = {}): Promise<Mock> {
   const mock: Mock = { calls: [], admin: { status: options.adminStatus ?? 200 }, actions: [] }
-  let nonce = ''
-
-  await page.route(`${ISSUER}/.well-known/openid-configuration`, (route) =>
-    route.fulfill({
-      headers: CORS,
-      json: {
-        issuer: ISSUER,
-        authorization_endpoint: `${ISSUER}/protocol/openid-connect/auth`,
-        token_endpoint: `${ISSUER}/protocol/openid-connect/token`,
-        end_session_endpoint: `${ISSUER}/protocol/openid-connect/logout`,
-        jwks_uri: `${ISSUER}/protocol/openid-connect/certs`,
-      },
-    }),
-  )
-  await page.route(`${ISSUER}/protocol/openid-connect/auth*`, (route) => {
-    const url = new URL(route.request().url())
-    nonce = url.searchParams.get('nonce') ?? ''
-    const back = new URL(url.searchParams.get('redirect_uri')!)
-    back.searchParams.set('code', 'code-1')
-    back.searchParams.set('state', url.searchParams.get('state')!)
-    return route.fulfill({ status: 302, headers: { Location: back.href } })
-  })
-  await page.route(`${ISSUER}/protocol/openid-connect/token`, (route) => {
-    const now = Math.floor(Date.now() / 1000)
-    const idToken = [
-      b64({ alg: 'none' }),
-      b64({ iss: ISSUER, sub: 'tim', aud: 'pyobs-app', iat: now, exp: now + 300, nonce }),
-      'x',
-    ].join('.')
-    return route.fulfill({
-      headers: CORS,
-      json: { access_token: 'access-1', id_token: idToken, token_type: 'Bearer', expires_in: 300, scope: 'openid' },
-    })
-  })
+  await mockKeycloak(page)
 
   await page.route(`https://${DOMAIN}/.well-known/pyobs.json`, (route) =>
     route.fulfill({
@@ -165,7 +129,8 @@ test('a 401 shows the sign-in card', async ({ page }) => {
 test('the admin entry shows in the profile list without XMPP', async ({ page }) => {
   await seed(page)
   await mockBackend(page)
-  await page.goto('/')
+  // The profile list is the login screen; `/` is the hub for a signed-in browser with a site.
+  await page.goto('/login')
   await page.getByTitle('Admin').click()
   await expect(page).toHaveURL(new RegExp(`/admin/${DOMAIN}$`))
 })
@@ -182,8 +147,12 @@ test('signing in on the profile list brings the admin entry', async ({ page }) =
   await expect(page.getByText('IAG50', { exact: true })).toBeVisible()
   await expect(page.getByTitle('Admin')).toHaveCount(0)
 
+  // Back on `/` after the sign-in: a signed-in browser with a site starts on the hub.
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByText('Signed in as')).toBeVisible({ timeout: 15000 })
+  await expect(page).toHaveURL(/\/hub$/, { timeout: 15000 })
+  await expect(page.getByText('Signed in as')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Profiles' }).click()
   await expect(page.getByTitle('Admin')).toBeVisible()
 })
 

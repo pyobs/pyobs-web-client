@@ -1,7 +1,8 @@
 # Integrated site services: web-admin and portal inside the web client
 
-Status: proposed (2026-12-07). Steps 1 to 3 of "Order" done on 2026-12-08, nothing else decided for
-implementation yet.
+Status: proposed (2026-12-07). Steps 1 to 3 of "Order" done on 2026-12-08, the admin screens (step 4
+client side) on 2026-12-09, the first slice of the hub (step 5) is on branch `feature/hub`, see
+"Hub, slice one" below.
 
 Repos: pyobs-web-client, pyobs-web-admin, pyobs-portal, pyobs-auth
 
@@ -72,6 +73,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   {
     "version": 1,
     "name": "IAG 50cm",
+    "location": { "latitude": 51.5606, "longitude": 9.9443, "timezone": "Europe/Berlin" },
     "xmpp": {
       "domain": "iag50srv.astro.physik.uni-goettingen.de",
       "websocket": "wss://iag50srv.astro.physik.uni-goettingen.de/ws"
@@ -89,7 +91,9 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   ```
 
   `version` is the file format. The app ignores fields it doesn't know. No secrets, the file is
-  public. `keycloak.audience` and `services[].api`/`schema` are optional. All URLs have to be
+  public. `keycloak.audience`, `location` and `services[].api`/`schema` are optional. `location`
+  (all three fields valid, the time zone an IANA name the browser knows) gives the hub card its local
+  time and day/night; without it the card has no such row. All URLs have to be
   `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
   apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
@@ -270,6 +274,32 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
   - Nobody reports when `PushNotifier`, ejabberd or the host is down. web-admin (sees processes) or
     a small separate watchdog could cover that. Not part of the hub.
 
+### Hub, slice one (plan: `specs/plans/2026-12-09-hub.md`)
+
+Done on `feature/hub`, not released. What the first slice does, and where it differs from the list above:
+
+- **Start screen:** `/hub` (Keycloak, no XMPP) replaces the start screen for a browser or app that has signed in with
+  Keycloak before, has no XMPP session and has at least one site with an admin or portal service (cached site
+  files). Everyone else starts as before. A connected or restoring XMPP session keeps the dashboard; the hub is then
+  an entry in More and the sidebar.
+- **Sites:** the domains of the user's profiles, no hard-coded list. A card needs an `admin` or `portal` service
+  with an `api` URL on the token list.
+- **Card:** module counts from web-admin (running, stopped, and failed or unknown as the only red), local time and
+  day or night from `location` (day above 0°, twilight to -18°, night below), the portal's running or next
+  observation within 24 h with the task name, and the age of the data. Tap opens the admin list, "Connect" opens
+  the profile list. Weather and roof are not in it (issue #73).
+- **Health rule:** `stopped` is neutral, only `failed` and `unknown` are problems, and a module whose config is
+  renamed `_<name>` (deactivated in web-admin) is not counted, in the hub and in the admin list. In PID-file mode
+  web-admin reports a crash as `stopped`, so such a host can't show red.
+- **Robustness:** every site and every part (modules, observation) is read on its own, 5 s cap per request and 10 s
+  for `statuses`. The last state is cached in `localStorage` (`pyobs_hub_cache`, cleared on sign-out) and shown
+  greyed with its age when a site doesn't answer. Polling every 30 s while visible, 30 s first retry then doubling up
+  to 5 min, paused in the background. The refresh button asks a silent site again at once.
+- **Portal 401:** a user outside the portal's group gets 401 there. `keycloakFetch` takes `expireOnRejected: false`
+  for these calls, otherwise the 401 would sign the user out of the whole app.
+- **Numbers (2026-12-09, from Göttingen):** MONET South `statuses` took 1.4 s for the local host and 3.1 s for
+  `Frontend`, `app/me/` 1 s; IAG50 0.6 s and 1.6 s. A 10 to 15 s first load was seen once and did not reproduce.
+
 ## Backward compatibility
 
 - No discovery file: XMPP-only site, behaves like today.
@@ -327,7 +357,7 @@ features first: they would be built against APIs that don't exist yet.
    2026-12-08, the MONET sites have no file yet.)
 4. **web-admin, server first:** bearer auth, roles, host per request, audit log. Then status,
    start/stop, logs in the client.
-5. **Hub cards**, once two services per site are available. Then cross-site lists, then
+5. **Hub cards**, once two services per site are available (slice one done on `feature/hub`, see "Hub, slice one"). Then cross-site lists, then
    copy/move of tasks.
 6. **Portal editor**, the biggest piece, once the basics stand.
 7. **iOS build and distribution**, whenever the prototype in step 1 has shown it works.

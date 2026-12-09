@@ -22,7 +22,7 @@ export function guardRoute(
   to: { name?: unknown; fullPath?: string; meta: { needs?: Need[] } },
   xmpp: XmppStatus,
   keycloak: KeycloakStatus = 'signedOut',
-  hasLoggedInBefore = false,
+  hubIsStart = false,
 ): GuardRedirect | undefined {
   // During 'connecting' and 'loading', the app waits for the answer, so don't redirect yet. Only
   // block access when we know the session is not (and won't be) there.
@@ -31,9 +31,9 @@ export function guardRoute(
     keycloak: keycloak === 'signedIn' || keycloak === 'loading',
   }
   const needs = to.meta.needs ?? []
-  // The start screen of someone who has signed in with Keycloak before and has no XMPP session: the
-  // hub, not the XMPP login. A user who never signed in (or has no use for it) sees no change.
-  if (to.name === 'dashboard' && !met.xmpp && hasLoggedInBefore) return { name: 'hub' }
+  // The start screen of someone who has signed in with Keycloak before, has a site with REST services
+  // (`hubIsStart`) and no XMPP session: the hub, not the XMPP login. Everyone else sees no change.
+  if (to.name === 'dashboard' && !met.xmpp && hubIsStart) return { name: 'hub' }
   // XMPP first: its login is the start screen.
   if (needs.includes('xmpp') && !met.xmpp) return { name: 'login' }
   // The account screen brings the user back to where they wanted to go.

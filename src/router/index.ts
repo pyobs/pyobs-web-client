@@ -10,6 +10,7 @@ import SettingsView from '@/views/SettingsView.vue'
 import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
 import { guardRoute } from './guard'
+import { hubSites } from '@/features/hub/useHubSites'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -120,7 +121,9 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const keycloak = useKeycloak()
-  return guardRoute(to, useXmpp().status.value, keycloak.status.value, keycloak.hasLoggedInBefore())
+  // The hub is the start screen only when it has something to show (cached site files).
+  const hub = keycloak.hasLoggedInBefore() && hubSites().length > 0
+  return guardRoute(to, useXmpp().status.value, keycloak.status.value, hub)
 })
 
 export default router
