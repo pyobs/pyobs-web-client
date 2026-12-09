@@ -89,6 +89,19 @@ const router = createRouter({
       component: () => import('@/views/AccountView.vue'),
       meta: { standalone: true },
     },
+    // Admin screens of a site's web-admin: a Keycloak login, no XMPP, so standalone.
+    {
+      path: '/admin/:domain',
+      name: 'admin',
+      component: () => import('@/views/AdminListView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
+    {
+      path: '/admin/:domain/:host/:module',
+      name: 'admin-module',
+      component: () => import('@/views/AdminModuleView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
     {
       path: '/auth/callback',
       name: 'auth-callback',

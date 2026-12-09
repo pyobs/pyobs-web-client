@@ -277,6 +277,11 @@ export function useKeycloak() {
     setUser(null)
   }
 
+  // Whether this browser or app has logged in before (a silent login can bring it back).
+  function hasLoggedInBefore(): boolean {
+    return remembered('localStorage', USED_KEY)
+  }
+
   // The path to go on to after a login, once.
   function takeReturnTo(): string | null {
     const path = returnTo
@@ -294,5 +299,6 @@ export function useKeycloak() {
     accessToken,
     expire,
     takeReturnTo,
+    hasLoggedInBefore,
   }
 }

@@ -319,33 +319,33 @@ Releasable alone: signed-in state and account screen, nothing changes for XMPP-o
 
 ## Phase C2: web-client 0.17.0, admin screens
 
-- [ ] Capability detection per site: site file has an `admin` service with `api`, the domain is on
+- [x] Capability detection per site: site file has an `admin` service with `api`, the domain is on
       the token list, `GET <api>app/` returns JSON with `api_version` 1 and `bearer: true`. Cached
       per site for the app session. Anything else: no admin entry for that site.
-- [ ] `src/features/admin/`: `api.ts` (types plus runtime validation of the contract fields),
+- [x] `src/features/admin/`: `api.ts` (types plus runtime validation of the contract fields),
       `useAdmin.ts` (polling `statuses` every 10 s while the screen is visible, paused in the
       background via `useAppLifecycle`, backoff on errors, "updated x ago").
-- [ ] Routes, `needs: ['keycloak']`, keyed by domain so they work without XMPP:
+- [x] Routes, `needs: ['keycloak']`, keyed by domain so they work without XMPP:
       `/admin/:domain` (module list), `/admin/:domain/:host/:module` (module detail).
-- [ ] Module list: counts at the top ("12 running, 1 crashed"), host chips when there is more than
+- [x] Module list: counts at the top ("12 running, 1 crashed"), host chips when there is more than
       one host, one row per module with status badge, tap opens detail.
-- [ ] Module detail: status, start/stop/restart with two-tap confirm (`useConfirmArm`), output of
+- [x] Module detail: status, start/stop/restart with two-tap confirm (`useConfirmArm`), output of
       the action. No automatic retry on timeout, re-read the status instead
       (`pyobs-core/specs/steering/rpc-timeout-command-idempotency.md`).
-- [ ] Logs: last 300 lines, "load older" via `before`, text filter, level colors, bounded
+- [x] Logs: last 300 lines, "load older" via `before`, text filter, level colors, bounded
       scrolling panel with wrap toggle.
-- [ ] Errors: 401 sign-in card; 403 "your account has no admin access at <site>"; network error
+- [x] Errors: 401 sign-in card; 403 "your account has no admin access at <site>"; network error
       with last data kept and its age.
-- [ ] Entry points: More/sidebar "Admin" when the active profile's site has admin and the user is
+- [x] Entry points: More/sidebar "Admin" when the active profile's site has admin and the user is
       signed in (or the silent-login flag is set). On the Profiles screen, an admin button per
       profile under the same condition, so admin works when XMPP (ejabberd) is down. XMPP-only
       users see no change.
-- [ ] Mobile and desktop (`specs/steering/mobile-and-desktop.md`): risks are the log panel
+- [x] Mobile and desktop (`specs/steering/mobile-and-desktop.md`): risks are the log panel
       (long lines, monospace at 390 px) and the action buttons (44 px targets, not side by side
       with the status on narrow screens). Screenshot pass at 390x844 and desktop.
-- [ ] Unit tests: contract validation (valid, missing fields, unknown `api_version`), capability
+- [x] Unit tests: contract validation (valid, missing fields, unknown `api_version`), capability
       detection, polling pause.
-- [ ] Playwright: admin screens against a route-mocked admin API (`page.route`), since the e2e
+- [x] Playwright (`e2e/admin.spec.ts`, `E2E_PORT=5183` next to another dev server): admin screens against a route-mocked admin API (`page.route`), since the e2e
       suite has no Keycloak or web-admin fixture; a deviation from its "no mocked backend" rule,
       the live check is manual (below).
 
