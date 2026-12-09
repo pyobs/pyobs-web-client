@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 const sites: Record<string, { site?: { services: { type: string; url: string; api?: string }[] } }> = {}
 const fetchAppInfo = vi.fn()
@@ -13,7 +13,7 @@ vi.mock('@/features/admin/api', async (original) => ({
   fetchAppInfo,
 }))
 
-const { checkAdmin, isAdminAvailable, adminApi, resetAdminChecks } = await import('../features/admin/useAdminSite')
+const { checkAdmin, isAdminAvailable, adminApi, resetAdminChecks, RECHECK_MS } = await import('../features/admin/useAdminSite')
 
 const DOMAIN = 'iag50srv.astro.physik.uni-goettingen.de'
 const API = `https://admin.${DOMAIN}/api/`
@@ -66,5 +66,38 @@ describe('admin capability detection', () => {
     await checkAdmin(DOMAIN)
     await checkAdmin(DOMAIN)
     expect(fetchAppInfo).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a site that did not answer', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      sites[DOMAIN] = { site: { services: [{ type: 'admin', url: API, api: API }] } }
+      fetchAppInfo.mockResolvedValue(null)
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('is not asked again within a minute, unless forced', async () => {
+      await checkAdmin(DOMAIN)
+      await checkAdmin(DOMAIN)
+      expect(fetchAppInfo).toHaveBeenCalledTimes(1)
+      fetchAppInfo.mockResolvedValue({ apiVersion: 1, bearer: true, features: [] })
+      await checkAdmin(DOMAIN, { force: true })
+      expect(fetchAppInfo).toHaveBeenCalledTimes(2)
+      expect(isAdminAvailable(DOMAIN)).toBe(true)
+    })
+
+    it('is asked again after a minute', async () => {
+      await checkAdmin(DOMAIN)
+      vi.advanceTimersByTime(RECHECK_MS + 1)
+      await checkAdmin(DOMAIN)
+      expect(fetchAppInfo).toHaveBeenCalledTimes(2)
+    })
+
+    it('is not asked again by a forced check when it is available', async () => {
+      fetchAppInfo.mockResolvedValue({ apiVersion: 1, bearer: true, features: [] })
+      await checkAdmin(DOMAIN)
+      await checkAdmin(DOMAIN, { force: true })
+      expect(fetchAppInfo).toHaveBeenCalledTimes(1)
+    })
   })
 })

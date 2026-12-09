@@ -52,10 +52,10 @@ const message = computed(() => {
   switch (error.value?.kind) {
     case 'forbidden':
       return `No admin access for your account at ${name.value}.`
-    case 'unavailable':
-      return `${name.value} has no admin screens for this app.`
     case 'signedOut':
       return 'Sign in to see this site.'
+    // The site file names an admin service, so nothing answering is the likelier reason than none.
+    case 'unavailable':
     case 'timeout':
       return 'No answer.'
     case 'server':

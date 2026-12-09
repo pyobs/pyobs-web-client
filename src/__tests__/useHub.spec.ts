@@ -10,7 +10,7 @@ vi.mock('@capacitor/app', () => ({
 vi.mock('@/composables/useKeycloak', () => ({ useKeycloak: () => ({ status }) }))
 vi.mock('@/features/admin/useAdminSite', () => ({
   adminApi: (domain: string) => `https://admin.${domain}/api/`,
-  checkAdmin: async () => {},
+  checkAdmin: vi.fn(async () => {}),
 }))
 vi.mock('@/features/admin/api', async (original) => ({
   ...(await original<typeof import('../features/admin/api')>()),
@@ -18,6 +18,7 @@ vi.mock('@/features/admin/api', async (original) => ({
 }))
 
 const { createSiteCard, HUB_POLL_MS, STATUSES_TIMEOUT_MS } = await import('../features/hub/useHub')
+const { checkAdmin } = await import('@/features/admin/useAdminSite')
 const { loadHubCache } = await import('../features/hub/hubCache')
 
 const row = (name: string, state: string) => ({ name, status: state, stats: null, restarting: false, remarks: '', restartError: '' })
@@ -154,10 +155,28 @@ describe('hub site card', () => {
     card.acquire()
     await vi.advanceTimersByTimeAsync(0)
     expect(meCalls()).toBe(1)
-    await vi.advanceTimersByTimeAsync(HUB_POLL_MS * 2 - 1)
+    // the first retry comes after 30 s, the next after 60 s
+    await vi.advanceTimersByTimeAsync(HUB_POLL_MS - 1)
     expect(meCalls()).toBe(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(meCalls()).toBe(2)
+    await vi.advanceTimersByTimeAsync(HUB_POLL_MS * 2 - 1)
+    expect(meCalls()).toBe(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(meCalls()).toBe(3)
+    card.release()
+  })
+
+  it('asks for the capability again at once when the refresh button is used', async () => {
+    call.mockImplementation(async (url: string) => site(['h'])(url))
+    const card = createSiteCard('a.example')
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vi.mocked(checkAdmin)).toHaveBeenLastCalledWith('a.example', { force: false })
+    await card.refresh()
+    expect(vi.mocked(checkAdmin)).toHaveBeenLastCalledWith('a.example', { force: true })
+    await vi.advanceTimersByTimeAsync(HUB_POLL_MS)
+    expect(vi.mocked(checkAdmin)).toHaveBeenLastCalledWith('a.example', { force: false })
     card.release()
   })
 })

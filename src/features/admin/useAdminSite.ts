@@ -25,10 +25,13 @@ function siteAdminApi(domain: string): string | null {
   return service?.api && mayReceiveToken(service.api) ? service.api : null
 }
 
-export function checkAdmin(domain: string): Promise<void> {
+// `force`: a site that didn't answer is asked again now, not after RECHECK_MS (the refresh button).
+export function checkAdmin(domain: string, options: { force?: boolean } = {}): Promise<void> {
   const key = domain.toLowerCase()
   const known = checks.get(key)
-  if (known && (state.value[key] !== 'unavailable' || Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_MS)) {
+  const unavailable = state.value[key] === 'unavailable'
+  const recent = Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_MS
+  if (known && (!unavailable || (recent && !options.force))) {
     return known
   }
   state.value = { ...state.value, [key]: 'checking' }

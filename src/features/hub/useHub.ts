@@ -25,8 +25,9 @@ export const STATUSES_TIMEOUT_MS = 10_000
 // The host list is read again after this long, in the background.
 export const HOSTS_MAX_AGE_MS = 10 * 60_000
 
+// 30 s while all is well, 30 s again after the first failure, then doubling up to 5 min.
 export function nextHubDelay(failures: number): number {
-  return Math.min(HUB_POLL_MS * 2 ** failures, HUB_MAX_POLL_MS)
+  return Math.min(HUB_POLL_MS * 2 ** Math.max(0, failures - 1), HUB_MAX_POLL_MS)
 }
 
 export type HostState = HostCache & { error: AdminError | null }
@@ -44,6 +45,8 @@ export function createSiteCard(domain: string) {
 
   let failures = 0
   let hostsAt = 0
+  // The refresh button asks a site that didn't answer for its capability again at once.
+  let forceCheck = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let active = false
   let paused = false
@@ -88,7 +91,8 @@ export function createSiteCard(domain: string) {
 
   async function loadOnce(): Promise<void> {
     refreshing.value = true
-    await checkAdmin(key)
+    await checkAdmin(key, { force: forceCheck })
+    forceCheck = false
     const api = adminApi(key)
     if (!api) {
       error.value = { kind: 'unavailable' }
@@ -191,6 +195,7 @@ export function createSiteCard(domain: string) {
   // The refresh button.
   function refreshNow(): Promise<void> {
     failures = 0
+    forceCheck = true
     clearTimeout(timer)
     return refresh().then(schedule)
   }
