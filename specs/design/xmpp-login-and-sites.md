@@ -1,7 +1,7 @@
 # Sites and XMPP logins: splitting the XMPP login from the profile
 
-Status: draft (2026-12-09). The shape is agreed with Tim (see "Decided"); the other open questions are
-at the end.
+Status: draft (2026-12-09). Shape and all open questions answered by Tim on 2026-12-09, see
+"Decided" and the list at the end. Ready to implement after Tim's go-ahead.
 
 Repos: pyobs-web-client
 
@@ -131,8 +131,7 @@ account there".
   sees all its logins. A site without a login appears on 0.19.0's hub but not in its list (the
   known gap above); acceptable for one release. Removed one release later.
 - **Per-JID and per-domain stores:** unchanged keys. Removing a login removes its password as
-  today; whether it should also clear VFS config, VFS tokens, linked apps and push preferences is
-  open question 6.
+  today; it also clears VFS config, VFS tokens and push preferences (decided, question 6).
 - **Connections/Login views:**
   - The start screen ("Profiles" today) lists **sites**; each row shows label or site name,
     domain, and under it its XMPP logins (JID, "Password saved"), each tappable to connect. A site
@@ -147,14 +146,13 @@ account there".
   - `useXmpp.ts:694` calls `activateLogin(jid)`: moves login and site to the front, sets the
     active site.
 - **Hub card:** "Connect" shown when the domain has at least one login. One login: connect to it
-  directly (the existing `onConnectFromConnections` flow, saved password skips the form). Several:
-  open the start screen scrolled to that site, or a small sheet with the JIDs (open question 4).
-  No login: hidden, or "Add XMPP login" (open question 5). `hubDomains` reads sites with
+  directly (the existing `onConnectFromConnections` flow, saved password skips the form). Several
+  (migrated installs only): the most recently used one (decided, question 4). No login: no button
+  (decided, question 5). `hubDomains` reads sites with
   `hub !== false`, active site first.
 - **Widgets and `useLinkedApps`:** `siteWeatherInstances` iterates sites (label: site label, else
   site name, else domain). `profileLabels` becomes "login label by bare JID", else site label. The
-  linked apps themselves stay per bare JID (they are part of the XMPP context menu); open question 7
-  asks whether they move to the site.
+  linked apps move from the bare JID to the site (decided, question 7).
 - **Admin entry, site refresh:** read the site list and active site instead of profiles.
 - **Tests:** `useProfiles.spec.ts` is replaced by `useSiteList.spec.ts` and `useXmppLogins.spec.ts`
   (migration from both old formats, broken JSON, idempotence, downgrade writes, invariant). Mocks in
@@ -248,31 +246,31 @@ One list, site-centric: `Site = { domain, label?, hub?: boolean, xmpp: { jid, la
 
 ## Open questions for Tim
 
-Each with the default I'd take if not answered otherwise.
+All answered on 2026-12-09, see "Decided" and the list below. Kept for the record; the answers are
+in the plan.
 
-1. ~~Which option?~~ Decided: A (domain list plus logins attached to a domain, XMPP optional, one login
-   per domain in the UI).
-2. **Site label on migration:** take the profile label for the site when the domain has one
-   profile, or leave sites unlabelled (site file name shows) and keep labels only on logins?
-   Default: copy when exactly one profile, else none.
-3. **Removing the last XMPP login of a site:** keep the site (hub card and widgets stay) or remove
-   it too? Default: keep, the site has its own "Remove" action.
-4. **Hub "Connect" with several logins on one site** (only migrated installs have this case): connect
-   the most recently used login, the others stay on the start screen? Or a small sheet with the
-   JIDs? Default: most recently used login, no sheet (the UI creates one login per site).
-5. **Hub card for a site without XMPP login:** no button, or "Add XMPP login"? Default: no button
-   (keeps the card about the site; adding is on the start screen).
-6. **Removing a login:** also clear its VFS config, VFS tokens, linked apps and push preferences
-   (today only the password goes)? Default: yes, with the confirm text saying so.
-7. **Linked apps:** stay per bare JID, or move to the site (per domain)? Default: stay per JID in
-   this change; revisit with the open "Move VFS config and linked apps into the profile" item of
-   the profiles plan.
-8. **Key names and wording:** `pyobs_site_list` / `pyobs_xmpp_logins` / `pyobs_active_site`, and in
-   the UI "Sites" with "XMPP logins" under each (replacing "Profiles")? Default: yes. The word
-   "Profile" goes away.
-9. **Hub on/off per site** (`hub?: boolean`): build the toggle now or only reserve the field?
-   Default: reserve the field, no toggle (the hub plan left it out of scope).
-10. **Adding a site by domain without a site file:** allow it (XMPP-only site, no hub card) or
-    refuse unless a login is added at once? Default: allow, it shows "No site information".
-11. **Downgrade window:** keep writing `pyobs_profiles` and `pyobs_recent_logins` for one release
-    (0.20.x), remove in 0.21? Default: yes.
+1. ~~Which option?~~ Decided: A (domain list plus logins attached to a domain, XMPP optional, one
+   login per domain in the UI).
+2. ~~Site label on migration~~ Decided: copy the profile label to the site when the domain has
+   exactly one profile, else none (the site name from the file shows).
+3. ~~Removing the last XMPP login of a site~~ Decided: keep the site; it has its own Remove action.
+4. ~~Hub "Connect" with several logins on one site~~ Decided: connect the most recently used login,
+   no sheet; the others are on the start screen.
+5. ~~Hub card for a site without XMPP login~~ Decided: no button; adding a login is on the start
+   screen.
+6. ~~Removing a login~~ Decided: also clear its VFS config, VFS tokens and push preferences, with
+   the confirm text saying so. (Linked apps are no longer part of the login, see 7.)
+7. ~~Linked apps~~ Decided: **move to the site** (per domain). New key `pyobs_site_linked_apps`,
+   keyed by lowercase domain. Migration merges the lists of all logins on a domain as a union,
+   duplicates collapse (same label and URL). Removing a login does not touch them; removing the
+   site does. The downgrade writer also writes the old per-JID `pyobs_linked_apps`
+   (every login of a domain gets a copy of the site's list), so 0.19.0 keeps its context menu. Side
+   effect: a Keycloak-only site can have linked apps, they no longer need an XMPP login.
+8. ~~Key names and wording~~ Decided: `pyobs_site_list`, `pyobs_xmpp_logins`, `pyobs_active_site`,
+   `pyobs_site_linked_apps`. UI: "Sites" with "XMPP logins" under each; the word "Profile" goes
+   away.
+9. ~~Hub on/off per site~~ Decided: reserve the field `hub?: boolean`, no toggle now.
+10. ~~Adding a site by domain without a site file~~ Decided: allow it; it shows "No site
+    information" and gets no hub card.
+11. ~~Downgrade window~~ Decided: keep writing `pyobs_profiles`, `pyobs_recent_logins` and
+    `pyobs_linked_apps` for one release (0.20.x), remove in 0.21.

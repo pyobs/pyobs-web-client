@@ -1,7 +1,7 @@
 # Plan: split the XMPP login from the profile (sites and XMPP logins)
 
-Status: draft (2026-12-09). Written against option A of the design (shape agreed with Tim); waits
-for Tim's answers to the remaining open questions there. Nothing implemented.
+Status: draft (2026-12-09). Written against option A of the design. Tim answered all open questions
+on 2026-12-09; waits for his go-ahead to implement. Nothing implemented.
 
 Repos: pyobs-web-client. No server or config change.
 
@@ -15,8 +15,8 @@ The user's sites (hub, widgets, site refresh, admin entry) and the user's XMPP l
 weather widget without any JID. Existing installs keep every login, label and saved password, and
 0.19.0 still works after a downgrade.
 
-Not in scope: hub on/off toggle (field only, unless open question 9 says otherwise), moving VFS
-config or linked apps to the site, several Keycloaks, iOS, push for Keycloak-only users.
+Not in scope: hub on/off toggle (field only), moving VFS config to the site (stays per JID/domain as
+today), several Keycloaks, iOS, push for Keycloak-only users.
 
 ## Decisions
 
@@ -24,8 +24,13 @@ Decided with Tim (2026-12-09, design "Decided"): a domain list plus XMPP logins 
 XMPP optional; one login per domain in the UI, a list in the data (existing logins are never merged
 or dropped).
 
-Tim still answers the design's open questions 2 to 11. Steps below use the defaults proposed there
-and mark where an answer changes a step (`Qn`).
+Tim's answers (2026-12-09, design questions 2 to 11): copy the site label when the domain has one
+profile; removing the last login keeps the site; hub Connect uses the most recently used login;
+no button on a site without login; removing a login clears VFS config, VFS tokens and push
+preferences; **linked apps move to the site** (key `pyobs_site_linked_apps`, union merge at
+migration); names `pyobs_site_list`, `pyobs_xmpp_logins`, `pyobs_active_site`, UI "Sites" and
+"XMPP logins"; `hub` field reserved, no toggle; adding a domain without site file is allowed;
+downgrade keys written for one release.
 
 ## Today
 
@@ -55,7 +60,15 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
 - [ ] Downgrade writer: every write also writes `pyobs_profiles` (login profiles plus `xmpp`-less
       site profiles, stable ids), `pyobs_recent_logins`, `pyobs_active_profile`. Marked for removal
       in the release after next (Q11).
-- [ ] No secrets in any of the three keys (review item).
+- [ ] No secrets in any of the stored keys (review item).
+- [ ] Linked apps (`useLinkedApps.ts`): key `pyobs_site_linked_apps` by lowercase domain; same
+      `LinkedApp` shape and URL migration as today (`useLinkedApps.ts:44-66`); `useLinkedApps()`
+      reads the active site's list, so it also works without a connected JID. Migration: union of
+      the `pyobs_linked_apps` entries of all logins on a domain, duplicates (same label and URL)
+      collapse; seeded defaults (`seedDefaults`) go by domain. The downgrade writer copies the
+      site's list to every login of that domain in the old `pyobs_linked_apps`.
+- [ ] `removeLogin` clears the login's VFS config, VFS tokens and push preferences (Q6), not the
+      linked apps; `removeSite` clears the site's linked apps.
 
 ### S2: Readers of domains
 
@@ -82,7 +95,7 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
 - [ ] Edit site (new, small): label, services from the site file (read-only), remove site with
       tap-to-arm confirm (`useConfirmArm`), listing the logins that go with it.
 - [ ] Edit login (`EditConnectionView.vue`): label via `setLoginLabel`, remove via `removeLogin`
-      plus password; also VFS config, VFS tokens, linked apps, push preferences per Q6.
+      plus password, VFS config, VFS tokens and push preferences (Q6); the confirm text says so.
 - [ ] `LoginView.vue:17,210-225`: chips from the login list. Form unchanged (password manager).
 - [ ] Wording "Profiles" to "Sites" / "XMPP logins" (Q8), also in `MoreView`/`SettingsView` if
       it appears there (grep before).
@@ -105,6 +118,8 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
       from `pyobs_recent_logins` (objects and plain strings), broken JSON in each key; idempotence;
       invariant (`addLogin` adds the site, `removeSite` removes logins, `removeLogin` keeps the
       site); active site; downgrade writer output parsed by the copied 0.19.0 parsers.
+- [ ] Unit: linked apps by domain: union migration with duplicates, a Keycloak-only site keeps its
+      list, downgrade writer copies per JID, `removeLogin` leaves them, `removeSite` clears them.
 - [ ] Unit: update mocks in `useHubSites.spec.ts:8`, `adminSite.spec.ts:10`, seeds in
       `useLinkedApps.spec.ts:107,151`; add a widget case for a site without login.
 - [ ] Unit: guard unchanged (`router/guard.ts`), but `hubSites()` with a Keycloak-only site gives
@@ -118,6 +133,8 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
 
 - [ ] Update from 0.19.0 with two saved logins on one site and one on another, passwords saved:
       all appear, connect with saved password works, auto-reconnect after background works.
+- [ ] Linked apps still shown in the context menu after the update, one site with two logins that
+      had different lists shows the union.
 - [ ] Widgets keep their instances and labels after the update; a site added by domain only adds
       its weather instance.
 - [ ] Downgrade to 0.19.0 (sideload): logins and passwords still there.
@@ -145,4 +162,5 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
 
 ## Open questions
 
-All in the design doc ("Open questions for Tim"; question 1 is decided). No extra ones here.
+None open. Design questions 1 to 11 are all answered. One thing to confirm when implementing: the
+code for the linked-app move (S1) is the largest new part beyond the two lists.
