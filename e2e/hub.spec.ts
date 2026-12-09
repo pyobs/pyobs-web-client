@@ -47,7 +47,9 @@ async function mockPortal(page: Page, status = 200) {
     const url = new URL(request.url())
     if (url.pathname.endsWith('/observations/')) {
       const state = url.searchParams.get('state')
-      const results = state === 'in_progress' ? [obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
+      // An old observation the portal never closed comes first, as it orders by start: the hub must skip it.
+      const stuck = obs(2, 'STALE', 'in_progress', now - 150 * 86_400_000, now - 150 * 86_400_000 + 600_000)
+      const results = state === 'in_progress' ? [stuck, obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
       return route.fulfill({ headers: CORS, json: { count: results.length, results } })
     }
     if (url.pathname.endsWith('/tasks/M31/')) return route.fulfill({ headers: CORS, json: { id: 'M31', name: 'Andromeda' } })
@@ -124,6 +126,7 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   // `_old` is deactivated and left out of the counts
   await expect(iag.getByText('1 stopped')).toBeVisible()
   await expect(iag.getByText(/Now: Andromeda \(until \d\d:\d\d\)/)).toBeVisible()
+  await expect(iag).not.toContainText('STALE')
   await expect(iag.getByText(/\d\d:\d\d\s+(day|twilight|night)/)).toBeVisible()
 
   const monet = card(page, MONET)

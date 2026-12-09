@@ -92,8 +92,22 @@ async function get<T>(
 
 export type CurrentAndNext = { current: PortalObservation | null; next: PortalObservation | null }
 
+// An observation may run a little past its planned end, so one still counts as running this long after it.
+export const OBSERVATION_GRACE_MS = 30 * 60_000
+
+// The portal can keep an observation as `in_progress` for months (it never closed it). Only one that has
+// started and is not past its end plus the grace is running; of those, the one that started last.
+export function pickCurrent(list: PortalObservation[], now: number): PortalObservation | null {
+  let best: PortalObservation | null = null
+  for (const o of list) {
+    if (o.start > now || now >= o.end + OBSERVATION_GRACE_MS) continue
+    if (best === null || o.start > best.start) best = o
+  }
+  return best
+}
+
 // The running observation, and the first pending one starting within the next 24 hours. The portal
-// orders by start, so the first row is the earliest.
+// orders by start, so the first pending row is the earliest.
 export async function fetchCurrentAndNext(api: string, now: number): Promise<PortalResult<CurrentAndNext>> {
   const [current, next] = await Promise.all([
     get(api, 'observations/', parseObservations, { state: 'in_progress' }),
@@ -105,7 +119,7 @@ export async function fetchCurrentAndNext(api: string, now: number): Promise<Por
   ])
   if (!current.ok) return current
   if (!next.ok) return next
-  return { ok: true, value: { current: current.value[0] ?? null, next: next.value[0] ?? null } }
+  return { ok: true, value: { current: pickCurrent(current.value, now), next: next.value[0] ?? null } }
 }
 
 export function fetchTaskName(api: string, code: string): Promise<PortalResult<string>> {
