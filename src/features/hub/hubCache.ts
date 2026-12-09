@@ -25,7 +25,8 @@ export type ObservationCache = {
 }
 // What the weather API said last, and when it was asked.
 export type WeatherCache = WeatherReading & { at: number }
-export type SiteCache = { hosts: HostCache[]; observation?: ObservationCache; weather?: WeatherCache }
+// `hostsAt` is when the host list (not the counts) was read from the site, so that a restart doesn't read it again at once.
+export type SiteCache = { hosts: HostCache[]; hostsAt?: number; observation?: ObservationCache; weather?: WeatherCache }
 export type HubCache = Record<string, SiteCache>
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -117,7 +118,13 @@ function parseSite(value: unknown): SiteCache | null {
   // The observation and weather parts are optional and dropped alone when they don't fit.
   const observation = value.observation === undefined ? undefined : parseObservation(value.observation)
   const weather = value.weather === undefined ? undefined : parseWeather(value.weather)
-  return { hosts, ...(observation ? { observation } : {}), ...(weather ? { weather } : {}) }
+  const hostsAt = finite(value.hostsAt)
+  return {
+    hosts,
+    ...(hostsAt !== null && hostsAt > 0 ? { hostsAt } : {}),
+    ...(observation ? { observation } : {}),
+    ...(weather ? { weather } : {}),
+  }
 }
 
 // What can't be read is dropped, not shown.
@@ -141,6 +148,17 @@ export function saveSiteCache(domain: string, site: SiteCache): void {
     localStorage.setItem(KEY, JSON.stringify({ ...loadHubCache(), [domain.toLowerCase()]: site }))
   } catch {
     // A full or blocked storage only means the next start has no cached cards.
+  }
+}
+
+// A removed site takes its cached state with it.
+export function removeSiteCache(domain: string): void {
+  try {
+    const cache = loadHubCache()
+    delete cache[domain.toLowerCase()]
+    localStorage.setItem(KEY, JSON.stringify(cache))
+  } catch {
+    // nothing to remove
   }
 }
 

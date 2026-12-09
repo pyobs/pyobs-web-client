@@ -16,6 +16,7 @@ import { countModules, problemModules, type ModuleCounts } from '@/features/admi
 import {
   loadHubCache,
   onHubCacheCleared,
+  removeSiteCache,
   saveSiteCache,
   type HostCache,
   type ObservationCache,
@@ -74,7 +75,8 @@ export function createSiteCard(domain: string) {
   const refreshing = ref(false)
 
   let failures = 0
-  let hostsAt = 0
+  // Known from the cache, so a restart doesn't read `app/me/` again before the list is old.
+  let hostsAt = cached?.hostsAt ?? 0
   // The refresh button asks a site that didn't answer for its capability again at once.
   let forceCheck = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -106,6 +108,7 @@ export function createSiteCard(domain: string) {
 
   function persist(): void {
     saveSiteCache(key, {
+      ...(hostsAt > 0 ? { hostsAt } : {}),
       hosts: hosts.value.map(({ name, label, counts: c, problems, at }) => ({ name, label, counts: c, problems, at })),
       ...(observation.value ? { observation: observation.value } : {}),
       ...(weather.value ? { weather: weather.value } : {}),
@@ -378,6 +381,14 @@ onHubCacheCleared(() => {
   taskNames.clear()
   superusers.clear()
 })
+
+// A removed site: its card (the hub lets go of it when the site leaves the list) and its cache entry.
+export function dropSiteCard(domain: string): void {
+  const key = domain.toLowerCase()
+  cards.get(key)?.forget()
+  cards.delete(key)
+  removeSiteCache(key)
+}
 
 export function useSiteCard(domain: string): SiteCard {
   const key = domain.toLowerCase()
