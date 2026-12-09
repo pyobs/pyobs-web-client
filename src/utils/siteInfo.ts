@@ -9,8 +9,11 @@ import { keycloakClientId, pinnedIssuer } from '@/utils/keycloakConfig'
 
 export type SiteService = { type: string; url: string; api?: string; schema?: string }
 
+export type SiteLocation = { latitude: number; longitude: number; timezone: string }
+
 export type SiteInfo = {
   name?: string
+  location?: SiteLocation
   xmpp?: { websocket?: string }
   keycloak?: { issuer: string; clientId: string; audience?: string }
   services: SiteService[]
@@ -29,6 +32,30 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
+}
+
+function knownTimezone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+function parseLocation(value: unknown): SiteLocation | undefined {
+  if (!isObject(value)) return undefined
+  const { latitude, longitude, timezone } = value
+  const valid =
+    typeof latitude === 'number' &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    typeof longitude === 'number' &&
+    longitude >= -180 &&
+    longitude <= 180 &&
+    typeof timezone === 'string' &&
+    knownTimezone(timezone)
+  return valid ? { latitude, longitude, timezone } : undefined
 }
 
 function onDomain(value: unknown, protocol: 'https:' | 'wss:', domain: string): string | undefined {
@@ -58,6 +85,12 @@ export function parseSiteInfo(
 
   const name = text(raw.name)
   if (name) site.name = name
+
+  if (raw.location !== undefined) {
+    const location = parseLocation(raw.location)
+    if (location) site.location = location
+    else warnings.push('Ignored the site location: needs latitude, longitude and a known time zone.')
+  }
 
   if (isObject(raw.xmpp) && raw.xmpp.websocket !== undefined) {
     const websocket = onDomain(raw.xmpp.websocket, 'wss:', host)

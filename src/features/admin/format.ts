@@ -1,3 +1,19 @@
+// Module counts of a site. A module whose config is renamed to `_<name>` is deactivated in web-admin
+// on purpose: it stays in the list but is not counted. `stopped` is neutral, only `failed` and
+// `unknown` are problems.
+export type ModuleCounts = { total: number; running: number; problems: number; stopped: number }
+
+export function countModules(rows: { name: string; status: string }[]): ModuleCounts {
+  const active = rows.filter((m) => !m.name.startsWith('_'))
+  const count = (...statuses: string[]) => active.filter((m) => statuses.includes(m.status)).length
+  return {
+    total: active.length,
+    running: count('running'),
+    problems: count('failed', 'unknown'),
+    stopped: count('stopped'),
+  }
+}
+
 // "12 s ago", "3 min ago", "2 h ago".
 export function formatAge(seconds: number): string {
   const s = Math.max(0, Math.round(seconds))

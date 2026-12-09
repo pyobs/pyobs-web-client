@@ -15,6 +15,7 @@ import {
   type ModuleRow,
 } from '@/features/admin/api'
 import { adminApi, checkAdmin } from '@/features/admin/useAdminSite'
+import { countModules } from '@/features/admin/format'
 
 export const POLL_MS = 10_000
 export const MAX_POLL_MS = 60_000
@@ -190,16 +191,7 @@ export function createAdmin(domain: string) {
     if (users > 0 && --users === 0) stopPolling()
   }
 
-  const counts = computed(() => {
-    const all = Object.values(modules.value).flat()
-    const count = (...statuses: string[]) => all.filter((m) => statuses.includes(m.status)).length
-    return {
-      total: all.length,
-      running: count('running'),
-      problems: count('failed', 'unknown'),
-      stopped: count('stopped'),
-    }
-  })
+  const counts = computed(() => countModules(Object.values(modules.value).flat()))
 
   return {
     hosts,

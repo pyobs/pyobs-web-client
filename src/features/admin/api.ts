@@ -1,5 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
-import { keycloakFetch, type KeycloakResponse } from '@/utils/keycloakFetch'
+import { keycloakFetch, type KeycloakRequest, type KeycloakResponse } from '@/utils/keycloakFetch'
 
 // The part of web-admin's API that the app uses (web-admin >= 2.9.0, `api_version` 1), see
 // specs/plans/2026-12-08-web-admin-in-app.md. Only the fields used here are checked, so the server
@@ -141,13 +141,14 @@ export type AdminError =
   | { kind: 'signedOut' }
   | { kind: 'forbidden'; message: string }
   | { kind: 'unavailable' }
+  | { kind: 'timeout' }
   | { kind: 'server'; status: number; message: string }
 
 // Every call with a token goes through here, so the screens only see parsed data or a reason.
 export async function call<T>(
   url: string,
   parse: (raw: unknown) => T | null,
-  request: { method?: 'GET' | 'POST'; body?: unknown } = {},
+  request: KeycloakRequest = {},
 ): Promise<{ ok: true; value: T } | { ok: false; error: AdminError }> {
   let response: KeycloakResponse
   try {
@@ -156,6 +157,7 @@ export async function call<T>(
     return { ok: false, error: { kind: 'unavailable' } }
   }
   if (response.status === 401) return { ok: false, error: { kind: 'signedOut' } }
+  if (response.timedOut) return { ok: false, error: { kind: 'timeout' } }
   if (!response.available) return { ok: false, error: { kind: 'unavailable' } }
   const message = isObject(response.data) ? str(response.data.error) : ''
   if (response.status === 403) return { ok: false, error: { kind: 'forbidden', message } }

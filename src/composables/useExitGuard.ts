@@ -45,7 +45,7 @@ export function useExitGuard() {
   }
 
   function onRouteSettled() {
-    if (router.currentRoute.value.name === 'dashboard') {
+    if (router.currentRoute.value.name === 'dashboard' || router.currentRoute.value.name === 'hub') {
       arm()
     } else {
       armed = false

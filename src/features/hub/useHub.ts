@@ -1,0 +1,372 @@
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { App } from '@capacitor/app'
+import { useKeycloak } from '@/composables/useKeycloak'
+import { useSites } from '@/composables/useSites'
+import {
+  call,
+  endpoint,
+  paths,
+  parseMe,
+  parseStatuses,
+  type AdminError,
+  type AdminHost,
+} from '@/features/admin/api'
+import { adminApi, checkAdmin } from '@/features/admin/useAdminSite'
+import { countModules, type ModuleCounts } from '@/features/admin/format'
+import { loadHubCache, saveSiteCache, type HostCache, type ObservationCache, type ObservationPart } from '@/features/hub/hubCache'
+import {
+  fetchCurrentAndNext,
+  fetchIsSuperuser,
+  fetchTaskName,
+  type PortalError,
+  type PortalObservation,
+} from '@/features/hub/portalApi'
+import { mayReceiveToken } from '@/utils/tokenDestinations'
+import { useHubSites } from '@/features/hub/useHubSites'
+
+export const HUB_POLL_MS = 30_000
+export const HUB_MAX_POLL_MS = 300_000
+// `app/me/` and everything but `statuses`. A remote host can need a few seconds for `statuses`
+// (3 s measured at MONET South, 2026-12-09), so that one gets more time.
+export const REQUEST_TIMEOUT_MS = 5_000
+export const STATUSES_TIMEOUT_MS = 10_000
+// The host list is read again after this long, in the background.
+export const HOSTS_MAX_AGE_MS = 10 * 60_000
+
+// 30 s while all is well, 30 s again after the first failure, then doubling up to 5 min.
+export function nextHubDelay(failures: number): number {
+  return Math.min(HUB_POLL_MS * 2 ** Math.max(0, failures - 1), HUB_MAX_POLL_MS)
+}
+
+export type HostState = HostCache & { error: AdminError | null }
+
+// Task names don't change, so they are asked once per site and code in an app session.
+const taskNames = new Map<string, string>()
+const superusers = new Map<string, boolean>()
+
+// One site's card: module counts per host from the site's web-admin, read on its own, so a site that
+// doesn't answer never holds up another. The last state stays (greyed, with its age), it is
+// kept in localStorage between app starts.
+export function createSiteCard(domain: string) {
+  const key = domain.toLowerCase()
+  const cached = loadHubCache()[key]
+  const hosts = ref<HostState[]>((cached?.hosts ?? []).map((h) => ({ ...h, error: null })))
+  // The portal part: what it said last, and why it can't say more now. It never counts as a problem
+  // of the site's card as a whole (the module counts above are what the card is about).
+  const observation = ref<ObservationCache | null>(cached?.observation ?? null)
+  const portalError = ref<PortalError | null>(null)
+  let portalDenied = false
+  // The whole site: signed out, no access, no admin, or nothing answers.
+  const error = ref<AdminError | null>(null)
+  const loading = ref(true)
+  const refreshing = ref(false)
+
+  let failures = 0
+  let hostsAt = 0
+  // The refresh button asks a site that didn't answer for its capability again at once.
+  let forceCheck = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let active = false
+  let paused = false
+  let running: Promise<void> | null = null
+  let listener: { remove: () => Promise<void> } | undefined
+
+  const counts = computed<ModuleCounts | null>(() => {
+    const known = hosts.value.filter((h) => h.counts)
+    if (known.length === 0) return null
+    return known.reduce<ModuleCounts>(
+      (sum, h) => ({
+        total: sum.total + (h.counts?.total ?? 0),
+        running: sum.running + (h.counts?.running ?? 0),
+        problems: sum.problems + (h.counts?.problems ?? 0),
+        stopped: sum.stopped + (h.counts?.stopped ?? 0),
+      }),
+      { total: 0, running: 0, problems: 0, stopped: 0 },
+    )
+  })
+  // When the oldest part of what is shown was read.
+  const fetchedAt = computed<number | null>(() => {
+    const times = hosts.value.filter((h) => h.counts && h.at !== null).map((h) => h.at as number)
+    return times.length ? Math.min(...times) : null
+  })
+  // The last attempt didn't get everything: show what we have as old.
+  const stale = computed(() => error.value !== null || hosts.value.some((h) => h.error !== null))
+
+  function persist(): void {
+    saveSiteCache(key, {
+      hosts: hosts.value.map(({ name, label, counts: c, at }) => ({ name, label, counts: c, at })),
+      ...(observation.value ? { observation: observation.value } : {}),
+    })
+  }
+
+  const services = () => useSites().getSite(key).site?.services ?? []
+  const adminListed = () => services().some((s) => s.type === 'admin' && s.api !== undefined)
+  const portalApiRoot = (): string | null => {
+    const api = services().find((s) => s.type === 'portal')?.api
+    return api && mayReceiveToken(api) ? api : null
+  }
+  const hasPortal = computed(() => portalApiRoot() !== null)
+
+  function setHosts(list: AdminHost[]): void {
+    const old = new Map(hosts.value.map((h) => [h.name, h]))
+    hosts.value = list.map((h) => ({
+      name: h.name,
+      label: h.label,
+      counts: old.get(h.name)?.counts ?? null,
+      at: old.get(h.name)?.at ?? null,
+      error: old.get(h.name)?.error ?? null,
+    }))
+  }
+
+  async function loadAdmin(): Promise<void> {
+    // A site with only a portal has no module counts to read (an unknown site file is asked below).
+    if (useSites().getSite(key).site && !adminListed()) return
+    await checkAdmin(key, { force: forceCheck })
+    forceCheck = false
+    const api = adminApi(key)
+    if (!api) {
+      error.value = { kind: 'unavailable' }
+      failures++
+      return
+    }
+    const readHosts = async (): Promise<AdminError | null> => {
+      const me = await call(endpoint(api, paths.me), parseMe, { timeoutMs: REQUEST_TIMEOUT_MS })
+      if (!me.ok) return me.error
+      hostsAt = Date.now()
+      setHosts(me.value.hosts)
+      return null
+    }
+    if (hosts.value.length === 0) {
+      const failed = await readHosts()
+      if (failed) {
+        error.value = failed
+        failures++
+        return
+      }
+    } else if (Date.now() - hostsAt > HOSTS_MAX_AGE_MS) {
+      // In the background, the cached list is good enough for this round.
+      hostsAt = Date.now()
+      void readHosts().then((failed) => {
+        if (failed) hostsAt = 0
+      })
+    }
+
+    const results = await Promise.all(
+      hosts.value.map(async (host) => ({
+        name: host.name,
+        result: await call(endpoint(api, paths.statuses, host.name), parseStatuses, {
+          timeoutMs: STATUSES_TIMEOUT_MS,
+        }),
+      })),
+    )
+    const at = Date.now()
+    const failed = results.filter((r) => !r.result.ok)
+    hosts.value = hosts.value.map((h) => {
+      const r = results.find((x) => x.name === h.name)
+      if (!r) return h
+      if (r.result.ok) return { ...h, counts: countModules(r.result.value), at, error: null }
+      return { ...h, error: r.result.error }
+    })
+    if (failed.length > 0 && failed.length === results.length && results.length > 0) {
+      // Every host failed alike: the site's problem (signed out, no access), not a host's.
+      const first = failed[0]?.result
+      error.value = first && !first.ok ? first.error : null
+      failures++
+    } else {
+      error.value = null
+      failures = failed.length > 0 ? failures + 1 : 0
+    }
+    persist()
+  }
+
+  async function partOf(o: PortalObservation | null, api: string): Promise<ObservationPart | null> {
+    if (!o) return null
+    const known = taskNames.get(`${key}/${o.task}`)
+    let name = known ?? null
+    if (!name) {
+      const result = await fetchTaskName(api, o.task)
+      if (result.ok) {
+        name = result.value
+        taskNames.set(`${key}/${o.task}`, name)
+      }
+    }
+    return { task: o.task, name, start: o.start, end: o.end }
+  }
+
+  async function loadPortal(): Promise<void> {
+    const api = portalApiRoot()
+    if (!api || portalDenied) return
+    const result = await fetchCurrentAndNext(api, Date.now())
+    if (!result.ok) {
+      portalError.value = result.error
+      if (result.error === 'noAccess') portalDenied = true
+      return
+    }
+    const [current, next] = await Promise.all([partOf(result.value.current, api), partOf(result.value.next, api)])
+    // Asked only when there is nothing to show: it words the empty answer.
+    let superuser = superusers.get(key) ?? null
+    if (superuser === null && !current && !next) {
+      const me = await fetchIsSuperuser(api)
+      if (me.ok) {
+        superuser = me.value
+        superusers.set(key, me.value)
+      }
+    }
+    portalError.value = null
+    observation.value = { current, next, superuser, at: Date.now() }
+    persist()
+  }
+
+  async function loadOnce(): Promise<void> {
+    refreshing.value = true
+    // Each part on its own: a portal that doesn't answer doesn't hold up the module counts.
+    await Promise.all([loadAdmin(), loadPortal().catch(() => (portalError.value = 'unavailable'))])
+  }
+
+  // One read at a time.
+  function refresh(): Promise<void> {
+    running ??= loadOnce()
+      .catch(() => {
+        failures++
+      })
+      .finally(() => {
+        loading.value = false
+        refreshing.value = false
+        running = null
+      })
+    return running
+  }
+
+  function schedule(): void {
+    clearTimeout(timer)
+    if (!active || paused) return
+    // Signed out or without access: asking again doesn't change that. Signing in starts it again.
+    if (error.value?.kind === 'signedOut' || error.value?.kind === 'forbidden') return
+    timer = setTimeout(() => void refresh().then(schedule), nextHubDelay(failures))
+  }
+
+  function start(): void {
+    if (active) return
+    active = true
+    void refresh().then(schedule)
+    void App.addListener('appStateChange', ({ isActive }) => {
+      paused = !isActive
+      if (paused) clearTimeout(timer)
+      else void refresh().then(schedule)
+    }).then((handle) => {
+      if (active) listener = handle
+      else void handle.remove()
+    })
+  }
+
+  function stop(): void {
+    active = false
+    clearTimeout(timer)
+    void listener?.remove()
+    listener = undefined
+  }
+
+  // The refresh button.
+  function refreshNow(): Promise<void> {
+    failures = 0
+    forceCheck = true
+    portalDenied = false
+    clearTimeout(timer)
+    return refresh().then(schedule)
+  }
+
+  watch(useKeycloak().status, (status) => {
+    if (status === 'signedIn' && active && (error.value?.kind === 'signedOut' || portalError.value === 'signedOut')) {
+      failures = 0
+      portalDenied = false
+      void refresh().then(schedule)
+    }
+  })
+
+  let users = 0
+  function acquire(): void {
+    if (++users === 1) start()
+  }
+  function release(): void {
+    if (users > 0 && --users === 0) stop()
+  }
+
+  return {
+    domain: key,
+    hosts,
+    counts,
+    fetchedAt,
+    stale,
+    error,
+    observation,
+    portalError,
+    hasPortal,
+    loading,
+    refreshing,
+    refresh: refreshNow,
+    acquire,
+    release,
+  }
+}
+
+export type SiteCard = ReturnType<typeof createSiteCard>
+
+// One card per site for the whole app session, so leaving the hub and coming back keeps its state.
+const cards = new Map<string, SiteCard>()
+
+export function useSiteCard(domain: string): SiteCard {
+  const key = domain.toLowerCase()
+  let card = cards.get(key)
+  if (!card) {
+    card = createSiteCard(key)
+    cards.set(key, card)
+  }
+  return card
+}
+
+// For tests.
+export function resetSiteCards(): void {
+  cards.forEach((card) => card.release())
+  cards.clear()
+  taskNames.clear()
+  superusers.clear()
+}
+
+// The cards of the hub screen. They poll while the screen is shown.
+export function useHub() {
+  const { sites } = useHubSites()
+  const { getSite } = useSites()
+  const list = computed(() => sites.value.map((domain) => ({ card: useSiteCard(domain), site: getSite(domain).site })))
+
+  const held = new Set<SiteCard>()
+  function sync(): void {
+    const wanted = new Set(list.value.map((entry) => entry.card))
+    for (const card of held) {
+      if (!wanted.has(card)) {
+        card.release()
+        held.delete(card)
+      }
+    }
+    for (const card of wanted) {
+      if (!held.has(card)) {
+        card.acquire()
+        held.add(card)
+      }
+    }
+  }
+  let mounted = false
+  onMounted(() => {
+    mounted = true
+    sync()
+  })
+  // Site files arrive after the first render, so the list can fill up later.
+  watch(list, () => mounted && sync())
+  onUnmounted(() => {
+    mounted = false
+    held.forEach((card) => card.release())
+    held.clear()
+  })
+
+  const refreshAll = (): Promise<void[]> => Promise.all(list.value.map((entry) => entry.card.refresh()))
+  return { list, refreshAll }
+}

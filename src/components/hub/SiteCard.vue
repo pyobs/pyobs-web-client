@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useProfiles } from '@/composables/useProfiles'
+import { formatAge } from '@/features/admin/format'
+import type { SiteCard } from '@/features/hub/useHub'
+import type { SiteInfo } from '@/utils/siteInfo'
+import { dayPhase, sunAltitude } from '@/utils/sun'
+
+// One site on the hub: module health, local time and day or night, and how old the data is.
+const props = defineProps<{ card: SiteCard; site: SiteInfo | undefined; now: number }>()
+const router = useRouter()
+const { xmppProfiles } = useProfiles()
+
+const name = computed(() => props.site?.name ?? props.card.domain)
+const counts = computed(() => props.card.counts.value)
+const error = computed(() => props.card.error.value)
+const stale = computed(() => props.card.stale.value)
+const age = computed(() => {
+  const at = props.card.fetchedAt.value
+  return at === null ? '' : formatAge((props.now - at) / 1000)
+})
+const unreadable = computed(() => props.card.hosts.value.filter((h) => h.error !== null))
+
+const place = computed(() => {
+  const location = props.site?.location
+  if (!location) return null
+  const date = new Date(props.now)
+  let time = ''
+  try {
+    time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: location.timezone }).format(date)
+  } catch {
+    return null
+  }
+  const phase = dayPhase(sunAltitude({ latitudeDeg: location.latitude, longitudeDeg: location.longitude }, date))
+  const icon = { day: 'bi-sun', twilight: 'bi-sunset', night: 'bi-moon-stars' }[phase]
+  return { time, phase, icon }
+})
+
+function clock(ms: number): string {
+  const zone = props.site?.location?.timezone
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(ms)
+}
+
+// The portal's running or next observation, in the site's time zone (the viewer's without a location).
+const observationLine = computed<{ text: string; tone: 'muted' | 'warning' } | null>(() => {
+  if (!props.card.hasPortal.value) return null
+  const problem = props.card.portalError.value
+  if (problem === 'noAccess') return { text: `No portal access for your account at ${name.value}.`, tone: 'warning' }
+  // A login that has ended is said once, on the hub's sign-in card.
+  if (problem === 'signedOut') return null
+  const o = props.card.observation.value
+  if (!o) return problem ? { text: 'Observation: no answer.', tone: 'muted' } : null
+  const label = (part: { name: string | null; task: string }): string => part.name ?? part.task
+  let text: string
+  if (o.current) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
+  else if (o.next) text = `Next: ${label(o.next)} at ${clock(o.next.start)}`
+  // Non-superusers only see public projects and their own.
+  else text = o.superuser === false ? 'None visible to you' : 'No observation planned'
+  if (problem) text += ` (no answer, last data ${formatAge((props.now - o.at) / 1000)})`
+  return { text, tone: 'muted' }
+})
+
+const canConnect = computed(() => xmppProfiles.value.some((p) => p.domain.toLowerCase() === props.card.domain))
+
+function open(): void {
+  void router.push(`/admin/${encodeURIComponent(props.card.domain)}`)
+}
+
+// The profile list is where connecting happens (password, remembered login).
+function connect(): void {
+  void router.push({ name: 'login' })
+}
+
+const message = computed(() => {
+  switch (error.value?.kind) {
+    case 'forbidden':
+      return `No admin access for your account at ${name.value}.`
+    case 'signedOut':
+      return 'Sign in to see this site.'
+    // The site file names an admin service, so nothing answering is the likelier reason than none.
+    case 'unavailable':
+    case 'timeout':
+      return 'No answer.'
+    case 'server':
+      return error.value.message || `Server error ${error.value.status}`
+    default:
+      return ''
+  }
+})
+</script>
+
+<template>
+  <div
+    class="pyobs-card h-100 d-flex flex-column gap-2"
+    :class="{ 'opacity-50': stale && counts }"
+    style="cursor: pointer"
+    role="button"
+    :data-testid="`hub-card-${card.domain}`"
+    @click="open"
+  >
+    <div class="d-flex align-items-baseline gap-2">
+      <h2 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h2>
+      <span v-if="place" class="text-light small text-nowrap" :title="place.phase">
+        <i class="bi me-1" :class="place.icon"></i>{{ place.time }}
+        <span class="text-muted">{{ place.phase }}</span>
+      </span>
+    </div>
+
+    <div v-if="counts" class="d-flex flex-wrap align-items-baseline gap-2 small">
+      <span v-if="counts.problems" class="text-danger">{{ counts.problems }} failed</span>
+      <span class="text-success">{{ counts.running }} running</span>
+      <span class="text-secondary">{{ counts.stopped }} stopped</span>
+    </div>
+    <p v-else-if="card.loading.value && !error" class="text-muted small mb-0">
+      <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…
+    </p>
+
+    <p v-if="message" class="small mb-0" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
+      {{ message }}<span v-if="counts && age"> Last data {{ age }}.</span>
+    </p>
+    <p v-for="host in unreadable" :key="host.name" class="small text-warning mb-0">
+      {{ host.label }}: no answer<span v-if="host.at"> (last data {{ formatAge((now - host.at) / 1000) }})</span>
+    </p>
+
+    <p v-if="observationLine" class="small mb-0" :class="observationLine.tone === 'warning' ? 'text-warning' : 'text-light'">
+      <i class="bi bi-binoculars me-1 text-secondary"></i>{{ observationLine.text }}
+    </p>
+
+    <!-- weather and roof go here (issue #73) -->
+
+    <div class="d-flex align-items-center gap-2 mt-auto pt-1">
+      <span class="text-muted small flex-grow-1">
+        <template v-if="age && !message">updated {{ age }}</template>
+      </span>
+      <button v-if="canConnect" type="button" class="btn btn-outline-secondary btn-sm" @click.stop="connect">
+        Connect
+      </button>
+    </div>
+  </div>
+</template>

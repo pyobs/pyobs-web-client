@@ -110,4 +110,44 @@ describe('keycloakFetch', () => {
     expect((await keycloakFetch(URL_OK)).status).toBe(401)
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('does not sign out after a second 401 when expireOnRejected is false', async () => {
+    fetchMock.mockResolvedValue(json({}, 401))
+    keycloak.accessToken.mockResolvedValueOnce('token-1').mockResolvedValueOnce('token-2')
+    const result = await keycloakFetch(URL_OK, { expireOnRejected: false })
+    expect(result.status).toBe(401)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(keycloak.expire).not.toHaveBeenCalled()
+  })
+
+  it('does not sign out when the refresh gives no token and expireOnRejected is false', async () => {
+    fetchMock.mockResolvedValue(json({}, 401))
+    keycloak.accessToken.mockResolvedValueOnce('token-1').mockResolvedValueOnce(null)
+    await keycloakFetch(URL_OK, { expireOnRejected: false })
+    expect(keycloak.expire).not.toHaveBeenCalled()
+  })
+
+  it('sets no timeout by default and a signal when asked', async () => {
+    fetchMock.mockResolvedValue(json({}))
+    await keycloakFetch(URL_OK)
+    expect(init(0).signal).toBeUndefined()
+    await keycloakFetch(URL_OK, { timeoutMs: 5000 })
+    expect(init(1).signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('reports a timeout as not available and timed out', async () => {
+    fetchMock.mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'))
+    expect(await keycloakFetch(URL_OK, { timeoutMs: 5000 })).toEqual({
+      status: 0,
+      data: null,
+      available: false,
+      timedOut: true,
+    })
+  })
+
+  it('does not call a network error a timeout', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const result = await keycloakFetch(URL_OK, { timeoutMs: 5000 })
+    expect(result.timedOut).toBeUndefined()
+  })
 })
