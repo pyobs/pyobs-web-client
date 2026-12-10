@@ -9,7 +9,18 @@ services:
       # The same address for the phone (through adb reverse) and for the portal: it is the token issuer.
       KC_HOSTNAME: http://localhost:8180
       KC_HTTP_ENABLED: "true"
-    ports:
-      - "127.0.0.1:8180:8080"
+      KC_PROXY_HEADERS: xforwarded
     volumes:
       - ./realm.json:/opt/keycloak/data/import/realm.json:ro
+
+  # In front of Keycloak, as on the real server: it also serves the login server's pyobs.json, which
+  # names the app's client and the domains that may get a token.
+  proxy:
+    image: nginx:alpine
+    depends_on:
+      - keycloak
+    ports:
+      - "127.0.0.1:8180:8180"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./login-servers.json:/etc/nginx/pyobs/login-servers.json:ro

@@ -1,6 +1,10 @@
 {
   "version": 1,
   "name": "Local test stack",
+  "keycloak": {
+    "issuer": "http://localhost:8180/realms/pyobs",
+    "client_id": "pyobs-app"
+  },
   "services": [
     {
       "type": "portal",

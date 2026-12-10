@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { seedLoginServer } from './seedLoginServer'
 
 // The web start: when it may redirect to Keycloak on its own, and what a login leaves behind.
 
@@ -48,7 +49,9 @@ async function fresh() {
 describe('useKeycloak on the web', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
     localStorage.clear()
+    seedLoginServer()
     sessionStorage.clear()
     window.history.replaceState(null, '', '/dashboard')
     manager.getUser.mockResolvedValue(null)
@@ -148,6 +151,37 @@ describe('useKeycloak on the web', () => {
     expect(manager.signinRedirect).toHaveBeenLastCalledWith({ state: { returnTo: '/admin/iag50srv' } })
     await keycloak.login('https://evil.example/')
     expect(manager.signinRedirect).toHaveBeenLastCalledWith({ state: { returnTo: null } })
+  })
+
+  it('does nothing without a chosen login server', async () => {
+    localStorage.clear()
+    window.history.replaceState(null, '', '/auth/callback?code=c&state=s')
+    const { keycloak } = await fresh()
+    await keycloak.initialize()
+    expect(keycloak.status.value).toBe('signedOut')
+    expect(manager.signinRedirectCallback).not.toHaveBeenCalled()
+    await keycloak.login('/admin')
+    expect(manager.signinRedirect).not.toHaveBeenCalled()
+    expect(keycloak.error.value).toBe('No login server chosen.')
+  })
+
+  it('changing the login server forgets it and that this browser logged in', async () => {
+    localStorage.setItem(USED, '1')
+    sessionStorage.setItem(TRIED, '1')
+    const { keycloak } = await fresh()
+    await keycloak.initialize()
+    await keycloak.changeLoginServer()
+    expect(localStorage.getItem('pyobs_login_server')).toBeNull()
+    expect(localStorage.getItem('pyobs_login_trust')).toBeNull()
+    expect(localStorage.getItem(USED)).toBeNull()
+  })
+
+  it('keeps the login server while signed in', async () => {
+    manager.getUser.mockResolvedValue({ access_token: 'a', profile: { sub: 'x' } })
+    const { keycloak } = await fresh()
+    await keycloak.initialize()
+    await keycloak.changeLoginServer()
+    expect(localStorage.getItem('pyobs_login_server')).not.toBeNull()
   })
 
   it('expire forgets the tokens without going to Keycloak', async () => {

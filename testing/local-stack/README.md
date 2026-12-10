@@ -9,7 +9,7 @@ need no shared network.
 
 | What | Port | How |
 |---|---|---|
-| Keycloak (realm `pyobs`) | 8180 | `docker compose` |
+| Keycloak (realm `pyobs`), behind nginx which also serves `login-servers.json` | 8180 | `docker compose` |
 | Portal (from your pyobs-portal checkout, SQLite) | 8097 | `run-portal.sh` |
 | Site file `/.well-known/pyobs.json` | 8099 | `run-site.sh` |
 
@@ -56,9 +56,9 @@ projects are read-only." and `nobody` sees only M81.
 
 ## Android (dev app)
 
-The dev build is `org.pyobs.app.dev`, next to the release app. Two build flags turn on the local stack:
-`VITE_LOCAL_STACK=<site file port>` lets the app talk plain `http` to `localhost` (nothing else), and
-`VITE_KEYCLOAK_ISSUER` points the login at the local Keycloak. Without them the app is unchanged.
+The dev build is `org.pyobs.app.dev`, next to the release app. One build flag turns on the local stack:
+`VITE_LOCAL_STACK=<site file port>` lets the app talk plain `http` to `localhost` (nothing else). Without it
+the app is unchanged. The login server comes from the site file, as with a real site.
 
 From the repo root:
 
@@ -67,15 +67,15 @@ adb reverse tcp:8180 tcp:8180 && adb reverse tcp:8097 tcp:8097 && adb reverse tc
 ```
 
 ```bash
-export VITE_LOCAL_STACK=8099 VITE_KEYCLOAK_ISSUER=http://localhost:8180/realms/pyobs
+export VITE_LOCAL_STACK=8099
 npm run build-only && npx cap sync android && (cd android && ./gradlew installDebug)
 ```
 
-In the app: add the site `localhost` (it gets the name "Local test stack" from the site file), sign in with
-the pyobs account as one of the users above, then open the hub and tap Tasks. `adb reverse` is lost when
+In the app: add the site `localhost` (it gets the name "Local test stack" from the site file), tap "Sign in"
+on the pyobs account, confirm `localhost:8180`, sign in as one of the users above, then open the hub and tap Tasks. `adb reverse` is lost when
 the phone is unplugged or `adb` restarts, so repeat it then.
 
-For the web app, run `VITE_KEYCLOAK_ISSUER=http://localhost:8180/realms/pyobs VITE_LOCAL_STACK=8099 npm run dev`
+For the web app, run `VITE_LOCAL_STACK=8099 npm run dev`
 and open `http://localhost:5173`. The hub and the task pages are app only; to see them in the browser, run
 `localStorage.setItem('pyobs_app_features', '1')` in its console and reload.
 

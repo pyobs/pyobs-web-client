@@ -10,7 +10,7 @@ import {
   type INavigator,
   type User,
 } from 'oidc-client-ts'
-import { keycloakClientId, keycloakIssuer } from '@/utils/keycloakConfig'
+import { useLoginServer, type ChosenServer } from '@/composables/useLoginServer'
 import { secureStateStore } from '@/utils/secureStateStore'
 import { clearHubCache } from '@/features/hub/hubCache'
 
@@ -39,7 +39,8 @@ let returnTo: string | null = null
 const USED_KEY = 'pyobs_keycloak_used'
 const TRIED_KEY = 'pyobs_keycloak_silent_tried'
 
-let manager: Promise<UserManager> | null = null
+// One manager for the chosen login server, built again when that changes.
+let manager: { key: string; value: Promise<UserManager> } | null = null
 let initialized: Promise<void> | null = null
 let refreshing: Promise<User | null> | null = null
 
@@ -99,18 +100,25 @@ async function nativeRedirectUri(): Promise<string> {
   return `${(await App.getInfo()).id}:/callback`
 }
 
-function getManager(): Promise<UserManager> {
-  manager ??= createManager()
-  return manager
+function chosenServer(): ChosenServer | null {
+  return useLoginServer().chosen.value
 }
 
-async function createManager(): Promise<UserManager> {
+function getManager(): Promise<UserManager> {
+  const server = chosenServer()
+  if (!server) return Promise.reject(new Error('No login server chosen.'))
+  const key = `${server.issuer} ${server.clientId}`
+  if (manager?.key !== key) manager = { key, value: createManager(server) }
+  return manager.value
+}
+
+async function createManager(server: ChosenServer): Promise<UserManager> {
   const native = Capacitor.isNativePlatform()
   const redirectUri = native ? await nativeRedirectUri() : webRedirectUri()
   return new UserManager(
     {
-      authority: keycloakIssuer,
-      client_id: keycloakClientId,
+      authority: server.issuer,
+      client_id: server.clientId,
       redirect_uri: redirectUri,
       post_logout_redirect_uri: redirectUri,
       // offline_access: the phone login has to outlive Keycloak's SSO session.
@@ -169,12 +177,17 @@ async function onAppUrlOpen(url: string): Promise<void> {
 
 async function initializeNative(): Promise<void> {
   // Load before listening: on a cold start the retained redirect event fires right away, and its
-  // result must not be overwritten by an older read.
-  setUser(await (await getManager()).getUser())
+  // result must not be overwritten by an older read. The listener is needed without a login server
+  // too, the first one is chosen while the app runs.
+  setUser(chosenServer() ? await (await getManager()).getUser() : null)
   await App.addListener('appUrlOpen', ({ url }) => void onAppUrlOpen(url))
 }
 
 async function initializeWeb(): Promise<void> {
+  if (!chosenServer()) {
+    setUser(null)
+    return
+  }
   const url = window.location.href
   if (isSigninResponse(url)) {
     await finishSignin(url)
@@ -201,9 +214,11 @@ export function useKeycloak() {
   function initialize(): Promise<void> {
     initialized ??= (async () => {
       try {
-        void getManager()
-          .then((m) => m.clearStaleState())
-          .catch(() => {})
+        if (chosenServer()) {
+          void getManager()
+            .then((m) => m.clearStaleState())
+            .catch(() => {})
+        }
         await (Capacitor.isNativePlatform() ? initializeNative() : initializeWeb())
       } catch (e) {
         error.value = describe(e)
@@ -216,6 +231,7 @@ export function useKeycloak() {
   async function login(path?: string): Promise<void> {
     error.value = ''
     try {
+      await useLoginServer().refreshForSignin()
       await (await getManager()).signinRedirect({ state: { returnTo: safeReturnTo(path) } })
     } catch (e) {
       error.value = describe(e)
@@ -228,6 +244,10 @@ export function useKeycloak() {
     // The hub's cached site state needs a login to be read, so it goes with the login.
     clearHubCache()
     await refreshing?.catch(() => {})
+    if (!chosenServer()) {
+      setUser(null)
+      return
+    }
     try {
       await (await getManager()).signoutRedirect()
     } catch (e) {
@@ -241,6 +261,10 @@ export function useKeycloak() {
   // A valid access token, refreshed if needed (or if `refresh` is set, e.g. after a 401). null
   // means "log in again".
   async function accessToken(options: { refresh?: boolean } = {}): Promise<string | null> {
+    if (!chosenServer()) {
+      setUser(null)
+      return null
+    }
     const user = await (await getManager()).getUser()
     if (
       !options.refresh &&
@@ -276,8 +300,20 @@ export function useKeycloak() {
 
   // Forget the tokens here without going to Keycloak, for a server that keeps refusing them.
   async function expire(): Promise<void> {
-    await (await getManager()).removeUser()
+    if (chosenServer()) await (await getManager()).removeUser()
     setUser(null)
+  }
+
+  // Forget the chosen login server, so that the next sign-in asks again. Only while signed out: tokens
+  // of one server must never meet the domain list of another.
+  async function changeLoginServer(): Promise<void> {
+    if (status.value !== 'signedOut') return
+    error.value = ''
+    await expire()
+    remember('localStorage', USED_KEY, false)
+    clearHubCache()
+    useLoginServer().forget()
+    manager = null
   }
 
   // Whether this browser or app has logged in before (a silent login can bring it back).
@@ -301,6 +337,7 @@ export function useKeycloak() {
     logout,
     accessToken,
     expire,
+    changeLoginServer,
     takeReturnTo,
     hasLoggedInBefore,
   }

@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
-import { CORS, mockKeycloak } from './keycloakMock'
+import { CORS, KEYCLOAK, mockKeycloak } from './keycloakMock'
 
 // The admin screens against a route-mocked Keycloak and web-admin: the suite has no fixture for
 // either, so this deviates from "no mocked backend". The live check is manual (see
@@ -18,7 +18,7 @@ async function mockBackend(page: Page, options: { adminStatus?: number } = {}): 
   await page.route(`https://${DOMAIN}/.well-known/pyobs.json`, (route) =>
     route.fulfill({
       headers: CORS,
-      json: { version: 1, name: 'IAG50', services: [{ type: 'admin', url: `https://admin.${DOMAIN}/`, api: API }] },
+      json: { version: 1, name: 'IAG50', keycloak: KEYCLOAK, services: [{ type: 'admin', url: `https://admin.${DOMAIN}/`, api: API }] },
     }),
   )
 
@@ -151,6 +151,9 @@ test('signing in on the site list brings the admin entry', async ({ page }) => {
 
   // The hub is app only, so a browser stays on the site list after the sign-in.
   await page.getByRole('button', { name: 'Sign in' }).click()
+  // The first sign-in asks which server gets the password.
+  await expect(page.getByTestId('login-server-host')).toHaveText('auth.monet.uni-goettingen.de')
+  await page.getByTestId('login-server-yes').click()
   await expect(page.getByTitle('Admin')).toBeVisible({ timeout: 15000 })
   await expect(page).not.toHaveURL(/\/hub/)
 })

@@ -89,3 +89,6 @@ Implementation plans, checklist-style.
 - [2026-12-10-portal-task-editor-mobile.md](2026-12-10-portal-task-editor-mobile.md) — portal tasks in the
   app, reduced flow: duplicate, simple fields, target (app only, no scripts, constraints or plots). Step 6,
   cut down. **implemented**, not released
+- [2026-12-10-login-server-from-site-file.md](2026-12-10-login-server-from-site-file.md): login server
+  from a saved site's `pyobs.json` (confirmed once at first sign-in), trusted token domains from a
+  `pyobs.json` on the issuer's host instead of the built-in list. **implemented**, not released

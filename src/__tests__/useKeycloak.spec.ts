@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import './seedLoginServer'
 
 const manager = {
   getUser: vi.fn(),

@@ -1,16 +1,16 @@
 import { computed, watch } from 'vue'
 import { useKeycloak } from '@/composables/useKeycloak'
+import { useLoginServer } from '@/composables/useLoginServer'
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { appFeatures } from '@/features/hub/appOnly'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 function siteHasService(domain: string): boolean {
-  return (
-    useSites()
-      .getSite(domain)
-      .site?.services.some((s) => (s.type === 'admin' || s.type === 'portal') && s.api !== undefined && mayReceiveToken(s.api)) ?? false
-  )
+  const site = useSites().getSite(domain).site
+  // A site that uses another login server would only answer 401.
+  if (!site?.keycloak || site.keycloak.issuer !== useLoginServer().chosen.value?.issuer) return false
+  return site.services.some((s) => (s.type === 'admin' || s.type === 'portal') && s.api !== undefined && mayReceiveToken(s.api))
 }
 
 // Which sites get a card on the hub: the user's saved sites (with or without an XMPP login) whose site
