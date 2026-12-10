@@ -1,6 +1,6 @@
 # Sites and XMPP logins: splitting the XMPP login from the profile
 
-Status: decided and implemented (2026-12-09, branch `feature/xmpp-login-split`, not released). Shape and all
+Status: decided, implemented and released in 0.20.0 (2026-12-09). Shape and all
 open questions answered by Tim, see "Decided" and the list at the end.
 
 Repos: pyobs-web-client

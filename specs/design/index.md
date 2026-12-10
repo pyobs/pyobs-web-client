@@ -27,7 +27,7 @@ Living architecture/design docs, one per feature or subsystem. Kept around after
   `integrated-site-services.md`
 - [xmpp-login-and-sites.md](xmpp-login-and-sites.md) — profiles split into a list of sites (domains)
   and a list of XMPP logins attached to a domain, XMPP optional; linked apps per site. Supersedes the
-  "Profiles" section of `integrated-site-services.md`. *implemented, not released*
+  "Profiles" section of `integrated-site-services.md`. *implemented, released in 0.20.0*
 - [integrated-site-services.md](integrated-site-services.md) — web-admin and portal features
   inside this app (web and phone), Keycloak login next to XMPP, sites by subdomain convention.
   *proposed (brainstorming)*

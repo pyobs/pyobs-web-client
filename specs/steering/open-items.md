@@ -25,6 +25,11 @@ instead of this list for the completed-feature catalog.
   (raw mode is hidden on mobile, so not blocking); colour cameras (raw shows a notice; needs its
   own issue); cuts use the whole received frame, not just the zoomed region.
 
+- **Roof row, untested states** — only "closed" was seen on a real roof (MONET South, 2026-12-10). Open, moving and
+  error come from the `MotionStatus` mapping and unit tests. Not done: `loop_blocked` from web-admin's `statuses`
+  to catch a roof module whose main loop hangs (its state would stay at the last value). For a dome, whether
+  `tracking` should read "open" is a guess. See `pyobs-core/specs/plans/2026-12-09-module-state-via-control-socket.md`.
+
 Unchecked risks (no dedicated plan, tracked here so they aren't lost):
 
 - **Does WebView feel "good enough"?** — still open, waiting on real use via
