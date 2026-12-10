@@ -25,7 +25,11 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 ## Architecture
 
 - **Frontend in this repo.** Admin and portal features live here (e.g. `src/features/admin`,
-  `src/features/portal`), same Vue/TypeScript/Bootstrap stack. No widget packages in other repos.
+  `src/features/portal`), same Vue/TypeScript/Bootstrap stack. The plan is to share widgets between
+  this client and the web services (portal, web-admin), so nothing is built twice. Not done yet: no shared
+  package exists, and how to share across Django templates and Vue is open (web components or a JS package).
+  Until then widgets are written here, kept free of app state so they can be moved out, and the first one
+  that has a second consumer decides the form.
 - **Backends stay in their repos, API only for this app.** Neither backend has an OpenAPI schema
   today (checked 2026-12-08: no `drf-spectacular` in pyobs-portal, no DRF in web-admin). web-admin
   has a small contract instead: a public `GET /api/app/` with `api_version` and `features`, the
