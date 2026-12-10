@@ -106,14 +106,17 @@ export function angleNote(klass: string, key: string, text: string): string {
 
 // ---- The draft ---------------------------------------------------------------------------------------------------
 
-// The values as typed (text), keyed by field.
+// The values as typed (text), keyed by field. RA and Dec of a sidereal target start out as "hh:mm:ss.ss" and
+// "+dd:mm:ss.s" (the stored degrees have float noise and are hard to read); an angle left alone is not re-read from that
+// text, see `changedTarget`.
 export type TargetDraft = Record<string, string>
 
 export function targetDraftOf(target: PortalObject, fields: TargetField[]): TargetDraft {
   const draft: TargetDraft = {}
   for (const f of fields) {
     const value = target[f.key]
-    draft[f.key] = typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
+    if (typeof value === 'number' && isAngle(target.class, f.key)) draft[f.key] = formatAngle(value, f.key)
+    else draft[f.key] = typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
   }
   return draft
 }
