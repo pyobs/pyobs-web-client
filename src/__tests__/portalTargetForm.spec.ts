@@ -6,6 +6,7 @@ import {
   formatAngle,
   parseAngle,
   targetDraftOf,
+  describeTargetChanges,
   targetErrors,
   targetFieldsOf,
 } from '@/features/portal/targetForm'
@@ -138,5 +139,20 @@ describe('targetErrors and changedTarget', () => {
 
   it('leaves a field alone that is not valid yet', () => {
     expect(changedTarget(target, fields, { name: 'Andromeda', ra: 'abc', dec: '41.27' })).toBeNull()
+  })
+})
+
+describe('describeTargetChanges', () => {
+  const fields = targetFieldsOf(SIDEREAL, siderealSchema)!
+
+  it('lists the changed fields as the form shows them', () => {
+    expect(describeTargetChanges(target, { ...target, name: 'B', ra: 15 }, fields)).toEqual([
+      { label: 'Name', from: 'Andromeda', to: 'B' },
+      { label: 'RA', from: '00:42:43.20', to: '01:00:00.00' },
+    ])
+  })
+
+  it('writes degrees when the sexagesimal text would look the same', () => {
+    expect(describeTargetChanges(target, { ...target, ra: 10.68000001 }, fields)).toEqual([{ label: 'RA', from: '10.68', to: '10.68000001' }])
   })
 })

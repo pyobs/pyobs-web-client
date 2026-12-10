@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
+import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetForm from '@/components/portal/TargetForm.vue'
 import {
   duplicateTask,
@@ -17,6 +18,7 @@ import {
   changedFields,
   copyDraftOf,
   copyErrors,
+  describeChanges,
   draftErrors,
   draftOf,
   CODE_MAX,
@@ -184,8 +186,22 @@ function messages(field: string): string[] {
   return own ? [own, ...server] : server
 }
 
+// "Save" only lists the changes; "Confirm" sends them. Typing again closes the list.
+const confirming = ref(false)
+watch(draft, () => (confirming.value = false), { deep: true })
+const confirmWarning = computed(() => {
+  if (changes.value.active === true) return 'The task becomes active: the telescope may observe it.'
+  if (task.value?.active && changes.value.active === undefined) return 'This task is active: the telescope may observe it with these values.'
+  return ''
+})
+
+function askSave(): void {
+  if (canSave.value) confirming.value = true
+}
+
 async function save(): Promise<void> {
   const current = task.value
+  confirming.value = false
   if (!current || !canSave.value) return
   saving.value = true
   notice.value = null
@@ -260,7 +276,7 @@ const targetLine = computed(() => {
       <p v-else-if="loading" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
 
       <template v-else-if="task">
-        <form class="pyobs-card mb-3" data-testid="portal-form" @submit.prevent="save">
+        <form class="pyobs-card mb-3" data-testid="portal-form" @submit.prevent="askSave">
           <div class="mb-3">
             <label class="form-label small text-muted" for="t-name">Name</label>
             <input id="t-name" v-model="draft.name" class="form-control" :maxlength="NAME_MAX + 10" autocomplete="off" style="min-height: 44px" />
@@ -283,7 +299,14 @@ const targetLine = computed(() => {
             <label class="form-check-label" for="t-active">Active</label>
             <div v-for="m in messages('active')" :key="m" class="text-danger small">{{ m }}</div>
           </div>
-          <button type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-save">
+          <ConfirmChanges
+            v-if="confirming"
+            :changes="describeChanges(task, changes)"
+            :warning="confirmWarning"
+            @confirm="save"
+            @cancel="confirming = false"
+          />
+          <button v-else type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-save">
             <span v-if="saving" class="spinner-border spinner-border-sm me-2" role="status"></span>Save
           </button>
           <div v-if="notice" class="alert mt-3 mb-0 small" :class="`alert-${notice.tone}`" role="status" data-testid="portal-notice">
@@ -296,6 +319,7 @@ const targetLine = computed(() => {
           :target="task.target"
           :fields="targetFields"
           :busy="targetBusy"
+          :active="task.active"
           @save="saveTarget"
         />
         <div v-if="targetNotice" class="alert mb-3 small" :class="`alert-${targetNotice.tone}`" role="status" data-testid="portal-target-notice">

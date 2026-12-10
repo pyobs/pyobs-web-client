@@ -399,18 +399,33 @@ test('a task is changed with only the changed fields, and a refusal is shown', a
   await expect(page.locator('#t-name')).toHaveValue('Andromeda')
   await expect(save).toBeDisabled()
   await page.getByLabel('Priority').fill('7')
+  // Save only lists the changes, nothing is sent until they are confirmed
   await save.click()
+  await expect(page.getByTestId('portal-confirm')).toContainText('Priority: 5 → 7')
+  await expect(page.getByTestId('portal-confirm')).toContainText('This task is active')
+  await page.getByTestId('portal-confirm-no').click()
+  await expect(page.getByTestId('portal-confirm')).toHaveCount(0)
+  expect(patches).toHaveLength(0)
+  // typing again closes an open list
+  await save.click()
+  await page.getByLabel('Priority').fill('8')
+  await expect(page.getByTestId('portal-confirm')).toHaveCount(0)
+  await page.getByLabel('Priority').fill('7')
+  await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
   await expect(page.getByTestId('portal-notice')).toHaveText('Saved.')
   expect(patches).toEqual([{ priority: 7 }])
   await expect(save).toBeDisabled()
 
   await page.getByLabel('Priority').fill('9000')
   await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
   await expect(page.getByTestId('portal-notice')).toContainText('not a member of project galaxies')
 
   await page.getByLabel('Priority').fill('7')
   await page.locator('#t-name').fill('Too long')
   await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
   await expect(page.getByTestId('portal-form')).toContainText('no more than 30 characters')
 
   // a value the app can see is wrong is not sent
@@ -438,6 +453,9 @@ test('the target is changed with hours and degrees, the whole target is sent, a 
   await page.getByTestId('target-dec').fill('+41:16:09')
   await expect(page.getByTestId('target-note-ra')).toHaveText('10.68458333° = 00:42:44.30')
   await save.click()
+  await expect(page.getByTestId('portal-confirm')).toContainText('RA: 00:42:43.20 → 00:42:44.30')
+  expect(patches).toHaveLength(0)
+  await page.getByTestId('portal-confirm-yes').click()
   await expect(page.getByTestId('portal-target-notice')).toHaveText('Target saved.')
   expect(patches).toEqual([
     { target: { class: 'pyobs.robotic.scheduler.targets.SiderealTarget', name: 'Andromeda', ra: 10.68458333, dec: 41.26916667 } },
@@ -446,6 +464,7 @@ test('the target is changed with hours and degrees, the whole target is sent, a 
 
   await page.getByTestId('target-name').fill('Rejected')
   await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
   await expect(page.getByTestId('portal-target-notice')).toContainText('Not allowed for this project.')
   expect(patches).toHaveLength(2)
 })
@@ -467,6 +486,7 @@ test('a write without a readable answer reloads the task and is not sent again',
   await page.goto('/portal/' + IAG + '/tasks/M31')
   await page.getByLabel('Priority').fill('1234')
   await page.getByTestId('portal-save').click()
+  await page.getByTestId('portal-confirm-yes').click()
   await expect(page.getByTestId('portal-notice')).toContainText('No clear answer')
   // what the portal has now (the mock did not keep the change), and no second request
   await expect(page.getByLabel('Priority')).toHaveValue('5')

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseTask } from '../features/portal/api'
-import { changedFields, copyDraftOf, copyErrors, draftErrors, draftOf } from '../features/portal/taskForm'
+import { describeChanges, changedFields, copyDraftOf, copyErrors, draftErrors, draftOf } from '../features/portal/taskForm'
 
 const task = (extra: Record<string, unknown> = {}) =>
   parseTask({
@@ -71,5 +71,18 @@ describe('duplicate form', () => {
     expect(copyErrors({ ...ok, id: 'a b' }, t).id).toBeDefined()
     expect(copyErrors({ ...ok, id: 'M31' }, t).id).toBe('Not the code of the original.')
     expect(copyErrors({ ...ok, name: ' ' }, t).name).toBeDefined()
+  })
+})
+
+describe('describeChanges', () => {
+  it('lists the changes in the words and units of the form', () => {
+    const before = { name: 'A', priority: 1, duration: 600, active: false } as Parameters<typeof describeChanges>[0]
+    expect(describeChanges(before, { name: 'B', priority: 2, duration: 90, active: true })).toEqual([
+      { label: 'Name', from: 'A', to: 'B' },
+      { label: 'Priority', from: '1', to: '2' },
+      { label: 'Duration', from: '10 min', to: '1.5 min' },
+      { label: 'Active', from: 'off', to: 'on' },
+    ])
+    expect(describeChanges(before, {})).toEqual([])
   })
 })
