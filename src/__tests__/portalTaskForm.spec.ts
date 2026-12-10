@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseTask } from '../features/portal/api'
-import { changedFields, draftErrors, draftOf } from '../features/portal/taskForm'
+import { changedFields, copyDraftOf, copyErrors, draftErrors, draftOf } from '../features/portal/taskForm'
 
 const task = (extra: Record<string, unknown> = {}) =>
   parseTask({
@@ -52,5 +52,24 @@ describe('task form', () => {
       name: 'At most 30 characters.',
       priority: 'Between 0 and 9999.',
     })
+  })
+})
+
+describe('duplicate form', () => {
+  it('suggests a name, and no code', () => {
+    expect(copyDraftOf(task())).toEqual({ id: '', name: 'Andromeda copy' })
+    expect(copyDraftOf(task({ name: 'x'.repeat(30) })).name).toHaveLength(30)
+  })
+
+  it('wants a code that fits a URL and is not the original', () => {
+    const t = task()
+    const ok = { id: 'M31b', name: 'Copy' }
+    expect(copyErrors(ok, t)).toEqual({})
+    expect(copyErrors({ ...ok, id: '' }, t).id).toBeDefined()
+    expect(copyErrors({ ...ok, id: 'x'.repeat(11) }, t).id).toBe('At most 10 characters.')
+    expect(copyErrors({ ...ok, id: 'a/b' }, t).id).toBeDefined()
+    expect(copyErrors({ ...ok, id: 'a b' }, t).id).toBeDefined()
+    expect(copyErrors({ ...ok, id: 'M31' }, t).id).toBe('Not the code of the original.')
+    expect(copyErrors({ ...ok, name: ' ' }, t).name).toBeDefined()
   })
 })

@@ -1,13 +1,24 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
-import { fetchTask, patchTask, type PortalTask, type TaskError } from '@/features/portal/api'
-import { changedFields, draftErrors, draftOf, NAME_MAX, type TaskDraft } from '@/features/portal/taskForm'
+import { duplicateTask, fetchTask, patchTask, type PortalTask, type TaskError } from '@/features/portal/api'
+import {
+  changedFields,
+  copyDraftOf,
+  copyErrors,
+  draftErrors,
+  draftOf,
+  CODE_MAX,
+  NAME_MAX,
+  type CopyDraft,
+  type TaskDraft,
+} from '@/features/portal/taskForm'
 import { portalApiOf } from '@/features/portal/usePortalSite'
 
 // One task: name, priority, duration and active can be changed here (the target comes in step 5).
 const route = useRoute()
+const router = useRouter()
 const domain = computed(() => String(route.params.domain))
 const code = computed(() => String(route.params.task))
 
@@ -36,7 +47,71 @@ async function load(): Promise<void> {
     error.value = null
   } else error.value = result.error
 }
-onMounted(() => void load())
+onMounted(() => {
+  void load()
+  if (route.query.copied) notice.value = { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
+})
+// A duplicate opens the new task on the same screen.
+watch(code, () => {
+  notice.value = route.query.copied ? { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' } : null
+  fieldErrors.value = {}
+  copying.value = false
+  void load()
+})
+
+const copying = ref(false)
+const copy = ref<CopyDraft>({ id: '', name: '' })
+const copyBusy = ref(false)
+const copyNotice = ref<{ tone: 'warning' | 'danger'; text: string } | null>(null)
+const copyServer = ref<Record<string, string[]>>({})
+const copyLocal = computed(() => (task.value ? copyErrors(copy.value, task.value) : {}))
+const canCopy = computed(() => Object.keys(copyLocal.value).length === 0 && !copyBusy.value)
+
+function startCopy(): void {
+  if (!task.value) return
+  copy.value = copyDraftOf(task.value)
+  copyServer.value = {}
+  copyNotice.value = null
+  copying.value = true
+}
+
+function copyMessages(field: 'id' | 'name'): string[] {
+  const own = copyLocal.value[field]
+  const server = copyServer.value[field] ?? []
+  // Untouched fields don't complain before the user typed anything.
+  return own && copy.value[field] !== '' ? [own, ...server] : server
+}
+
+async function openCopy(id: string): Promise<void> {
+  await router.push({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { copied: '1' } })
+}
+
+async function duplicate(): Promise<void> {
+  const source = task.value
+  if (!source || !canCopy.value) return
+  copyBusy.value = true
+  copyNotice.value = null
+  copyServer.value = {}
+  const api = await portalApiOf(domain.value)
+  const id = copy.value.id.trim()
+  const result = api ? await duplicateTask(api, source, { id, name: copy.value.name.trim() }) : null
+  copyBusy.value = false
+  if (!result) copyNotice.value = { tone: 'danger', text: 'This site has no portal for this app.' }
+  else if (result.ok) await openCopy(result.value.id)
+  else if (result.error.kind === 'invalid') {
+    copyServer.value = result.error.fields
+    const other = Object.entries(result.error.fields).filter(([k]) => k !== 'id' && k !== 'name')
+    copyNotice.value = { tone: 'danger', text: other.length ? other.map(([, m]) => m.join(' ')).join(' ') : 'The portal did not accept the values.' }
+  } else if (result.error.kind === 'noAccess') {
+    copyNotice.value = { tone: 'danger', text: result.error.message || 'Your account may not add tasks here.' }
+  } else if (result.error.kind === 'unknown' && api) {
+    // Maybe created: ask for the new code. Sending again is safe, a code that exists is refused.
+    const check = await fetchTask(api, id)
+    if (check.ok) await openCopy(id)
+    else if (!check.ok && check.error.kind === 'notFound') copyNotice.value = { tone: 'warning', text: 'No clear answer, but the copy was not created. You can try again.' }
+    else copyNotice.value = { tone: 'warning', text: 'No clear answer from the portal. Look in the task list before trying again.' }
+  } else copyNotice.value = { tone: 'danger', text: 'The copy could not be made.' }
+}
 
 const local = computed(() => draftErrors(draft.value))
 const changes = computed(() => (task.value ? changedFields(task.value, draft.value) : {}))
@@ -155,6 +230,35 @@ const targetLine = computed(() => {
             {{ notice.text }}
           </div>
         </form>
+
+        <div class="mb-3">
+          <button v-if="!copying" type="button" class="btn btn-outline-secondary" style="min-height: 44px" data-testid="portal-copy" @click="startCopy">
+            <i class="bi bi-copy me-1"></i>Duplicate
+          </button>
+          <form v-else class="pyobs-card" data-testid="portal-copy-form" @submit.prevent="duplicate">
+            <h2 class="h6">Duplicate {{ task.id }}</h2>
+            <p class="small text-muted">Everything is copied, as an inactive task in {{ task.project }}.</p>
+            <div class="mb-3">
+              <label class="form-label small text-muted" for="c-id">New code</label>
+              <input id="c-id" v-model="copy.id" class="form-control" :maxlength="CODE_MAX + 10" autocomplete="off" autocapitalize="off" style="min-height: 44px" />
+              <div v-for="m in copyMessages('id')" :key="m" class="text-danger small">{{ m }}</div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small text-muted" for="c-name">New name</label>
+              <input id="c-name" v-model="copy.name" class="form-control" :maxlength="NAME_MAX + 10" autocomplete="off" style="min-height: 44px" />
+              <div v-for="m in copyMessages('name')" :key="m" class="text-danger small">{{ m }}</div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canCopy" data-testid="portal-copy-save">
+                <span v-if="copyBusy" class="spinner-border spinner-border-sm me-2" role="status"></span>Duplicate
+              </button>
+              <button type="button" class="btn btn-outline-secondary" style="min-height: 44px" :disabled="copyBusy" @click="copying = false">Cancel</button>
+            </div>
+            <div v-if="copyNotice" class="alert mt-3 mb-0 small" :class="`alert-${copyNotice.tone}`" role="status" data-testid="portal-copy-notice">
+              {{ copyNotice.text }}
+            </div>
+          </form>
+        </div>
 
         <dl class="pyobs-card small mb-0" data-testid="portal-task">
           <dt class="text-muted">Code</dt>

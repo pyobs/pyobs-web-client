@@ -52,3 +52,28 @@ export function changedFields(task: PortalTask, draft: TaskDraft): TaskFields {
   if (draft.active !== task.active) fields.active = draft.active
   return fields
 }
+
+// A duplicate: a new code and a name. Everything else is the original's (see duplicateBody).
+export type CopyDraft = { id: string; name: string }
+
+export const CODE_MAX = 10
+
+export function copyDraftOf(task: PortalTask): CopyDraft {
+  const suffix = ' copy'
+  const name = task.name.length + suffix.length <= NAME_MAX ? task.name + suffix : task.name.slice(0, NAME_MAX)
+  return { id: '', name }
+}
+
+// The code is part of the URL of the task (`tasks/<code>/`), so no slash and no blanks.
+export function copyErrors(draft: CopyDraft, source: PortalTask): Partial<Record<keyof CopyDraft, string>> {
+  const errors: Partial<Record<keyof CopyDraft, string>> = {}
+  const id = draft.id.trim()
+  if (!id) errors.id = 'A code is needed.'
+  else if (id.length > CODE_MAX) errors.id = `At most ${CODE_MAX} characters.`
+  else if (/[\s/?#%]/.test(id)) errors.id = 'No blanks or / ? # %.'
+  else if (id === source.id) errors.id = 'Not the code of the original.'
+  const name = draft.name.trim()
+  if (!name) errors.name = 'A name is needed.'
+  else if (name.length > NAME_MAX) errors.name = `At most ${NAME_MAX} characters.`
+  return errors
+}
