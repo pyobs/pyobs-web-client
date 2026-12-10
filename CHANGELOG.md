@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `testing/local-stack/`: Keycloak, the portal (SQLite, seeded users, projects and tasks) and a site file on
+  `localhost`, to test the app's portal screens on a phone through `adb reverse`. Turned on only by the build
+  flag `VITE_LOCAL_STACK`; see the README there.
+- Android: a network security config that allows cleartext to `localhost` and `127.0.0.1` only (needed by the
+  local stack; every other host stays https only).
+
 ## [0.21.1] - 2026-12-09
 
 ### Fixed

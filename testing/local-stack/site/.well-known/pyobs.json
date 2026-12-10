@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Local test stack",
+  "services": [
+    {
+      "type": "portal",
+      "url": "http://localhost:8097/",
+      "api": "http://localhost:8097/api/"
+    }
+  ]
+}
