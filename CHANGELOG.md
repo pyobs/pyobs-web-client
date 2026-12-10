@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android: a network security config that allows cleartext to `localhost` and `127.0.0.1` only (needed by the
   local stack; every other host stays https only).
 
+### Changed
+
+- The hub (the site cards, and the new portal screens behind them) is part of the app only. In a browser it is gone,
+  a signed-in user without XMPP starts on the site list again; the admin screens stay.
+
 ## [0.21.1] - 2026-12-09
 
 ### Fixed

@@ -30,9 +30,6 @@ instead of this list for the completed-feature catalog.
   to catch a roof module whose main loop hangs (its state would stay at the last value). For a dome, whether
   `tracking` should read "open" is a guess. See `pyobs-core/specs/plans/2026-12-09-module-state-via-control-socket.md`.
 
-- **Hub app only** — decided 2026-12-10 (see `integrated-site-services.md`, "Hub"), not implemented: gate the hub on
-  `Capacitor.isNativePlatform()` and give the hub e2e tests an override.
-
 Unchecked risks (no dedicated plan, tracked here so they aren't lost):
 
 - **Does WebView feel "good enough"?** — still open, waiting on real use via

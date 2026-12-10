@@ -250,10 +250,10 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
 
 - **App only (decided 2026-12-10):** the hub, with everything on it (site cards, cross-site lists, copy or move of
   tasks), is a feature of the native app, not of the web build. In a browser the other services are one click away
-  anyway. Consequences, not yet implemented: the hub route, start screen and "Sites" entries are shown only when
-  `Capacitor.isNativePlatform()`; the hub's browser e2e tests need an override (flag or localStorage switch) or become
-  unit tests; the native app's HTTP ignores CORS, so the CORS headers on web-admin and pyobs-weather (added for the
-  browser hub) are no longer needed for it. Open: the admin screens (`/admin/<site>`) are assumed to stay on the web.
+  anyway. Implemented in `features/hub/appOnly.ts`: the hub and portal routes, the start screen and the "Sites"
+  entries exist only in the native app (the dev server can turn them on for e2e tests). The native app's HTTP ignores
+  CORS, so the CORS headers on web-admin and pyobs-weather (added for the browser hub) are no longer needed for it.
+  Open: the admin screens (`/admin/<site>`) are assumed to stay on the web.
 - **Hub as home screen:** one card per site. Tapping a card opens that site's context (roughly
   today's app).
 - **Profiles can be included in the hub or not**, all by default.
