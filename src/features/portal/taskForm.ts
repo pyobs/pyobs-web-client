@@ -15,7 +15,7 @@ export function draftOf(task: PortalTask): TaskDraft {
   }
 }
 
-function numberOf(text: string): number | null {
+export function numberOf(text: string): number | null {
   const trimmed = text.trim().replace(',', '.')
   if (trimmed === '') return null
   const value = Number(trimmed)

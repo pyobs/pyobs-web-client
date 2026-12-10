@@ -2,7 +2,17 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
-import { duplicateTask, fetchTask, patchTask, type PortalTask, type TaskError } from '@/features/portal/api'
+import TargetForm from '@/components/portal/TargetForm.vue'
+import {
+  duplicateTask,
+  fetchTargetSchemas,
+  fetchTask,
+  patchTarget,
+  patchTask,
+  type PortalObject,
+  type PortalTask,
+  type TaskError,
+} from '@/features/portal/api'
 import {
   changedFields,
   copyDraftOf,
@@ -14,9 +24,10 @@ import {
   type CopyDraft,
   type TaskDraft,
 } from '@/features/portal/taskForm'
+import { shortClass, targetFieldsOf } from '@/features/portal/targetForm'
 import { portalApiOf } from '@/features/portal/usePortalSite'
 
-// One task: name, priority, duration and active can be changed here (the target comes in step 5).
+// One task: name, priority, duration and active, and the fields of its target, can be changed here.
 const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
@@ -45,7 +56,55 @@ async function load(): Promise<void> {
     task.value = result.value
     draft.value = draftOf(result.value)
     error.value = null
+    void loadSchemas(api)
   } else error.value = result.error
+}
+
+// The target classes the portal describes. Without them (an older portal, no answer) the target stays read only.
+const schemas = ref<Record<string, Record<string, unknown>> | null>(null)
+async function loadSchemas(api: string): Promise<void> {
+  if (schemas.value) return
+  const result = await fetchTargetSchemas(api)
+  if (result.ok) schemas.value = result.value
+}
+const targetFields = computed(() => {
+  const target = task.value?.target
+  if (!target || !schemas.value) return null
+  return targetFieldsOf(target.class, schemas.value[shortClass(target.class)])
+})
+
+const targetBusy = ref(false)
+const targetNotice = ref<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
+
+async function saveTarget(next: PortalObject): Promise<void> {
+  const current = task.value
+  if (!current || targetBusy.value) return
+  targetBusy.value = true
+  targetNotice.value = null
+  const api = await portalApiOf(domain.value)
+  const result = api ? await patchTarget(api, current.id, next) : null
+  targetBusy.value = false
+  if (!result) targetNotice.value = { tone: 'danger', text: 'This site has no portal for this app.' }
+  else if (result.ok) {
+    // Only the task, not the form above: what was typed there and not saved stays.
+    task.value = result.value
+    targetNotice.value = { tone: 'success', text: 'Target saved.' }
+  } else if (result.error.kind === 'invalid') {
+    const messages = Object.values(result.error.fields).flat()
+    targetNotice.value = { tone: 'danger', text: messages.length ? messages.join(' ') : 'The portal did not accept the target.' }
+  } else if (result.error.kind === 'noAccess') {
+    targetNotice.value = { tone: 'danger', text: result.error.message || 'Your account may not change this task.' }
+  } else if (result.error.kind === 'unknown') {
+    // Maybe written, maybe not: show what the portal has now instead of sending again.
+    await load()
+    targetNotice.value = { tone: 'warning', text: 'No clear answer from the portal. This is what it has now; check it before saving again.' }
+  } else if (result.error.kind === 'signedOut') {
+    error.value = result.error
+  } else if (result.error.kind === 'notFound') {
+    targetNotice.value = { tone: 'danger', text: 'The task is gone.' }
+  } else {
+    targetNotice.value = { tone: 'danger', text: 'The target could not be saved.' }
+  }
 }
 onMounted(() => {
   void load()
@@ -55,6 +114,7 @@ onMounted(() => {
 watch(code, () => {
   notice.value = route.query.copied ? { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' } : null
   fieldErrors.value = {}
+  targetNotice.value = null
   copying.value = false
   void load()
 })
@@ -230,6 +290,17 @@ const targetLine = computed(() => {
             {{ notice.text }}
           </div>
         </form>
+
+        <TargetForm
+          v-if="task.target && targetFields"
+          :target="task.target"
+          :fields="targetFields"
+          :busy="targetBusy"
+          @save="saveTarget"
+        />
+        <div v-if="targetNotice" class="alert mb-3 small" :class="`alert-${targetNotice.tone}`" role="status" data-testid="portal-target-notice">
+          {{ targetNotice.text }}
+        </div>
 
         <div class="mb-3">
           <button v-if="!copying" type="button" class="btn btn-outline-secondary" style="min-height: 44px" data-testid="portal-copy" @click="startCopy">
