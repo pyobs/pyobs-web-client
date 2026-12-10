@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-10
+
 ### Changed
 
 - The login server is no longer built into the app. It comes from the `pyobs.json` of a site you added, and
