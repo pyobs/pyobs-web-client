@@ -88,4 +88,4 @@ Implementation plans, checklist-style.
   screens (C2). Step 4. **in progress** (C1 implemented, C2 open)
 - [2026-12-10-portal-task-editor-mobile.md](2026-12-10-portal-task-editor-mobile.md) — portal tasks in the
   app, reduced flow: duplicate, simple fields, target (app only, no scripts, constraints or plots). Step 6,
-  cut down. **proposed**
+  cut down. **implemented**, not released
