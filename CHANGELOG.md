@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-10
+
 ### Added
 
 - Portal tasks: a "Tasks" button on a site's hub card opens the tasks of its portal (Keycloak login). On a task you
@@ -389,6 +391,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial versioned release.
 
+[0.22.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.22.0
+[0.21.1]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.21.1
+[0.21.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.21.0
 [0.20.1]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.20.1
 [0.20.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.20.0
 [0.19.0]: https://github.com/pyobs/pyobs-web-client/releases/tag/v0.19.0
