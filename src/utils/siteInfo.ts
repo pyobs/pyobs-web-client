@@ -1,5 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
 import { keycloakClientId, pinnedIssuer } from '@/utils/keycloakConfig'
+import { isLocalDomain, localStackPort } from '@/utils/localStack'
 
 // Site discovery: https://<domain>/.well-known/pyobs.json, format version 1. See
 // specs/design/integrated-site-services.md, "Discovery".
@@ -64,7 +65,9 @@ function onDomain(value: unknown, protocol: 'https:' | 'wss:', domain: string): 
   try {
     const url = new URL(raw)
     const own = url.hostname === domain || url.hostname.endsWith(`.${domain}`)
-    return url.protocol === protocol && own ? raw : undefined
+    // A development build with a local stack: plain http on this machine (any port).
+    const local = protocol === 'https:' && url.protocol === 'http:' && isLocalDomain(domain)
+    return (url.protocol === protocol || local) && own ? raw : undefined
   } catch {
     return undefined
   }
@@ -150,10 +153,11 @@ async function get(url: string): Promise<{ status: number; url: string; body: un
 export async function fetchSiteInfo(domain: string): Promise<SiteFetch> {
   if (!isHostname(domain)) return { kind: 'none' }
   try {
-    const res = await get(`https://${domain}/.well-known/pyobs.json`)
+    const local = isLocalDomain(domain)
+    const res = await get(local ? `http://${domain}:${localStackPort}/.well-known/pyobs.json` : `https://${domain}/.well-known/pyobs.json`)
     if (res.status === 404 || res.status === 410) return { kind: 'none' }
     // A redirect to plain http is not followed up on.
-    if (res.status !== 200 || !res.url.startsWith('https:')) return { kind: 'unreachable' }
+    if (res.status !== 200 || !res.url.startsWith(local ? 'http:' : 'https:')) return { kind: 'unreachable' }
     if (typeof res.body !== 'string') return { kind: 'file', raw: res.body }
     try {
       return { kind: 'file', raw: JSON.parse(res.body) as unknown }
