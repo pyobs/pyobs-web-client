@@ -86,3 +86,6 @@ Implementation plans, checklist-style.
 - [2026-12-08-web-admin-in-app.md](2026-12-08-web-admin-in-app.md) — web-admin in the app: bearer
   API (server, phases S1-S3, done and deployed at IAG50), Keycloak in the app proper (C1), admin
   screens (C2). Step 4. **in progress** (C1 implemented, C2 open)
+- [2026-12-10-portal-task-editor-mobile.md](2026-12-10-portal-task-editor-mobile.md) — portal tasks in the
+  app, reduced flow: duplicate, simple fields, target (app only, no scripts, constraints or plots). Step 6,
+  cut down. **proposed**
