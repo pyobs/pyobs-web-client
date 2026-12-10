@@ -178,6 +178,8 @@ async function seed(page: Page, options: { cache?: boolean; staleObservation?: b
   await page.addInitScript(
     ([iag, monet, cache, stale]) => {
       localStorage.setItem('pyobs_keycloak_used', '1')
+      // the hub and the portal screens are app only; this turns them on in the dev server
+      localStorage.setItem('pyobs_app_features', '1')
       if (!localStorage.getItem('pyobs_profiles')) {
         const profile = (id: string, label: string, domain: string) => ({ id, label, domain, xmpp: { jid: `tim@${domain}` }, services: {} })
         localStorage.setItem('pyobs_profiles', JSON.stringify([profile('p1', 'IAG50', iag!), profile('p2', 'MONET South', monet!)]))

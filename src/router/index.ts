@@ -11,6 +11,7 @@ import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
 import { guardRoute } from './guard'
 import { hubSites } from '@/features/hub/useHubSites'
+import { appFeatures } from '@/features/hub/appOnly'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -103,25 +104,25 @@ const router = createRouter({
       component: () => import('@/views/AdminModuleView.vue'),
       meta: { needs: ['keycloak'], standalone: true },
     },
-    // The portal's tasks, read-only for now (specs/plans/2026-12-10-portal-task-editor-mobile.md): a Keycloak login.
+    // The portal's tasks (specs/plans/2026-12-10-portal-task-editor-mobile.md): a Keycloak login, app only.
     {
       path: '/portal/:domain',
       name: 'portal-tasks',
       component: () => import('@/views/PortalTasksView.vue'),
-      meta: { needs: ['keycloak'], standalone: true },
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
     {
       path: '/portal/:domain/tasks/:task',
       name: 'portal-task',
       component: () => import('@/views/PortalTaskView.vue'),
-      meta: { needs: ['keycloak'], standalone: true },
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
-    // The start screen of a signed-in user without XMPP: one card per site.
+    // The start screen of a signed-in user without XMPP: one card per site. App only.
     {
       path: '/hub',
       name: 'hub',
       component: () => import('@/views/HubView.vue'),
-      meta: { needs: ['keycloak'], standalone: true },
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
     {
       path: '/auth/callback',
@@ -136,7 +137,7 @@ router.beforeEach((to) => {
   const keycloak = useKeycloak()
   // The hub is the start screen only when it has something to show (cached site files).
   const hub = keycloak.hasLoggedInBefore() && hubSites().length > 0
-  return guardRoute(to, useXmpp().status.value, keycloak.status.value, hub)
+  return guardRoute(to, useXmpp().status.value, keycloak.status.value, hub, appFeatures())
 })
 
 export default router
