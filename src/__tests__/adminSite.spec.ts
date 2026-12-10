@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import './seedLoginServer'
 
 const sites: Record<string, { site?: { services: { type: string; url: string; api?: string }[] } }> = {}
 const fetchAppInfo = vi.fn()

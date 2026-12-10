@@ -62,14 +62,24 @@ describe('parseSiteInfo', () => {
     }
   })
 
-  it('drops another login client, keeping the rest', () => {
-    const result = parse({ ...file, keycloak: { issuer: ISSUER, client_id: 'someone-elses-client' } })
-    expect(result.site?.keycloak).toBeUndefined()
-    expect(result.site?.services).toHaveLength(2)
-    expect(result.warnings).toEqual(['Ignored the login client: not the one this app uses.'])
+  it('takes any https login server, with or without a client', () => {
+    const issuer = 'https://auth.other.example/realms/x'
+    const result = parseSiteInfo({ ...file, keycloak: { issuer } }, 'site.example', '')
+    expect(result.site?.keycloak).toEqual({ issuer })
+    expect(result.warnings).toEqual([])
   })
 
-  it('drops a foreign Keycloak, keeping the rest', () => {
+  it.each(['http://auth.example.org/realms/pyobs', 'https://user@auth.example.org/', 'https://auth.example.org/?a=1', 'nonsense'])(
+    'drops the login server %s, keeping the rest',
+    (issuer) => {
+      const result = parseSiteInfo({ ...file, keycloak: { issuer } }, 'site.example', '')
+      expect(result.site?.keycloak).toBeUndefined()
+      expect(result.site?.services).toHaveLength(2)
+      expect(result.warnings).toHaveLength(1)
+    },
+  )
+
+  it('takes only the pinned login server in a build that pins one', () => {
     const result = parse({ ...file, keycloak: { issuer: 'https://evil.example/realms/pyobs', client_id: 'x' } })
     expect(result.site?.keycloak).toBeUndefined()
     expect(result.site?.services).toHaveLength(2)

@@ -1,10 +1,56 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useKeycloak } from '@/composables/useKeycloak'
+import { useLoginServer, type LoginCandidate } from '@/composables/useLoginServer'
+import { useSiteList } from '@/composables/useSiteList'
+import { useSites } from '@/composables/useSites'
+import LoginServerConfirm from '@/components/LoginServerConfirm.vue'
+import { loginHost } from '@/utils/loginServer'
 
 // The pyobs account (Keycloak): who is signed in, sign in and out. Separate from the XMPP login,
 // which stays what it was. Used in More (compact), Settings (desktop) and on /account.
+//
+// The login server comes from the saved sites' files: without one there is nothing to sign in to, and
+// the first sign-in asks the user to confirm it.
 const props = defineProps<{ returnTo?: string }>()
-const { status, username, error, login, logout } = useKeycloak()
+const { status, username, error, login, logout, changeLoginServer } = useKeycloak()
+const { chosen, listsNothing, candidates, accept } = useLoginServer()
+const { sites } = useSiteList()
+const { ensureSite } = useSites()
+const route = useRoute()
+
+// A site may never have been looked at in this session, so its site file may be missing.
+watch(sites, (list) => list.forEach((s) => void ensureSite(s.domain)), { immediate: true })
+
+const found = computed(candidates)
+const host = computed(() => (chosen.value ? loginHost(chosen.value.issuer) : ''))
+const canSignIn = computed(() => chosen.value !== null || found.value.length > 0)
+const unused = computed(() => chosen.value !== null && !found.value.some((c) => c.issuer === chosen.value?.issuer))
+
+const asking = ref(false)
+const busy = ref(false)
+const acceptError = ref('')
+
+function signIn(): void {
+  if (chosen.value) void login(props.returnTo)
+  else {
+    acceptError.value = ''
+    asking.value = true
+  }
+}
+
+async function confirm(candidate: LoginCandidate): Promise<void> {
+  busy.value = true
+  acceptError.value = ''
+  const problem = await accept(candidate.issuer, candidate.sites[0]?.domain ?? '')
+  busy.value = false
+  if (problem) acceptError.value = problem
+  else if (asking.value) {
+    asking.value = false
+    await login(props.returnTo)
+  }
+}
 </script>
 
 <template>
@@ -16,17 +62,16 @@ const { status, username, error, login, logout } = useKeycloak()
         <div class="text-muted text-truncate" style="font-size: 0.75rem">
           <template v-if="status === 'loading'">Checking login…</template>
           <template v-else-if="status === 'signedIn'">Signed in as {{ username }}</template>
-          <template v-else>Not signed in</template>
+          <template v-else-if="canSignIn">Not signed in</template>
+          <template v-else>Add a site to sign in</template>
         </div>
       </div>
-      <button
-        v-if="status === 'signedOut'"
-        type="button"
-        class="btn btn-primary btn-sm"
-        @click="login(props.returnTo)"
-      >
+      <button v-if="status === 'signedOut' && canSignIn" type="button" class="btn btn-primary btn-sm" @click="signIn">
         Sign in
       </button>
+      <RouterLink v-else-if="status === 'signedOut' && route.name !== 'login'" to="/login" class="btn btn-outline-secondary btn-sm">
+        Sites
+      </RouterLink>
       <button
         v-else-if="status === 'signedIn'"
         type="button"
@@ -36,6 +81,28 @@ const { status, username, error, login, logout } = useKeycloak()
         Sign out
       </button>
     </div>
+    <div v-if="chosen" class="d-flex align-items-center gap-2 mt-2 text-muted" style="font-size: 0.75rem">
+      <span class="flex-grow-1 text-break" data-testid="login-server">Login server: {{ host }}</span>
+      <button
+        v-if="status === 'signedOut'"
+        type="button"
+        class="btn btn-link btn-sm p-0"
+        data-testid="login-server-change"
+        @click="changeLoginServer"
+      >
+        Change
+      </button>
+    </div>
+    <div v-if="listsNothing" class="alert alert-warning py-2 small mt-2 mb-0">The login server doesn't list any sites.</div>
+    <div v-else-if="unused" class="text-warning small mt-1">None of your sites uses this login server.</div>
     <div v-if="error" class="alert alert-danger py-2 small mt-2 mb-0">{{ error }}</div>
+    <LoginServerConfirm
+      v-if="asking && status === 'signedOut'"
+      :candidates="found"
+      :busy="busy"
+      :error="acceptError"
+      @confirm="confirm"
+      @cancel="asking = false"
+    />
   </div>
 </template>

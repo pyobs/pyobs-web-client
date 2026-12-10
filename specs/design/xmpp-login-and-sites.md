@@ -98,7 +98,7 @@ above, `android/` Java included); the native widget side only sees `{url, label}
 - `keycloakFetch` stays the only place a token is attached; `publicFetch` the only token-free
   request. Nothing here touches either.
 - Site file rules (`src/utils/siteInfo.ts`: https/wss only, on the domain or below, pinned issuer)
-  unchanged. The new lists hold domains, never URLs from site files.
+  unchanged (the pinned issuer went later, see `../plans/2026-12-10-login-server-from-site-file.md`). The new lists hold domains, never URLs from site files.
 - Existing installs: every saved login survives, labels survive, auto-reconnect and saved
   passwords work. One release of downgrade safety: the old keys are still written.
 

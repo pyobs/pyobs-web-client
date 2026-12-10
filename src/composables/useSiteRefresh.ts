@@ -1,4 +1,5 @@
 import { App } from '@capacitor/app'
+import { useLoginServer } from '@/composables/useLoginServer'
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 
@@ -10,6 +11,8 @@ export function refreshSitesIfStale(): void {
   for (const domain of new Set(sites.value.map((s) => s.domain).filter(Boolean))) {
     void refreshStale(domain)
   }
+  // And the login server's list of the domains that may get a token.
+  void useLoginServer().refreshStale()
 }
 
 // At the start, when the app comes back from the background, and every 10 min while it runs (each time

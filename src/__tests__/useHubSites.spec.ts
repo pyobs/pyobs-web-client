@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
+import { ISSUER } from './seedLoginServer'
 
 const sites = ref<{ domain: string; hub?: boolean }[]>([])
 const active = ref<{ domain: string; hub?: boolean } | undefined>(undefined)
@@ -19,7 +20,9 @@ vi.mock('@/composables/useSites', () => ({
 const { useHubSites } = await import('../features/hub/useHubSites')
 
 const IAG = 'iag50srv.astro.physik.uni-goettingen.de'
+const keycloak = { issuer: ISSUER }
 const adminSite = (domain: string) => ({
+  keycloak,
   services: [{ type: 'admin', url: `https://admin.${domain}/`, api: `https://admin.${domain}/api/` }],
 })
 
@@ -37,11 +40,18 @@ describe('useHubSites', () => {
   })
 
   it('leaves out a site without admin or portal, and one that may not get a token', () => {
-    files['monet.saao.ac.za'] = { services: [{ type: 'weather', url: 'https://monet.saao.ac.za/w/' }] }
+    files['monet.saao.ac.za'] = { keycloak, services: [{ type: 'weather', url: 'https://monet.saao.ac.za/w/' }] }
     files['example.org'] = adminSite('example.org')
     files[IAG] = adminSite(IAG)
     sites.value = [{ domain: 'monet.saao.ac.za' }, { domain: 'example.org' }, { domain: IAG }, { domain: 'unknown.org' }]
     expect(useHubSites().sites.value).toEqual([IAG])
+  })
+
+  it('leaves out a site that uses another login server, or none', () => {
+    files[IAG] = { ...adminSite(IAG), keycloak: { issuer: 'https://auth.example.org/realms/pyobs' } }
+    files['monet.saao.ac.za'] = { ...adminSite('monet.saao.ac.za'), keycloak: undefined }
+    sites.value = [{ domain: IAG }, { domain: 'monet.saao.ac.za' }]
+    expect(useHubSites().sites.value).toEqual([])
   })
 
   it('puts the active site first, then the list order', () => {
@@ -53,7 +63,7 @@ describe('useHubSites', () => {
   })
 
   it('takes a site with only a portal', () => {
-    files[IAG] = { services: [{ type: 'portal', url: `https://observe.${IAG}/`, api: `https://observe.${IAG}/api/` }] }
+    files[IAG] = { keycloak, services: [{ type: 'portal', url: `https://observe.${IAG}/`, api: `https://observe.${IAG}/api/` }] }
     sites.value = [{ domain: IAG }]
     expect(useHubSites().sites.value).toEqual([IAG])
   })

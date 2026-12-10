@@ -7,8 +7,18 @@ export const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-
 
 const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
+// What a site file says about its login.
+export const KEYCLOAK = { issuer: ISSUER, client_id: 'pyobs-app' }
+
+const TOKEN_DOMAINS = ['iag50srv.astro.physik.uni-goettingen.de', 'monet.saao.ac.za']
+
 export async function mockKeycloak(page: Page): Promise<void> {
   let nonce = ''
+
+  // The login server's own file: which domains may get a token.
+  await page.route(`${new URL(ISSUER).origin}/.well-known/pyobs.json`, (route) =>
+    route.fulfill({ headers: CORS, json: { version: 1, login_servers: [{ ...KEYCLOAK, token_domains: TOKEN_DOMAINS }] } }),
+  )
 
   await page.route(`${ISSUER}/.well-known/openid-configuration`, (route) =>
     route.fulfill({

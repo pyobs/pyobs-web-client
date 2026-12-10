@@ -1,12 +1,14 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core'
-import { keycloakClientId, pinnedIssuer } from '@/utils/keycloakConfig'
+import { fetchJsonFile, type FileFetch } from '@/utils/fetchFile'
+import { pinnedIssuer } from '@/utils/keycloakConfig'
+import { isValidIssuer } from '@/utils/loginServer'
 import { isLocalDomain, localStackPort } from '@/utils/localStack'
 
 // Site discovery: https://<domain>/.well-known/pyobs.json, format version 1. See
 // specs/design/integrated-site-services.md, "Discovery".
 //
-// The file decides where the app sends passwords and tokens, so: HTTPS and WSS only, every URL has
-// to be on the site's own domain or below it, and only our own Keycloak issuer is accepted.
+// The file decides where the app sends passwords, so: HTTPS and WSS only, and every service URL has
+// to be on the site's own domain or below it. Its `keycloak` block only proposes a login server, which
+// the user has to confirm; where tokens go is never decided here (utils/loginServer.ts).
 
 export type SiteService = { type: string; url: string; api?: string; schema?: string }
 
@@ -16,16 +18,12 @@ export type SiteInfo = {
   name?: string
   location?: SiteLocation
   xmpp?: { websocket?: string }
-  keycloak?: { issuer: string; clientId: string; audience?: string }
+  keycloak?: { issuer: string; clientId?: string; audience?: string }
   services: SiteService[]
 }
 
 // No site: the file can't be used at all, the warnings say why.
 export type ParsedSite = { site?: SiteInfo; warnings: string[] }
-
-export { pinnedIssuer }
-
-const TIMEOUT_MS = 4000
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -76,8 +74,7 @@ function onDomain(value: unknown, protocol: 'https:' | 'wss:', domain: string): 
 export function parseSiteInfo(
   raw: unknown,
   domain: string,
-  issuer: string = pinnedIssuer,
-  trustedClientId: string = keycloakClientId,
+  onlyIssuer: string = pinnedIssuer,
 ): ParsedSite {
   if (!isObject(raw)) return { warnings: ['The site file is not valid.'] }
   if (raw.version !== 1) return { warnings: ['The site file has a format this app does not know.'] }
@@ -102,13 +99,12 @@ export function parseSiteInfo(
   }
 
   if (isObject(raw.keycloak)) {
-    const fileIssuer = text(raw.keycloak.issuer)
+    const issuer = text(raw.keycloak.issuer)
     const clientId = text(raw.keycloak.client_id)
     const audience = text(raw.keycloak.audience)
-    if (fileIssuer !== issuer) warnings.push('Ignored the login server: not the one this app trusts.')
-    // One app client for all sites, a file can't make the app log in with another one.
-    else if (clientId && clientId !== trustedClientId) warnings.push('Ignored the login client: not the one this app uses.')
-    else if (clientId) site.keycloak = { issuer, clientId, ...(audience ? { audience } : {}) }
+    if (!issuer || !isValidIssuer(issuer)) warnings.push('Ignored the login server: not an https URL.')
+    else if (onlyIssuer && issuer !== onlyIssuer) warnings.push('Ignored the login server: not the one this build is pinned to.')
+    else site.keycloak = { issuer, ...(clientId ? { clientId } : {}), ...(audience ? { audience } : {}) }
   }
 
   for (const entry of Array.isArray(raw.services) ? raw.services : []) {
@@ -128,9 +124,7 @@ export function parseSiteInfo(
   return { site, warnings }
 }
 
-// 'none': the server answered and has no file. 'unreachable': no usable answer, so a cached copy
-// stays valid. On the web, a 404 without CORS headers also ends up as 'unreachable'.
-export type SiteFetch = { kind: 'file'; raw: unknown } | { kind: 'none' } | { kind: 'unreachable' }
+export type SiteFetch = FileFetch
 
 function isHostname(domain: string): boolean {
   try {
@@ -140,32 +134,9 @@ function isHostname(domain: string): boolean {
   }
 }
 
-async function get(url: string): Promise<{ status: number; url: string; body: unknown }> {
-  // The phone goes through CapacitorHttp, which doesn't need CORS.
-  if (Capacitor.isNativePlatform()) {
-    const res = await CapacitorHttp.get({ url, connectTimeout: TIMEOUT_MS, readTimeout: TIMEOUT_MS })
-    return { status: res.status, url: res.url, body: res.data }
-  }
-  const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(TIMEOUT_MS) })
-  return { status: res.status, url: res.url || url, body: res.ok ? await res.text() : '' }
-}
-
-export async function fetchSiteInfo(domain: string): Promise<SiteFetch> {
-  if (!isHostname(domain)) return { kind: 'none' }
-  try {
-    const local = isLocalDomain(domain)
-    const res = await get(local ? `http://${domain}:${localStackPort}/.well-known/pyobs.json` : `https://${domain}/.well-known/pyobs.json`)
-    if (res.status === 404 || res.status === 410) return { kind: 'none' }
-    // A redirect to plain http is not followed up on.
-    if (res.status !== 200 || !res.url.startsWith(local ? 'http:' : 'https:')) return { kind: 'unreachable' }
-    if (typeof res.body !== 'string') return { kind: 'file', raw: res.body }
-    try {
-      return { kind: 'file', raw: JSON.parse(res.body) as unknown }
-    } catch {
-      // e.g. a web app answering every path with its index.html
-      return { kind: 'none' }
-    }
-  } catch {
-    return { kind: 'unreachable' }
-  }
+export function fetchSiteInfo(domain: string): Promise<SiteFetch> {
+  if (!isHostname(domain)) return Promise.resolve({ kind: 'none' })
+  return fetchJsonFile(
+    isLocalDomain(domain) ? `http://${domain}:${localStackPort}/.well-known/pyobs.json` : `https://${domain}/.well-known/pyobs.json`,
+  )
 }
