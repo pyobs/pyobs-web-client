@@ -52,9 +52,13 @@ async function mockAdmin(page: Page, api: string, modules: Record<string, unknow
 
 // The bodies of the PATCH requests the portal mock received.
 const patches: Record<string, unknown>[] = []
+const posts: Record<string, unknown>[] = []
+const created = new Set<string>()
 
 async function mockPortal(page: Page, status = 200) {
   patches.length = 0
+  posts.length = 0
+  created.clear()
   const now = Date.now()
   const obs = (id: number, task: string, state: string, start: number, end: number) => ({ id, task, state, start: new Date(start).toISOString(), end: new Date(end).toISOString() })
   await page.route(`${IAG_PORTAL}**`, (route: Route) => {
@@ -74,6 +78,16 @@ async function mockPortal(page: Page, status = 200) {
       constraints: [{ class: 'pyobs.robotic.scheduler.constraints.AirmassConstraint', max_airmass: 2 }], merits: [],
       target: { class: 'pyobs.robotic.scheduler.targets.SiderealTarget', name, ra: 10.68, dec: 41.27 },
     })
+    if (request.method() === 'POST' && url.pathname.endsWith('/projects/galaxies/tasks/')) {
+      const body = request.postDataJSON() as Record<string, unknown>
+      posts.push(body)
+      if (body.id === 'TAKEN') return route.fulfill({ status: 400, headers: CORS, json: { code: ['task with this code already exists.'] } })
+      if (body.id === 'LOST') return route.fulfill({ status: 200, headers: CORS, contentType: 'text/plain', body: 'oops' })
+      created.add(String(body.id))
+      return route.fulfill({ status: 201, headers: CORS, json: { ...task(String(body.id), String(body.name), false), ...body } })
+    }
+    const made = /\/tasks\/([^/]+)\/$/.exec(url.pathname)?.[1]
+    if (made && created.has(made)) return route.fulfill({ headers: CORS, json: task(made, 'Andromeda copy', false) })
     if (request.method() === 'PATCH' && url.pathname.endsWith('/tasks/M31/')) {
       const body = request.postDataJSON() as Record<string, unknown>
       patches.push(body)
@@ -405,4 +419,36 @@ test('a write without a readable answer reloads the task and is not sent again',
   // what the portal has now (the mock did not keep the change), and no second request
   await expect(page.getByLabel('Priority')).toHaveValue('5')
   expect(patches).toEqual([{ priority: 1234 }])
+})
+
+test('a task is duplicated as an inactive copy, and a taken code is refused', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  await page.getByTestId('portal-copy').click()
+  const save = page.getByTestId('portal-copy-save')
+  await expect(page.getByLabel('New name')).toHaveValue('Andromeda copy')
+  await expect(save).toBeDisabled()
+
+  await page.getByLabel('New code').fill('TAKEN')
+  await save.click()
+  await expect(page.getByTestId('portal-copy-form')).toContainText('already exists')
+  await expect(page).toHaveURL(/tasks\/M31$/)
+
+  await page.getByLabel('New code').fill('M31b')
+  await save.click()
+  await expect(page).toHaveURL(/tasks\/M31b\?copied=1/)
+  await expect(page.getByTestId('portal-notice')).toContainText('inactive')
+  await expect(page.getByLabel('Active')).not.toBeChecked()
+  expect(posts.at(-1)).toMatchObject({ id: 'M31b', name: 'Andromeda copy', project: 'galaxies', active: false })
+})
+
+test('a copy without a readable answer is looked up before anything is said', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  await page.getByTestId('portal-copy').click()
+  await page.getByLabel('New code').fill('LOST')
+  await page.getByTestId('portal-copy-save').click()
+  await expect(page.getByTestId('portal-copy-notice')).toContainText('was not created')
 })
