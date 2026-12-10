@@ -103,6 +103,19 @@ const router = createRouter({
       component: () => import('@/views/AdminModuleView.vue'),
       meta: { needs: ['keycloak'], standalone: true },
     },
+    // The portal's tasks, read-only for now (specs/plans/2026-12-10-portal-task-editor-mobile.md): a Keycloak login.
+    {
+      path: '/portal/:domain',
+      name: 'portal-tasks',
+      component: () => import('@/views/PortalTasksView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
+    {
+      path: '/portal/:domain/tasks/:task',
+      name: 'portal-task',
+      component: () => import('@/views/PortalTaskView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
     // The start screen of a signed-in user without XMPP: one card per site.
     {
       path: '/hub',
