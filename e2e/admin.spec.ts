@@ -130,7 +130,7 @@ test('a 401 shows the sign-in card', async ({ page }) => {
 test('the admin entry shows in the site list without XMPP', async ({ page }) => {
   await seed(page)
   await mockBackend(page)
-  // The site list is the login screen; `/` is the hub for a signed-in browser with a site.
+  // The site list is the login screen.
   await page.goto('/login')
   await page.getByTitle('Admin').click()
   await expect(page).toHaveURL(new RegExp(`/admin/${DOMAIN}$`))
@@ -149,13 +149,10 @@ test('signing in on the site list brings the admin entry', async ({ page }) => {
   await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
   await expect(page.getByTitle('Admin')).toHaveCount(0)
 
-  // Back on `/` after the sign-in: a signed-in browser with a site starts on the hub.
+  // The hub is app only, so a browser stays on the site list after the sign-in.
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/\/hub$/, { timeout: 15000 })
-  await expect(page.getByText('Signed in as')).toBeVisible()
-
-  await page.getByRole('link', { name: 'Sites' }).click()
-  await expect(page.getByTitle('Admin')).toBeVisible()
+  await expect(page.getByTitle('Admin')).toBeVisible({ timeout: 15000 })
+  await expect(page).not.toHaveURL(/\/hub/)
 })
 
 test('no admin entry for a site without an admin service', async ({ page }) => {

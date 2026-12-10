@@ -102,6 +102,13 @@ EventsView
 ==========
 Every incoming event, not just ``LogEvent`` — a generic feed for anything a module publishes.
 
+PortalTasksView and PortalTaskView
+==================================
+The tasks of a site's `pyobs-portal <https://github.com/pyobs/pyobs-portal>`_, reached from the
+site's card and meant for the phone app. They need a Keycloak login, not an XMPP one. A task's
+name, priority, duration, active flag and target can be changed, and a task can be duplicated (the
+copy starts inactive). Scripts, constraints and merits are read-only.
+
 SettingsView
 ============
 Connection settings — saved accounts, VFS endpoint config, "Test connection".

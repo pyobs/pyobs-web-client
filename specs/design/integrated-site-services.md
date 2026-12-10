@@ -250,10 +250,10 @@ portal (one scheduler for all telescopes) is a different topic and not part of t
 
 - **App only (decided 2026-12-10):** the hub, with everything on it (site cards, cross-site lists, copy or move of
   tasks), is a feature of the native app, not of the web build. In a browser the other services are one click away
-  anyway. Consequences, not yet implemented: the hub route, start screen and "Sites" entries are shown only when
-  `Capacitor.isNativePlatform()`; the hub's browser e2e tests need an override (flag or localStorage switch) or become
-  unit tests; the native app's HTTP ignores CORS, so the CORS headers on web-admin and pyobs-weather (added for the
-  browser hub) are no longer needed for it. Open: the admin screens (`/admin/<site>`) are assumed to stay on the web.
+  anyway. Implemented in `features/hub/appOnly.ts`: the hub and portal routes, the start screen and the "Sites"
+  entries exist only in the native app (the dev server can turn them on for e2e tests). The native app's HTTP ignores
+  CORS, so the CORS headers on web-admin and pyobs-weather (added for the browser hub) are no longer needed for it.
+  Open: the admin screens (`/admin/<site>`) are assumed to stay on the web.
 - **Hub as home screen:** one card per site. Tapping a card opens that site's context (roughly
   today's app).
 - **Profiles can be included in the hub or not**, all by default.
@@ -392,7 +392,8 @@ features first: they would be built against APIs that don't exist yet.
    start/stop, logs in the client.
 5. **Hub cards**, once two services per site are available (slice one merged into `develop`, see "Hub, slice one"). Then cross-site lists, then
    copy/move of tasks.
-6. **Portal editor**, the biggest piece, once the basics stand.
+6. **Portal editor**, the biggest piece, once the basics stand. (A reduced flow for the phone is done, see
+   `specs/plans/2026-12-10-portal-task-editor-mobile.md`; the full editor is not.)
 7. **iOS build and distribution**, whenever the prototype in step 1 has shown it works.
 
 **Release logic:** capability detection means server and client don't need to be released

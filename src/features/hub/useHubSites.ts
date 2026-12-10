@@ -2,6 +2,7 @@ import { computed, watch } from 'vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
+import { appFeatures } from '@/features/hub/appOnly'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 function siteHasService(domain: string): boolean {
@@ -24,7 +25,7 @@ export function hubDomains(): string[] {
 }
 
 export function hubSites(): string[] {
-  return hubDomains().filter(siteHasService)
+  return appFeatures() ? hubDomains().filter(siteHasService) : []
 }
 
 export function useHubSites() {
@@ -39,11 +40,11 @@ export function useHubSites() {
   return { sites }
 }
 
-// The entry points (More, sidebar): shown when there is a site to show and the user is signed in, or
+// The entry points (More, sidebar): shown in the app when there is a site to show and the user is signed in, or
 // has been before, so that the silent login can bring it back.
 export function useHubEntry() {
   const { sites } = useHubSites()
   const { status, hasLoggedInBefore } = useKeycloak()
-  const visible = computed(() => sites.value.length > 0 && (status.value === 'signedIn' || hasLoggedInBefore()))
+  const visible = computed(() => appFeatures() && sites.value.length > 0 && (status.value === 'signedIn' || hasLoggedInBefore()))
   return { visible }
 }
