@@ -1,6 +1,6 @@
 # Plan: portal tasks in the app, reduced flow (duplicate, simple fields, target)
 
-Status: proposed (2026-12-10), nothing implemented. Step 6 of `specs/design/integrated-site-services.md`, cut down.
+Status: steps 1 to 6 done (2026-12-10), not released. Step 6 of `specs/design/integrated-site-services.md`, cut down.
 
 Repos: pyobs-web-client. pyobs-portal is read only for this plan (its API is used as it is, see "Open").
 
@@ -54,24 +54,22 @@ change its target. Not the full editor (about 2,800 lines in `taskeditor.js`, `s
 
 ## Steps
 
-- [ ] **1. API layer and tests:** `portal/api.ts`, `PATCH` in `keycloakFetch`, unit tests with recorded answers of a
-  real portal (fields as sent today), error mapping.
-- [ ] **2. Task list and task page, read only.** Reached from the hub card (tap on the observation line) and from a
-  "Tasks" entry per site. Unit and e2e with a mocked portal.
-- [ ] **3. Simple fields and active toggle:** `PATCH`, validation messages, restricted-user and public-project cases
-  (403, 400).
-- [ ] **4. Duplicate:** new code and name, optional target and priority, `POST` with `active: false`; duplicate code
-  answered as a field error; "Activate" after success (`PATCH {active: true}`).
-- [ ] **5. Target form** from `schema/targets`, for the classes the portal lists (sidereal first, others read only
-  until their fields render).
-- [ ] **6. Real device:** with a real token against IAG50's portal (a test project, not the production queue).
+- [x] **1. API layer and tests** (#86): `portal/api.ts`, `PATCH` in `keycloakFetch`, unit tests, error mapping.
+- [x] **2. Task list and task page, read only** (#87). Reached from the "Tasks" button on the hub card. Tapping the
+  observation line to open the running task was not built.
+- [x] **3. Simple fields and active toggle** (#88): `PATCH`, validation messages, 403 and 400 cases.
+- [x] **4. Duplicate** (#89): new code and name, in the same project, `POST` with `active: false`. No target or
+  priority in the dialog, and no "Activate" button: the copy is switched on with the active toggle.
+- [x] **5. Target form** (#92, #93) from `schema/targets`: classes with only text and number fields are editable,
+  others read only. RA and Dec are shown sexagesimal.
+- [x] **6. Real device** (2026-12-10): against MONET South's portal, a duplicate of an existing task (inactive),
+  then name, priority, duration and RA changed on the copy. Not tried at IAG50 (no tasks visible to the account).
 - [ ] **7. Docs, CHANGELOG, release** (only after Tim's go-ahead).
 
 ## Risks
 
 - **Writes to the live scheduler.** A wrong priority or an active duplicate changes what the telescope observes.
-  Mitigation: a confirmation with the changes listed, duplicates start inactive (decision 3), tests on a test
-  project first.
+  Mitigation: duplicates start inactive (decision 3). The planned confirmation was not built.
 - **Target classes** the form can't render are read only; their list comes from the portal, so a new class never breaks
   the app.
 - **Schema drift** between portal and app: capability by presence (a missing `schema/targets` hides the target form).
@@ -80,8 +78,6 @@ change its target. Not the full editor (about 2,800 lines in `taskeditor.js`, `s
 
 ## Open questions
 
-- Is `PATCH` with a Keycloak token allowed for non-superusers in the current portal (`TaskWritePermissionTests`
-  covers sessions, not checked for bearer tokens)? Check before step 3.
-- Which classes of targets exist at IAG50 and MONET South, and are all of them simple (name, coordinates)?
-- The task list: only the projects a user is in, or all visible ones with a filter? The portal's `api/tasks/` returns
-  all visible, active only unless `?all=true`.
+- `PATCH` with a Keycloak token works on the live MONET South portal. Not checked for a user who is not a superuser.
+- Target classes: only `SiderealTarget` was seen on a real portal. IAG50's classes are unchecked.
+- Not built, although listed under "Risks": a confirmation that lists the changes before saving.

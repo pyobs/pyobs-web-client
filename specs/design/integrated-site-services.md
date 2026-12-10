@@ -392,7 +392,8 @@ features first: they would be built against APIs that don't exist yet.
    start/stop, logs in the client.
 5. **Hub cards**, once two services per site are available (slice one merged into `develop`, see "Hub, slice one"). Then cross-site lists, then
    copy/move of tasks.
-6. **Portal editor**, the biggest piece, once the basics stand.
+6. **Portal editor**, the biggest piece, once the basics stand. (A reduced flow for the phone is done, see
+   `specs/plans/2026-12-10-portal-task-editor-mobile.md`; the full editor is not.)
 7. **iOS build and distribution**, whenever the prototype in step 1 has shown it works.
 
 **Release logic:** capability detection means server and client don't need to be released
