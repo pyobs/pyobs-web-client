@@ -244,6 +244,12 @@ where a token may go. A site with its own Keycloak is not supported, such a site
 One app for all telescopes: views across several sites at once. Only the client side; a network
 portal (one scheduler for all telescopes) is a different topic and not part of this doc.
 
+- **App only (decided 2026-12-10):** the hub, with everything on it (site cards, cross-site lists, copy or move of
+  tasks), is a feature of the native app, not of the web build. In a browser the other services are one click away
+  anyway. Consequences, not yet implemented: the hub route, start screen and "Sites" entries are shown only when
+  `Capacitor.isNativePlatform()`; the hub's browser e2e tests need an override (flag or localStorage switch) or become
+  unit tests; the native app's HTTP ignores CORS, so the CORS headers on web-admin and pyobs-weather (added for the
+  browser hub) are no longer needed for it. Open: the admin screens (`/admin/<site>`) are assumed to stay on the web.
 - **Hub as home screen:** one card per site. Tapping a card opens that site's context (roughly
   today's app).
 - **Profiles can be included in the hub or not**, all by default.
