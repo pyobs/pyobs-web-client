@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Portal tasks: a "Tasks" button on a site's hub card opens the tasks of its portal (Keycloak login). On a task you
   can change name, priority, duration, active and the target, or duplicate it (the copy starts inactive). RA and Dec
   are shown as `hh:mm:ss.ss` and `+dd:mm:ss.s` and can be typed that way or in degrees. Scripts, constraints and
-  merits are shown read-only.
+  merits are shown read-only. Saving lists the changes and sends them only after a confirmation.
 - `testing/local-stack/`: Keycloak, the portal (SQLite, seeded users, projects and tasks) and a site file on
   `localhost`, to test the app's portal screens on a phone through `adb reverse`. Turned on only by the build
   flag `VITE_LOCAL_STACK`; see the README there.
