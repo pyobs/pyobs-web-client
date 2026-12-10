@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import type { PortalObject } from '@/features/portal/api'
 import {
   angleNote,
   changedTarget,
+  describeTargetChanges,
   shortClass,
   targetDraftOf,
   targetErrors,
@@ -12,8 +14,9 @@ import {
 } from '@/features/portal/targetForm'
 
 // Edits the fields of a target. Knows nothing of the app (no routes, no requests): the target and its fields come in, the
-// whole changed target goes out, so that it can be shared with the web services later. The caller says when it is busy.
-const props = defineProps<{ target: PortalObject; fields: TargetField[]; busy?: boolean }>()
+// whole changed target goes out, after the user confirmed the changes, so that it can be shared with the web services
+// later. The caller says when it is busy; `active` is whether the task is, which the confirmation warns about.
+const props = defineProps<{ target: PortalObject; fields: TargetField[]; busy?: boolean; active?: boolean }>()
 const emit = defineEmits<{ save: [target: PortalObject] }>()
 
 const draft = ref<TargetDraft>(targetDraftOf(props.target, props.fields))
@@ -27,7 +30,16 @@ const errors = computed(() => targetErrors(props.target.class, props.fields, dra
 const next = computed(() => changedTarget(props.target, props.fields, draft.value))
 const canSave = computed(() => next.value !== null && Object.keys(errors.value).length === 0 && !props.busy)
 
+const confirming = ref(false)
+// Anything typed (or a new target) after "Save target" means the list was not what will be sent.
+watch(draft, () => (confirming.value = false), { deep: true })
+
 function submit(): void {
+  if (canSave.value) confirming.value = true
+}
+
+function confirm(): void {
+  confirming.value = false
   if (next.value && canSave.value) emit('save', next.value)
 }
 
@@ -58,7 +70,14 @@ function shownError(key: string): string {
       </div>
       <div v-if="shownError(f.key)" class="text-danger small">{{ shownError(f.key) }}</div>
     </div>
-    <button type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-target-save">
+    <ConfirmChanges
+      v-if="confirming && next"
+      :changes="describeTargetChanges(target, next, fields)"
+      :warning="active ? 'This task is active: the telescope may observe it with these values.' : ''"
+      @confirm="confirm"
+      @cancel="confirming = false"
+    />
+    <button v-else type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-target-save">
       <span v-if="busy" class="spinner-border spinner-border-sm me-2" role="status"></span>Save target
     </button>
   </form>

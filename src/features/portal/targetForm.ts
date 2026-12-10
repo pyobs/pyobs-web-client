@@ -1,5 +1,5 @@
 import type { PortalObject } from './api'
-import { NAME_MAX, numberOf } from './taskForm'
+import { NAME_MAX, numberOf, type Change } from './taskForm'
 
 // The target form is made from the schema the portal sends for a target class (`schema/targets/`): a class whose fields
 // are all text or numbers can be edited, anything else (a picker, a nested object) stays read only. A new class in
@@ -161,4 +161,21 @@ export function changedTarget(target: PortalObject, fields: TargetField[], draft
     changed = true
   }
   return changed ? next : null
+}
+
+// What differs between the target as read and the one to send, written as the form shows it. An angle changed by less
+// than the sexagesimal text can show is written in degrees, so that the line doesn't read "x → x".
+export function describeTargetChanges(target: PortalObject, next: PortalObject, fields: TargetField[]): Change[] {
+  const before = targetDraftOf(target, fields)
+  const after = targetDraftOf(next, fields)
+  return fields
+    .filter((f) => target[f.key] !== next[f.key])
+    .map((f) => {
+      const same = before[f.key] === after[f.key]
+      return {
+        label: f.label,
+        from: same ? String(target[f.key]) : (before[f.key] ?? ''),
+        to: same ? String(next[f.key]) : (after[f.key] ?? ''),
+      }
+    })
 }

@@ -53,6 +53,22 @@ export function changedFields(task: PortalTask, draft: TaskDraft): TaskFields {
   return fields
 }
 
+// One line of the confirmation before a save.
+export type Change = { label: string; from: string; to: string }
+
+const onOff = (value: boolean) => (value ? 'on' : 'off')
+
+// The changed fields in the words and units of the form.
+export function describeChanges(task: PortalTask, fields: TaskFields): Change[] {
+  const minutes = (seconds: number) => `${Math.round((seconds / 60) * 100) / 100} min`
+  const changes: Change[] = []
+  if (fields.name !== undefined) changes.push({ label: 'Name', from: task.name, to: fields.name })
+  if (fields.priority !== undefined) changes.push({ label: 'Priority', from: String(task.priority), to: String(fields.priority) })
+  if (fields.duration !== undefined) changes.push({ label: 'Duration', from: minutes(task.duration), to: minutes(fields.duration) })
+  if (fields.active !== undefined) changes.push({ label: 'Active', from: onOff(task.active), to: onOff(fields.active) })
+  return changes
+}
+
 // A duplicate: a new code and a name. Everything else is the original's (see duplicateBody).
 export type CopyDraft = { id: string; name: string }
 

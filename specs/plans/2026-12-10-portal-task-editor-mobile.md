@@ -69,7 +69,7 @@ change its target. Not the full editor (about 2,800 lines in `taskeditor.js`, `s
 ## Risks
 
 - **Writes to the live scheduler.** A wrong priority or an active duplicate changes what the telescope observes.
-  Mitigation: duplicates start inactive (decision 3). The planned confirmation was not built.
+  Mitigation: a confirmation with the changes listed, duplicates start inactive (decision 3).
 - **Target classes** the form can't render are read only; their list comes from the portal, so a new class never breaks
   the app.
 - **Schema drift** between portal and app: capability by presence (a missing `schema/targets` hides the target form).
@@ -80,4 +80,3 @@ change its target. Not the full editor (about 2,800 lines in `taskeditor.js`, `s
 
 - `PATCH` with a Keycloak token works on the live MONET South portal. Not checked for a user who is not a superuser.
 - Target classes: only `SiderealTarget` was seen on a real portal. IAG50's classes are unchecked.
-- Not built, although listed under "Risks": a confirmation that lists the changes before saving.
