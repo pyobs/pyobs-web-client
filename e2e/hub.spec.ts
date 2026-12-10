@@ -424,7 +424,8 @@ test('the target is changed with hours and degrees, the whole target is sent, a 
   await mockSites(page)
   await page.goto('/portal/' + IAG + '/tasks/M31')
   const save = page.getByTestId('portal-target-save')
-  await expect(page.getByTestId('target-ra')).toHaveValue('10.68')
+  await expect(page.getByTestId('target-ra')).toHaveValue('00:42:43.20')
+  await expect(page.getByTestId('target-dec')).toHaveValue('+41:16:12.0')
   await expect(page.getByTestId('target-note-ra')).toHaveText('10.68° = 00:42:43.20')
   await expect(save).toBeDisabled()
 

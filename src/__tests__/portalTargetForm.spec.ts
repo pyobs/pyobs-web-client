@@ -102,6 +102,15 @@ describe('targetErrors and changedTarget', () => {
     expect(targetErrors(SIDEREAL, fields, targetDraftOf(target, fields))).toEqual({})
   })
 
+  it('starts RA and Dec of a sidereal target as sexagesimal text, without float noise', () => {
+    expect(targetDraftOf(target, fields)).toEqual({ name: 'Andromeda', ra: '00:42:43.20', dec: '+41:16:12.0' })
+    const noisy: PortalObject = { ...target, ra: 245.39712499999996, dec: -84.93824166666667 }
+    expect(targetDraftOf(noisy, fields)).toMatchObject({ ra: '16:21:35.31', dec: '-84:56:17.7' })
+    // left alone, the exact stored value is kept
+    expect(changedTarget(noisy, fields, targetDraftOf(noisy, fields))).toBeNull()
+    expect(changedTarget(noisy, fields, { ...targetDraftOf(noisy, fields), name: 'B' })).toEqual({ ...noisy, name: 'B' })
+  })
+
   it('names what is wrong per field', () => {
     const errors = targetErrors(SIDEREAL, fields, { name: ' ', ra: '25h', dec: '95' })
     expect(Object.keys(errors).sort()).toEqual(['dec', 'name', 'ra'])
