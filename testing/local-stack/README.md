@@ -75,8 +75,9 @@ In the app: add the site `localhost` (it gets the name "Local test stack" from t
 the pyobs account as one of the users above, then open the hub and tap Tasks. `adb reverse` is lost when
 the phone is unplugged or `adb` restarts, so repeat it then.
 
-For the web app (not tested yet), run `VITE_KEYCLOAK_ISSUER=http://localhost:8180/realms/pyobs VITE_LOCAL_STACK=8099 npm run dev`
-and open `http://localhost:5173`.
+For the web app, run `VITE_KEYCLOAK_ISSUER=http://localhost:8180/realms/pyobs VITE_LOCAL_STACK=8099 npm run dev`
+and open `http://localhost:5173`. The hub and the task pages are app only; to see them in the browser, run
+`localStorage.setItem('pyobs_app_features', '1')` in its console and reload.
 
 ## Things that look like bugs
 
