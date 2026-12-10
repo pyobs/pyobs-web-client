@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-10
+
+### Changed
+
+- The login server is no longer built into the app. It comes from the `pyobs.json` of a site you added, and
+  the first sign-in asks you to confirm it. Existing logins stay.
+- Which sites may get your login token is read from the login server (`/.well-known/pyobs.json` on its host),
+  so a new site needs no app update. That file must be published before this version is used.
+
 ## [0.22.0] - 2026-12-10
 
 ### Added

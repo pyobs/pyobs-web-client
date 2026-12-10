@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import './seedLoginServer'
 import { ref } from 'vue'
 
 const call = vi.fn()

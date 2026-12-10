@@ -105,10 +105,11 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   or ejabberd's static file serving (`mod_http_fileserver`, not checked).
 - **CORS:** the central web build (`client.pyobs.org`) fetches it cross-origin, so the file needs
   `Access-Control-Allow-Origin: *`. Harmless, it's public. On the phone, CapacitorHttp avoids CORS.
-- **Trust:** the file decides where the app sends passwords and tokens. The app pins the central
-  Keycloak issuer as its own default and refuses (or at least warns about) a file naming a
-  different one. Otherwise whoever controls a domain's web server can send logins to a fake
-  Keycloak. HTTPS only, no HTTP fallback.
+- **Trust:** a site's `keycloak` block only *proposes* a login server; the user confirms its host once,
+  before the first sign-in. It never decides where tokens go: that is the login server's own
+  `pyobs.json` (see "Where tokens may go"). Accepted risk since the issuer is no longer built in:
+  whoever controls an added domain can propose a fake login page, and the confirmation is what stands
+  between it and the password. HTTPS only, no HTTP fallback.
 - **Drift:** generate the file from the same deploy config as the services (e.g. the topology in
   `pyobs-iag50`), not by hand.
 
@@ -182,20 +183,21 @@ profile is what this user does with it:
 - Keycloak admins got 403 on the portal's user and project admin API, with or without this app.
   Fixed in pyobs-portal 2.8.16, which is the minimum for admin features there.
 - The core of the code is kept as base (`useKeycloak`, secure token store, Android intent filter,
-  unit tests). The `/keycloak` page and `.env.keycloak` are gone since 0.16.0: issuer and client ID
-  are built in (`keycloakConfig.ts`), the login lives in an "Account" section (More, Settings,
-  `/account`).
-- **Token destinations (0.16.0):** `keycloakFetch` is the only place a token is attached, and only
-  to `https` URLs on the built-in domain list (`tokenDestinations.ts`, to be confirmed with the
-  list of sites). A 401 gets one refresh and one retry, then the login is dropped. An answer that
-  is not JSON counts as "not available".
+  unit tests). The `/keycloak` page and `.env.keycloak` are gone since 0.16.0; the login lives in an
+  "Account" section (More, Settings, `/account`).
+- **Token destinations:** `keycloakFetch` is the only place a token is attached, and only to `https`
+  URLs on the domains the login server lists (`tokenDestinations.ts`; until 0.22 a built-in list).
+  A 401 gets one refresh and one retry, then the login is dropped. An answer that is not JSON counts
+  as "not available".
 
 ### One Keycloak (decided 2026-12-09)
 
 One Keycloak login per user is enough. A second instance (an earlier plan for SAAO and ROTSE, with one
-account per issuer) is dropped, so nothing here prepares for it: one built-in issuer and client, one
-token for every profile. The domain list in `tokenDestinations.ts` stays the only thing that decides
-where a token may go. A site with its own Keycloak is not supported, such a site stays XMPP-only in the app.
+account per issuer) is dropped: one login server at a time, one token for every site.
+
+Changed 2026-12-10 (`../plans/2026-12-10-login-server-from-site-file.md`): that server is no longer
+built in. It comes from a saved site's `pyobs.json`, so another observatory can use the app with its
+own Keycloak. A site that names another server than the chosen one stays XMPP-only.
 
 ### Roles
 
@@ -211,15 +213,21 @@ where a token may go. A site with its own Keycloak is not supported, such a site
   (`pyobs_auth/settings.py:54`). A token from `pyobs-app` is rejected unless Keycloak adds the
   backend to `aud` (audience mapper per backend), or all backends share one `AUDIENCE`. The second is
   simpler, but then a token for site A is valid at site B and only the site-scoped groups stop it.
-- **Where tokens may go (decided 2026-12-08):** a token from `pyobs-app` is valid at every backend
-  it has an audience for, and `pyobs.json` can come from any domain a user adds. So the app sends
-  Keycloak tokens only to services on a built-in list of our own site domains (and below them).
-  Other domains keep working for XMPP. Needed before the app sends tokens to discovered services
-  (step 4).
-  - The list is `TOKEN_DOMAINS` in `src/utils/tokenDestinations.ts` and is authoritative. The hub's sites
-    come from the profile domains, but a site with no admin or portal `api` on the list gets no card, and
-    no error is shown.
-  - A new site needs an app release.
+- **Where tokens may go (decided 2026-12-08, source changed 2026-12-10):** a token from `pyobs-app` is
+  valid at every backend it has an audience for, and `pyobs.json` can come from any domain a user
+  adds. So the app sends tokens only to services on a list of domains (and below them) that the
+  login server publishes at `https://<issuer host>/.well-known/pyobs.json`:
+
+  ```json
+  { "version": 1, "login_servers": [ { "issuer": "https://<issuer host>/realms/pyobs",
+      "client_id": "pyobs-app", "token_domains": ["site.example.org"] } ] }
+  ```
+
+  Whoever controls that host controls the tokens anyway, so the file adds nobody to trust
+  (`../adrs/0004-token-domains-from-the-login-server.md`). Other domains keep working for XMPP.
+  - A site needs a listed domain *and* a `keycloak` block naming the chosen server to get a hub card.
+  - A new site needs a line in that file, not an app release.
+  - File gone or invalid: no tokens go anywhere. Not reachable: the cached list stays.
   - Accepted risk: a compromised server of a listed site could reuse a token at the other sites.
     Revisit if a site is administered by someone who shouldn't have that reach.
   - Not taken: one audience per site (also closes that, but needs Keycloak scopes, config in every

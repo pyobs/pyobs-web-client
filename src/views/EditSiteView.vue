@@ -3,6 +3,8 @@ import { ref, computed, watch } from 'vue'
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useConfirmArm } from '@/composables/useConfirmArm'
+import { useLoginServer } from '@/composables/useLoginServer'
+import { loginHost } from '@/utils/loginServer'
 import { forgetLoginData } from '@/composables/useLoginCleanup'
 import { removeLinkedApps } from '@/composables/useLinkedApps'
 import { dropSiteCard } from '@/features/hub/useHub'
@@ -18,6 +20,9 @@ const site = computed(() => getSite(props.domain).site)
 watch(() => props.domain, (d) => void refreshSite(d), { immediate: true })
 
 const logins = computed(() => loginsOf(props.domain))
+
+const { chosen } = useLoginServer()
+const otherServer = computed(() => chosen.value !== null && site.value?.keycloak !== undefined && site.value.keycloak.issuer !== chosen.value.issuer)
 
 // Local until Save commits it; Cancel discards it.
 const labelInput = ref('')
@@ -70,6 +75,13 @@ function remove() {
         <div v-for="service in site?.services" :key="service.url" class="mb-2">
           <div class="text-light text-capitalize" style="font-size:0.9rem">{{ service.type }}</div>
           <div class="text-muted text-break" style="font-size:0.75rem">{{ service.url }}</div>
+        </div>
+        <div v-if="site?.keycloak" class="mt-2">
+          <div class="text-light" style="font-size:0.9rem">Login server</div>
+          <div class="text-muted text-break" style="font-size:0.75rem">{{ loginHost(site.keycloak.issuer) }}</div>
+          <div v-if="otherServer" class="text-warning" style="font-size:0.75rem">
+            Not the one you sign in at, so this site works over XMPP only.
+          </div>
         </div>
         <div v-if="logins.length" class="mt-2">
           <div class="text-light" style="font-size:0.9rem">XMPP</div>

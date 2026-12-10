@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
-import { CORS, mockKeycloak } from './keycloakMock'
+import { CORS, KEYCLOAK, mockKeycloak } from './keycloakMock'
 
 // The hub against a route-mocked Keycloak, two web-admins and one portal (the suite has no fixture
 // for any of them, like e2e/admin.spec.ts). Needs no XMPP server.
@@ -148,6 +148,7 @@ async function mockSites(page: Page, options: Options = {}) {
       json: {
         version: 1,
         name: 'IAG50',
+        keycloak: KEYCLOAK,
         location: { latitude: 51.56, longitude: 9.94, timezone: 'Europe/Berlin' },
         services: [
           { type: 'admin', url: `https://admin.${IAG}/`, api: IAG_ADMIN },
@@ -160,7 +161,7 @@ async function mockSites(page: Page, options: Options = {}) {
   await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) =>
     route.fulfill({
       headers: CORS,
-      json: { version: 1, name: 'MONET South', services: [{ type: 'admin', url: `https://admin.${MONET}/`, api: MONET_ADMIN }] },
+      json: { version: 1, name: 'MONET South', keycloak: KEYCLOAK, services: [{ type: 'admin', url: `https://admin.${MONET}/`, api: MONET_ADMIN }] },
     }),
   )
   await mockAdmin(page, IAG_ADMIN, {

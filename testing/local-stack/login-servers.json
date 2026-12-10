@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "login_servers": [
+    {
+      "issuer": "http://localhost:8180/realms/pyobs",
+      "client_id": "pyobs-app",
+      "name": "Local test stack",
+      "token_domains": [
+        "localhost"
+      ]
+    }
+  ]
+}

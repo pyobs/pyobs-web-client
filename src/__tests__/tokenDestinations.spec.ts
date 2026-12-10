@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import './seedLoginServer'
 import { mayReceiveToken } from '../utils/tokenDestinations'
 
 describe('mayReceiveToken', () => {
@@ -34,6 +35,15 @@ describe('mayReceiveToken', () => {
     expect(mayReceiveToken('javascript:alert(1)')).toBe(false)
     expect(mayReceiveToken('/api/statuses/')).toBe(false)
     expect(mayReceiveToken('')).toBe(false)
+  })
+
+  // A site's own file naming our login server must not be enough to get a token.
+  it('refuses a domain the login server does not list, whatever its site file says', () => {
+    expect(mayReceiveToken('https://admin.evil.example/api/')).toBe(false)
+  })
+
+  it('refuses everything without a list', () => {
+    expect(mayReceiveToken('https://monet.saao.ac.za/', [])).toBe(false)
   })
 
   it('refuses an IP address', () => {
