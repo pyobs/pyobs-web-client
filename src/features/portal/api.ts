@@ -1,0 +1,233 @@
+import { useKeycloak } from '@/composables/useKeycloak'
+import { keycloakFetch } from '@/utils/keycloakFetch'
+
+// The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
+// change of its simple fields or its target, and a duplicate. Only the fields used are checked, anything that
+// doesn't fit is rejected as a whole: a screen that edits a task from half-understood data could write it back
+// wrong. See specs/plans/2026-12-10-portal-task-editor-mobile.md.
+
+export const PORTAL_TIMEOUT_MS = 10_000
+
+// A constraint, a merit or a target as the portal sends them: flat, with a `class` and its own fields.
+export type PortalObject = { class: string } & Record<string, unknown>
+
+export type PortalTask = {
+  // The code, at most 10 characters.
+  id: string
+  name: string
+  project: string
+  duration: number
+  priority: number
+  active: boolean
+  // When it was last changed (ms), null if the answer has no time.
+  updatedAt: number | null
+  script: unknown
+  constraints: PortalObject[]
+  merits: PortalObject[]
+  target: PortalObject | null
+  // The body as the portal sent it, so that a duplicate or a write sends back what was read, not what was understood.
+  raw: Record<string, unknown>
+}
+
+// What the screens may change on a task, nothing else is ever sent by a PATCH.
+export type TaskFields = { name?: string; priority?: number; duration?: number; active?: boolean }
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isPortalObject(value: unknown): value is PortalObject {
+  return isObject(value) && typeof value.class === 'string' && value.class !== ''
+}
+
+export function parseTask(raw: unknown): PortalTask | null {
+  if (!isObject(raw)) return null
+  const { id, name, project, duration, priority, active, script, constraints, merits, target } = raw
+  if (typeof id !== 'string' || !id || typeof name !== 'string' || typeof project !== 'string' || !project) return null
+  if (typeof duration !== 'number' || !Number.isFinite(duration)) return null
+  if (typeof priority !== 'number' || !Number.isFinite(priority)) return null
+  if (typeof active !== 'boolean' || script === undefined) return null
+  if (!Array.isArray(constraints) || !constraints.every(isPortalObject)) return null
+  if (!Array.isArray(merits) || !merits.every(isPortalObject)) return null
+  if (target !== null && !isPortalObject(target)) return null
+  const ms = typeof raw.updated_at === 'string' ? Date.parse(raw.updated_at) : NaN
+  return {
+    id,
+    name,
+    project,
+    duration,
+    priority,
+    active,
+    updatedAt: Number.isFinite(ms) ? ms : null,
+    script,
+    constraints,
+    merits,
+    target,
+    raw,
+  }
+}
+
+// The portal pages its lists (100 a page). A task that doesn't fit is left out, the rest is kept.
+export type TaskPage = { tasks: PortalTask[]; more: boolean }
+
+export function parseTaskPage(raw: unknown): TaskPage | null {
+  if (!isObject(raw) || !Array.isArray(raw.results)) return null
+  const tasks = (raw.results as unknown[]).flatMap((entry) => {
+    const task = parseTask(entry)
+    return task ? [task] : []
+  })
+  return { tasks, more: typeof raw.next === 'string' && raw.next !== '' }
+}
+
+// Django REST framework's 400: `{field: ["message"]}`, `{non_field_errors: [...]}`, nested for the target, or
+// `{detail: "..."}`. Flattened to one list of messages per field ("target.ra" for a nested one).
+export function flattenErrors(raw: unknown, prefix = ''): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  const add = (key: string, message: string) => (out[key] ??= []).push(message)
+  // The portal sends the code as `id` but names it `code` in its errors (checked against its serializer).
+  const walk = (value: unknown, key: string) => {
+    if (typeof value === 'string') add(key || 'detail', value)
+    else if (Array.isArray(value)) value.forEach((v) => walk(v, key))
+    else if (isObject(value)) Object.entries(value).forEach(([k, v]) => walk(v, key ? `${key}.${k}` : k))
+  }
+  walk(raw, prefix)
+  if (out.code) {
+    out.id = [...(out.id ?? []), ...out.code]
+    delete out.code
+  }
+  return out
+}
+
+export type TaskError =
+  | { kind: 'signedOut' }
+  // 401 for a user outside the portal's group, or 403 (not a member of the project, a public project, restricted).
+  | { kind: 'noAccess'; message: string }
+  | { kind: 'notFound' }
+  // 400: the portal didn't accept the values, per field.
+  | { kind: 'invalid'; fields: Record<string, string[]> }
+  // The portal doesn't allow this call (405), e.g. an older portal.
+  | { kind: 'unsupported' }
+  | { kind: 'unavailable' }
+  | { kind: 'timeout' }
+  // A write with no answer (timeout, network): it may or may not have been done. Callers reload before trying again.
+  | { kind: 'unknown' }
+  | { kind: 'server'; status: number }
+export type TaskResult<T> = { ok: true; value: T } | { ok: false; error: TaskError }
+
+async function request<T>(
+  api: string,
+  path: string,
+  parse: (raw: unknown) => T | null,
+  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string> } = {},
+): Promise<TaskResult<T>> {
+  const write = options.method === 'POST' || options.method === 'PATCH'
+  const query = new URLSearchParams(options.params).toString()
+  let response
+  try {
+    // No sign-out on a 401: it can mean "not in the portal's group", the login is fine for the rest.
+    response = await keycloakFetch(`${api}${path}${query ? `?${query}` : ''}`, {
+      method: options.method,
+      body: options.body,
+      timeoutMs: PORTAL_TIMEOUT_MS,
+      expireOnRejected: false,
+    })
+  } catch {
+    return { ok: false, error: { kind: 'unavailable' } }
+  }
+  if (response.timedOut) return { ok: false, error: { kind: write ? 'unknown' : 'timeout' } }
+  if (response.status === 401) {
+    return useKeycloak().status.value === 'signedIn'
+      ? { ok: false, error: { kind: 'noAccess', message: '' } }
+      : { ok: false, error: { kind: 'signedOut' } }
+  }
+  if (response.status === 403) {
+    const detail = flattenErrors(response.data).detail?.[0] ?? ''
+    return { ok: false, error: { kind: 'noAccess', message: detail } }
+  }
+  if (response.status === 404) return { ok: false, error: { kind: 'notFound' } }
+  if (response.status === 405) return { ok: false, error: { kind: 'unsupported' } }
+  if (response.status === 400) return { ok: false, error: { kind: 'invalid', fields: flattenErrors(response.data) } }
+  if (response.status === 0) return { ok: false, error: { kind: write ? 'unknown' : 'unavailable' } }
+  if (!response.available) {
+    // Not JSON: for a write that came back 2xx the change may well be done.
+    return { ok: false, error: { kind: write && response.status >= 200 && response.status < 300 ? 'unknown' : 'unavailable' } }
+  }
+  if (response.status < 200 || response.status >= 300) return { ok: false, error: { kind: 'server', status: response.status } }
+  const value = parse(response.data)
+  // A write whose answer is not understood was probably done: the same "unknown" as for no answer.
+  return value === null ? { ok: false, error: { kind: write ? 'unknown' : 'unavailable' } } : { ok: true, value }
+}
+
+const task = (id: string) => `tasks/${encodeURIComponent(id)}/`
+
+export function fetchTask(api: string, id: string): Promise<TaskResult<PortalTask>> {
+  return request(api, task(id), parseTask)
+}
+
+// The active tasks of one project, or of all projects the user may see. `all` adds the inactive ones.
+export function listTasks(
+  api: string,
+  options: { project?: string; all?: boolean; page?: number } = {},
+): Promise<TaskResult<TaskPage>> {
+  const path = options.project ? `projects/${encodeURIComponent(options.project)}/tasks/` : 'tasks/'
+  const params: Record<string, string> = {}
+  if (options.all) params.all = 'true'
+  if (options.page && options.page > 1) params.page = String(options.page)
+  return request(api, path, parseTaskPage, { params })
+}
+
+// Only the fields given are sent, so constraints, merits, target and script stay as they are (the portal replaces a
+// list only when it is in the body).
+export function patchTask(api: string, id: string, fields: TaskFields): Promise<TaskResult<PortalTask>> {
+  const body: Record<string, unknown> = {}
+  for (const key of ['name', 'priority', 'duration', 'active'] as const) {
+    if (fields[key] !== undefined) body[key] = fields[key]
+  }
+  return request(api, task(id), parseTask, { method: 'PATCH', body })
+}
+
+// A new target for the task (the whole object, as `PortalObject`). The portal replaces the target when it is in the body.
+export function patchTarget(api: string, id: string, target: PortalObject): Promise<TaskResult<PortalTask>> {
+  return request(api, task(id), parseTask, { method: 'PATCH', body: { target } })
+}
+
+// What a duplicate sends: the task as the portal sent it, with a new code and name, in the same or another project,
+// and inactive (decision 3 of the plan). Read-only fields of the original are dropped.
+export function duplicateBody(
+  source: PortalTask,
+  copy: { id: string; name: string; project?: string; priority?: number; target?: PortalObject | null },
+): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...source.raw }
+  delete body.updated_at
+  body.id = copy.id
+  body.name = copy.name
+  body.project = copy.project ?? source.project
+  body.active = false
+  if (copy.priority !== undefined) body.priority = copy.priority
+  if (copy.target !== undefined) body.target = copy.target
+  return body
+}
+
+export function duplicateTask(
+  api: string,
+  source: PortalTask,
+  copy: { id: string; name: string; project?: string; priority?: number; target?: PortalObject | null },
+): Promise<TaskResult<PortalTask>> {
+  const body = duplicateBody(source, copy)
+  return request(api, `projects/${encodeURIComponent(String(body.project))}/tasks/`, parseTask, { method: 'POST', body })
+}
+
+// The target classes and their fields as the portal describes them (`api/schema/targets/`): class name to schema.
+// The form (step 5) reads the schemas it understands; the shape is checked there.
+export function parseTargetSchemas(raw: unknown): Record<string, Record<string, unknown>> | null {
+  if (!isObject(raw)) return null
+  const out: Record<string, Record<string, unknown>> = {}
+  for (const [name, schema] of Object.entries(raw)) {
+    if (isObject(schema)) out[name] = schema
+  }
+  return out
+}
+
+export function fetchTargetSchemas(api: string): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
+  return request(api, 'schema/targets/', parseTargetSchemas)
+}

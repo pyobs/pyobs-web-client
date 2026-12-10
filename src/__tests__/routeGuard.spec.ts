@@ -74,3 +74,17 @@ describe('guardRoute', () => {
     expect(guardRoute(login, 'disconnected', 'signedIn', true)).toBeUndefined()
   })
 })
+
+describe('guardRoute, app-only screens', () => {
+  const hub = { name: 'hub', fullPath: '/hub', meta: { needs: ['keycloak' as const], appOnly: true } }
+
+  it('sends a browser to the start screen, signed in or not', () => {
+    expect(guardRoute(hub, 'disconnected', 'signedIn')).toEqual({ name: 'dashboard' })
+    expect(guardRoute(hub, 'disconnected', 'signedOut')).toEqual({ name: 'dashboard' })
+  })
+
+  it('treats them like any Keycloak route in the app', () => {
+    expect(guardRoute(hub, 'disconnected', 'signedIn', true, true)).toBeUndefined()
+    expect(guardRoute(hub, 'disconnected', 'signedOut', true, true)).toMatchObject({ name: 'account' })
+  })
+})

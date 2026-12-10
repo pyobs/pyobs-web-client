@@ -1,5 +1,9 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+// Development only, with a local stack (testing/local-stack/README.md): the app's page is https://localhost, and
+// Keycloak and the portal on this machine are plain http, so the WebView has to allow that mixed content.
+const localStack = Boolean(process.env.VITE_LOCAL_STACK)
+
 const config: CapacitorConfig = {
   appId: 'org.pyobs.app',
   appName: 'pyobs',
@@ -7,7 +11,8 @@ const config: CapacitorConfig = {
   // Capacitor's default ('debug') logs every bridge call and result in debug builds, which
   // includes SecureStorage reads, i.e. saved passwords in plain text in logcat. Release APKs are
   // debug builds (RELEASING.md), so this has to be off everywhere. JS console output still logs.
-  loggingBehavior: 'none'
+  loggingBehavior: 'none',
+  ...(localStack ? { android: { allowMixedContent: true } } : {}),
 };
 
 export default config;

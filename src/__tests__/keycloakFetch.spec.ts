@@ -58,6 +58,13 @@ describe('keycloakFetch', () => {
     expect(init(0).body).toBe('{"warmup":true}')
   })
 
+  it('patches with a JSON body', async () => {
+    fetchMock.mockResolvedValue(json({ ok: true }))
+    await keycloakFetch(URL_OK, { method: 'PATCH', body: { priority: 3 } })
+    expect(init(0).method).toBe('PATCH')
+    expect(init(0).body).toBe('{"priority":3}')
+  })
+
   it('refreshes once after a 401 and retries', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 401)).mockResolvedValueOnce(json({ ok: 1 }))
     keycloak.accessToken.mockResolvedValueOnce('token-1').mockResolvedValueOnce('token-2')

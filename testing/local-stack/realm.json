@@ -1,0 +1,177 @@
+{
+  "realm": "pyobs",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "groups": [
+    {
+      "name": "pyobs-portal"
+    }
+  ],
+  "roles": {
+    "client": {
+      "portal": [
+        {
+          "name": "portal-admin"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "portal",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-dev-secret",
+      "standardFlowEnabled": true,
+      "redirectUris": [
+        "http://localhost:8097/*"
+      ],
+      "protocolMappers": []
+    },
+    {
+      "clientId": "pyobs-app",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "org.pyobs.app.dev:/callback",
+        "org.pyobs.app:/callback",
+        "http://localhost:5173/auth/callback"
+      ],
+      "webOrigins": [
+        "https://localhost",
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "org.pyobs.app.dev:/callback##org.pyobs.app:/callback##http://localhost:5173/*"
+      },
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "portal-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "portal",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "roles",
+        "web-origins",
+        "acr"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@local.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Admin",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pyobs-dev",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/pyobs-portal"
+      ],
+      "clientRoles": {
+        "portal": [
+          "portal-admin"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pyobs"
+      ]
+    },
+    {
+      "username": "member",
+      "email": "member@local.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Member",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pyobs-dev",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/pyobs-portal"
+      ],
+      "realmRoles": [
+        "default-roles-pyobs"
+      ]
+    },
+    {
+      "username": "nobody",
+      "email": "nobody@local.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Nobody",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pyobs-dev",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/pyobs-portal"
+      ],
+      "realmRoles": [
+        "default-roles-pyobs"
+      ]
+    },
+    {
+      "username": "outsider",
+      "email": "outsider@local.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Outsider",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pyobs-dev",
+          "temporary": false
+        }
+      ],
+      "groups": [],
+      "realmRoles": [
+        "default-roles-pyobs"
+      ]
+    }
+  ]
+}

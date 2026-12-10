@@ -25,7 +25,11 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 ## Architecture
 
 - **Frontend in this repo.** Admin and portal features live here (e.g. `src/features/admin`,
-  `src/features/portal`), same Vue/TypeScript/Bootstrap stack. No widget packages in other repos.
+  `src/features/portal`), same Vue/TypeScript/Bootstrap stack. The plan is to share widgets between
+  this client and the web services (portal, web-admin), so nothing is built twice. Not done yet: no shared
+  package exists, and how to share across Django templates and Vue is open (web components or a JS package).
+  Until then widgets are written here, kept free of app state so they can be moved out, and the first one
+  that has a second consumer decides the form.
 - **Backends stay in their repos, API only for this app.** Neither backend has an OpenAPI schema
   today (checked 2026-12-08: no `drf-spectacular` in pyobs-portal, no DRF in web-admin). web-admin
   has a small contract instead: a public `GET /api/app/` with `api_version` and `features`, the
@@ -244,6 +248,12 @@ where a token may go. A site with its own Keycloak is not supported, such a site
 One app for all telescopes: views across several sites at once. Only the client side; a network
 portal (one scheduler for all telescopes) is a different topic and not part of this doc.
 
+- **App only (decided 2026-12-10):** the hub, with everything on it (site cards, cross-site lists, copy or move of
+  tasks), is a feature of the native app, not of the web build. In a browser the other services are one click away
+  anyway. Implemented in `features/hub/appOnly.ts`: the hub and portal routes, the start screen and the "Sites"
+  entries exist only in the native app (the dev server can turn them on for e2e tests). The native app's HTTP ignores
+  CORS, so the CORS headers on web-admin and pyobs-weather (added for the browser hub) are no longer needed for it.
+  Open: the admin screens (`/admin/<site>`) are assumed to stay on the web.
 - **Hub as home screen:** one card per site. Tapping a card opens that site's context (roughly
   today's app).
 - **Profiles can be included in the hub or not**, all by default.
@@ -292,7 +302,14 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 - **Card:** module counts from web-admin (running, stopped, and failed or unknown as the only red), local time and
   day or night from `location` (day above 0°, twilight to -18°, night below), the portal's running or next
   observation within 24 h with the task name, and the age of the data. Tap opens the admin list, "Connect" opens
-  the profile list. Roof is not in it (issue #73, no REST source).
+  the profile list. The roof row (0.21) is below.
+- **Roof row (0.21.1, issue #73):** one line per roof module, "Roof: closed", "open", "moving" or "error". Per host the hub
+  reads web-admin's `state/?interfaces=IMotion` (web-admin 2.10, pyobs-core 2.40 on the host, roof module restarted
+  since): modules with `IRoof` in `interfaces`, `IMotion` status mapped as parked: closed; positioned, idle, tracking:
+  open; initializing, parking, slewing, aborting, calibrating: moving; error: error. A roof that is no longer listed
+  (stopped) or a host not read for 10 min shows "unknown (N min ago)". The age of the published value is not used:
+  a module publishes on change, so a parked roof has an old value. A web-admin without `state/` (404) gives no row.
+  Details and the plan: `pyobs-core/specs/plans/2026-12-09-module-state-via-control-socket.md`.
 - **Weather line:** a site file with a `weather` service (its `api` is `<url>api/` when the file names none) gets "Weather: good", "Weather: bad
   (wind, ...)" (the sensor types that are not good), or "Weather: no verdict" when no sensor has one. The hub reads
   pyobs-weather's `api/current/`, whose `good` is the AND of all sensors with a verdict. That API needs no login,
@@ -375,7 +392,8 @@ features first: they would be built against APIs that don't exist yet.
    start/stop, logs in the client.
 5. **Hub cards**, once two services per site are available (slice one merged into `develop`, see "Hub, slice one"). Then cross-site lists, then
    copy/move of tasks.
-6. **Portal editor**, the biggest piece, once the basics stand.
+6. **Portal editor**, the biggest piece, once the basics stand. (A reduced flow for the phone is done, see
+   `specs/plans/2026-12-10-portal-task-editor-mobile.md`; the full editor is not.)
 7. **iOS build and distribution**, whenever the prototype in step 1 has shown it works.
 
 **Release logic:** capability detection means server and client don't need to be released

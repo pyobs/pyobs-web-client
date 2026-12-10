@@ -1,3 +1,5 @@
+import { isLocalDomain, localStackPort } from './localStack'
+
 // Where the app may send a Keycloak token. A token from `pyobs-app` is valid at every backend that
 // has an audience mapper for it, and `pyobs.json` can come from any domain a user adds, so tokens
 // only go to services on our own site domains (and below them). Other domains keep working for XMPP.
@@ -10,7 +12,11 @@ export const TOKEN_DOMAINS: readonly string[] = [
   'monet.uni-goettingen.de',
 ]
 
-export function mayReceiveToken(url: string, domains: readonly string[] = TOKEN_DOMAINS): boolean {
+export function mayReceiveToken(
+  url: string,
+  domains: readonly string[] = TOKEN_DOMAINS,
+  localPort: string = localStackPort,
+): boolean {
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -18,7 +24,10 @@ export function mayReceiveToken(url: string, domains: readonly string[] = TOKEN_
     return false
   }
   // No user:password@ in front of the host, it has no use here and makes URLs look like another host.
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false
+  if (parsed.username || parsed.password) return false
   const host = parsed.hostname
+  // A development build with a local stack: plain http, but only to this machine.
+  if (parsed.protocol === 'http:') return isLocalDomain(host, localPort)
+  if (parsed.protocol !== 'https:') return false
   return domains.some((domain) => host === domain || host.endsWith(`.${domain}`))
 }

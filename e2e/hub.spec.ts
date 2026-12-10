@@ -50,7 +50,21 @@ async function mockAdmin(page: Page, api: string, modules: Record<string, unknow
   })
 }
 
+// What the portal sends for `schema/targets/` (names and fields as pyobs-core defines them).
+const TARGET_SCHEMAS = {
+  SiderealTarget: { properties: { name: { type: 'string', title: 'Name' }, ra: { type: 'number', title: 'Ra' }, dec: { type: 'number', title: 'Dec' } } },
+  DynamicTarget: { properties: { name: { type: 'string', title: 'Name' }, picker: { $ref: '#/$defs/Picker' } } },
+}
+
+// The bodies of the PATCH requests the portal mock received.
+const patches: Record<string, unknown>[] = []
+const posts: Record<string, unknown>[] = []
+const created = new Set<string>()
+
 async function mockPortal(page: Page, status = 200) {
+  patches.length = 0
+  posts.length = 0
+  created.clear()
   const now = Date.now()
   const obs = (id: number, task: string, state: string, start: number, end: number) => ({ id, task, state, start: new Date(start).toISOString(), end: new Date(end).toISOString() })
   await page.route(`${IAG_PORTAL}**`, (route: Route) => {
@@ -65,7 +79,40 @@ async function mockPortal(page: Page, status = 200) {
       const results = state === 'in_progress' ? [stuck, obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
       return route.fulfill({ headers: CORS, json: { count: results.length, results } })
     }
-    if (url.pathname.endsWith('/tasks/M31/')) return route.fulfill({ headers: CORS, json: { id: 'M31', name: 'Andromeda' } })
+    const task = (id: string, name: string, active: boolean) => ({
+      id, name, project: 'galaxies', duration: 1800, priority: 5, active, updated_at: new Date(now).toISOString(), script: {},
+      constraints: [{ class: 'pyobs.robotic.scheduler.constraints.AirmassConstraint', max_airmass: 2 }], merits: [],
+      target: { class: 'pyobs.robotic.scheduler.targets.SiderealTarget', name, ra: 10.68, dec: 41.27 },
+    })
+    if (request.method() === 'POST' && url.pathname.endsWith('/projects/galaxies/tasks/')) {
+      const body = request.postDataJSON() as Record<string, unknown>
+      posts.push(body)
+      if (body.id === 'TAKEN') return route.fulfill({ status: 400, headers: CORS, json: { code: ['task with this code already exists.'] } })
+      if (body.id === 'LOST') return route.fulfill({ status: 200, headers: CORS, contentType: 'text/plain', body: 'oops' })
+      created.add(String(body.id))
+      return route.fulfill({ status: 201, headers: CORS, json: { ...task(String(body.id), String(body.name), false), ...body } })
+    }
+    const made = /\/tasks\/([^/]+)\/$/.exec(url.pathname)?.[1]
+    if (made && created.has(made)) return route.fulfill({ headers: CORS, json: task(made, 'Andromeda copy', false) })
+    if (request.method() === 'PATCH' && url.pathname.endsWith('/tasks/M31/')) {
+      const body = request.postDataJSON() as Record<string, unknown>
+      patches.push(body)
+      // accepted, but the answer is not JSON (a proxy in between): the app can't tell what happened
+      if (body.priority === 1234) return route.fulfill({ status: 200, headers: CORS, contentType: 'text/plain', body: 'oops' })
+      if (body.priority === 9000) return route.fulfill({ status: 403, headers: CORS, json: { detail: 'You are not a member of project galaxies; public projects are read-only.' } })
+      if ((body.target as { name?: string } | undefined)?.name === 'Rejected') {
+        return route.fulfill({ status: 400, headers: CORS, json: { target: { name: ['Not allowed for this project.'] } } })
+      }
+      if (body.name === 'Too long') return route.fulfill({ status: 400, headers: CORS, json: { name: ['Ensure this field has no more than 30 characters.'] } })
+      return route.fulfill({ headers: CORS, json: { ...task('M31', 'Andromeda', true), ...body } })
+    }
+    if (url.pathname.endsWith('/tasks/M31/')) return route.fulfill({ headers: CORS, json: task('M31', 'Andromeda', true) })
+    if (url.pathname.endsWith('/schema/targets/')) return route.fulfill({ headers: CORS, json: TARGET_SCHEMAS })
+    if (url.pathname.endsWith('/api/tasks/')) {
+      const all = url.searchParams.get('all') === 'true'
+      const results = [task('M31', 'Andromeda', true), ...(all ? [task('M33', 'Triangulum', false)] : [])]
+      return route.fulfill({ headers: CORS, json: { count: results.length, next: null, results } })
+    }
     return route.fulfill({ status: 404, headers: CORS, json: {} })
   })
 }
@@ -131,6 +178,8 @@ async function seed(page: Page, options: { cache?: boolean; staleObservation?: b
   await page.addInitScript(
     ([iag, monet, cache, stale]) => {
       localStorage.setItem('pyobs_keycloak_used', '1')
+      // the hub and the portal screens are app only; this turns them on in the dev server
+      localStorage.setItem('pyobs_app_features', '1')
       if (!localStorage.getItem('pyobs_profiles')) {
         const profile = (id: string, label: string, domain: string) => ({ id, label, domain, xmpp: { jid: `tim@${domain}` }, services: {} })
         localStorage.setItem('pyobs_profiles', JSON.stringify([profile('p1', 'IAG50', iag!), profile('p2', 'MONET South', monet!)]))
@@ -325,3 +374,155 @@ for (const viewport of [
     else expect((second?.y ?? 0) > (first?.y ?? 0) + (first?.height ?? 0) - 1).toBe(true)
   })
 }
+
+test('the tasks of a site are listed, and a task opens', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/hub')
+  await card(page, IAG).getByTestId('hub-tasks').click()
+  await expect(page).toHaveURL(/\/portal\/iag50srv/)
+  await expect(page.getByTestId('portal-task-M31')).toBeVisible()
+  await expect(page.getByTestId('portal-task-M33')).toHaveCount(0)
+  await page.getByLabel('Inactive too').check()
+  await expect(page.getByTestId('portal-task-M33')).toBeVisible()
+  await page.getByTestId('portal-task-M31').click()
+  const detail = page.getByTestId('portal-task')
+  await expect(detail).toContainText('galaxies')
+  await expect(page.getByLabel('Duration (min)')).toHaveValue('30')
+  await expect(detail).toContainText('AirmassConstraint')
+  await expect(detail).toContainText('RA 10.6800')
+})
+
+test('a task is changed with only the changed fields, and a refusal is shown', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  const save = page.getByTestId('portal-save')
+  await expect(page.locator('#t-name')).toHaveValue('Andromeda')
+  await expect(save).toBeDisabled()
+  await page.getByLabel('Priority').fill('7')
+  // Save only lists the changes, nothing is sent until they are confirmed
+  await save.click()
+  await expect(page.getByTestId('portal-confirm')).toContainText('Priority: 5 → 7')
+  await expect(page.getByTestId('portal-confirm')).toContainText('This task is active')
+  await page.getByTestId('portal-confirm-no').click()
+  await expect(page.getByTestId('portal-confirm')).toHaveCount(0)
+  expect(patches).toHaveLength(0)
+  // typing again closes an open list
+  await save.click()
+  await page.getByLabel('Priority').fill('8')
+  await expect(page.getByTestId('portal-confirm')).toHaveCount(0)
+  await page.getByLabel('Priority').fill('7')
+  await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-notice')).toHaveText('Saved.')
+  expect(patches).toEqual([{ priority: 7 }])
+  await expect(save).toBeDisabled()
+
+  await page.getByLabel('Priority').fill('9000')
+  await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-notice')).toContainText('not a member of project galaxies')
+
+  await page.getByLabel('Priority').fill('7')
+  await page.locator('#t-name').fill('Too long')
+  await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-form')).toContainText('no more than 30 characters')
+
+  // a value the app can see is wrong is not sent
+  await page.locator('#t-name').fill('')
+  await expect(save).toBeDisabled()
+  expect(patches).toHaveLength(3)
+})
+
+test('the target is changed with hours and degrees, the whole target is sent, a refusal is shown', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  const save = page.getByTestId('portal-target-save')
+  await expect(page.getByTestId('target-ra')).toHaveValue('00:42:43.20')
+  await expect(page.getByTestId('target-dec')).toHaveValue('+41:16:12.0')
+  await expect(page.getByTestId('target-note-ra')).toHaveText('10.68° = 00:42:43.20')
+  await expect(save).toBeDisabled()
+
+  // a value that is no angle is not sent
+  await page.getByTestId('target-ra').fill('25h')
+  await expect(page.getByTestId('portal-target-form')).toContainText('RA from 0 to 360')
+  await expect(save).toBeDisabled()
+
+  await page.getByTestId('target-ra').fill('00:42:44.3')
+  await page.getByTestId('target-dec').fill('+41:16:09')
+  await expect(page.getByTestId('target-note-ra')).toHaveText('10.68458333° = 00:42:44.30')
+  await save.click()
+  await expect(page.getByTestId('portal-confirm')).toContainText('RA: 00:42:43.20 → 00:42:44.30')
+  expect(patches).toHaveLength(0)
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-target-notice')).toHaveText('Target saved.')
+  expect(patches).toEqual([
+    { target: { class: 'pyobs.robotic.scheduler.targets.SiderealTarget', name: 'Andromeda', ra: 10.68458333, dec: 41.26916667 } },
+  ])
+  await expect(page.getByTestId('portal-task')).toContainText('RA 10.6846')
+
+  await page.getByTestId('target-name').fill('Rejected')
+  await save.click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-target-notice')).toContainText('Not allowed for this project.')
+  expect(patches).toHaveLength(2)
+})
+
+test('the target stays read only when the portal has no schema for it', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.route(`${IAG_PORTAL}schema/targets/`, (route: Route) =>
+    route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ status: 404, headers: CORS, json: {} }),
+  )
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  await expect(page.getByTestId('portal-task')).toContainText('RA 10.6800')
+  await expect(page.getByTestId('portal-target-form')).toHaveCount(0)
+})
+
+test('a write without a readable answer reloads the task and is not sent again', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  await page.getByLabel('Priority').fill('1234')
+  await page.getByTestId('portal-save').click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-notice')).toContainText('No clear answer')
+  // what the portal has now (the mock did not keep the change), and no second request
+  await expect(page.getByLabel('Priority')).toHaveValue('5')
+  expect(patches).toEqual([{ priority: 1234 }])
+})
+
+test('a task is duplicated as an inactive copy, and a taken code is refused', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  await page.getByTestId('portal-copy').click()
+  const save = page.getByTestId('portal-copy-save')
+  await expect(page.getByLabel('New name')).toHaveValue('Andromeda copy')
+  await expect(save).toBeDisabled()
+
+  await page.getByLabel('New code').fill('TAKEN')
+  await save.click()
+  await expect(page.getByTestId('portal-copy-form')).toContainText('already exists')
+  await expect(page).toHaveURL(/tasks\/M31$/)
+
+  await page.getByLabel('New code').fill('M31b')
+  await save.click()
+  await expect(page).toHaveURL(/tasks\/M31b\?copied=1/)
+  await expect(page.getByTestId('portal-notice')).toContainText('inactive')
+  await expect(page.getByLabel('Active')).not.toBeChecked()
+  expect(posts.at(-1)).toMatchObject({ id: 'M31b', name: 'Andromeda copy', project: 'galaxies', active: false })
+})
+
+test('a copy without a readable answer is looked up before anything is said', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/portal/' + IAG + '/tasks/M31')
+  await page.getByTestId('portal-copy').click()
+  await page.getByLabel('New code').fill('LOST')
+  await page.getByTestId('portal-copy-save').click()
+  await expect(page.getByTestId('portal-copy-notice')).toContainText('was not created')
+})
