@@ -242,6 +242,23 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(monet.getByTestId('hub-roof')).toHaveCount(0)
 })
 
+test('changing the login server on the hub says nothing about missing admin screens', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  // IAG50's web-admin refuses the token, which ends the login while the hub is shown.
+  await page.route(`${IAG_ADMIN}app/me/`, (route) =>
+    route.request().method() === 'OPTIONS' ? route.fallback() : route.fulfill({ status: 401, headers: CORS, json: {} }),
+  )
+  await page.goto('/hub')
+  await expect(page.getByText('Your login has ended')).toBeVisible({ timeout: 15000 })
+
+  // Without a login server no site may get a token, so the hub has no cards left.
+  await page.getByTestId('login-server-change').click()
+  await expect(card(page, IAG)).toHaveCount(0)
+  await expect(page.getByText('Your login has ended')).toBeVisible()
+  await expect(page.getByText('None of your sites has admin screens')).toHaveCount(0)
+})
+
 test('an open roof is shown as open', async ({ page }) => {
   await seed(page)
   await mockSites(page, { roof: 'positioned' })

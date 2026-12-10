@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Hub: after "Change" on the login server, it no longer says "None of your sites has admin screens" below the
+  sign-in card.
+
 ## [0.23.0] - 2026-12-10
 
 ### Changed

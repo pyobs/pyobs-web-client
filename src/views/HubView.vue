@@ -58,7 +58,8 @@ const needsSignIn = computed(
         <AccountSection return-to="/hub" />
       </div>
 
-      <p v-if="list.length === 0" class="text-muted small">
+      <!-- Signed out, the list can be empty only because no login server lists the sites yet. -->
+      <p v-if="!needsSignIn && list.length === 0" class="text-muted small">
         None of your sites has admin screens for this app.
       </p>
       <div class="row g-3">
