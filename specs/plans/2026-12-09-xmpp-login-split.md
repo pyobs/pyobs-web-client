@@ -1,7 +1,7 @@
 # Plan: split the XMPP login from the profile (sites and XMPP logins)
 
-Status: S0 to S6 implemented on branch `feature/xmpp-login-split` (2026-12-09), uncommitted. S7 (Android
-device test) and the release are open.
+Status: done and released in 0.20.0 (2026-12-09). S7 was not run as written: 0.19.0 is gone from the
+devices, see S7.
 
 Repos: pyobs-web-client. No server or config change.
 
@@ -122,9 +122,9 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
       list, downgrade writer copies per JID, `removeLogin` leaves them, `removeSite` clears them.
 - [x] Unit: update mocks in `useHubSites.spec.ts:8`, `adminSite.spec.ts:10`, seeds in
       `useLinkedApps.spec.ts:107,151`; add a widget case for a site without login.
-- [ ] Unit: guard unchanged (`router/guard.ts`), but `hubSites()` with a Keycloak-only site gives
-      the hub as start screen; one case. (Not written: `useHubSites.spec.ts` covers the site list,
-      the guard itself is untouched.)
+- [x] Unit: guard unchanged (`router/guard.ts`), but `hubSites()` with a Keycloak-only site gives
+      the hub as start screen; one case. (`useHubSites.spec.ts` covers the site list, `routeGuard.spec.ts:57`
+      the redirect to the hub.)
 - [x] e2e: `hub.spec.ts`, `admin.spec.ts` keep seeding `pyobs_profiles` (migration path) and pass;
       new case seeding only a site (no login): card shown, no "Connect" (not written; `profiles.spec.ts` covers a
       site added by domain, without a login, on the start screen). `profiles.spec.ts`:
@@ -132,6 +132,12 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
 - [x] `npm run type-check`, `npm run test:unit`, e2e where a test account exists.
 
 ### S7: Android, real device
+
+Not run as written (2026-12-10): 0.20.0 was released the same day and the installs on Tim's phone were updated (not
+checked for the Play Store app), so there is no 0.19.0 install left to update from, and a downgrade by sideload fails on the signing key.
+What the unit tests do not cover is the result on a real device, which is checked by looking at the stored lists
+(site and login lists, and the `pyobs_profiles` mirror the downgrade needs) in the app's WebView. Boxes kept below
+for the record.
 
 - [ ] Update from 0.19.0 with two saved logins on one site and one on another, passwords saved:
       all appear, connect with saved password works, auto-reconnect after background works.
@@ -143,11 +149,11 @@ See the design, "Today" (file and line references checked 2026-12-09 on `develop
 
 ### S8: Docs and release
 
-- [ ] `integrated-site-services.md`, "Profiles" and "Backward compatibility": point to the new
+- [x] `integrated-site-services.md`, "Profiles" and "Backward compatibility": point to the new
       design, replace "Saved XMPP logins become profiles".
-- [ ] Design and plan status updated, `specs/design/index.md` entry.
-- [ ] CHANGELOG (Changed: profiles become sites with XMPP logins; Added: add a site by domain).
-- [ ] Release only after Tim's review and go-ahead.
+- [x] Design and plan status updated, `specs/design/index.md` entry.
+- [x] CHANGELOG (Changed: profiles become sites with XMPP logins; Added: add a site by domain).
+- [x] Release only after Tim's review and go-ahead. (0.20.0, 0.20.1 for the hub fixes.)
 
 ## Risks
 

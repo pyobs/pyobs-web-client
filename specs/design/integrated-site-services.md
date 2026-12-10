@@ -292,7 +292,14 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 - **Card:** module counts from web-admin (running, stopped, and failed or unknown as the only red), local time and
   day or night from `location` (day above 0°, twilight to -18°, night below), the portal's running or next
   observation within 24 h with the task name, and the age of the data. Tap opens the admin list, "Connect" opens
-  the profile list. Roof is not in it (issue #73, no REST source).
+  the profile list. The roof row (0.21) is below.
+- **Roof row (0.21.1, issue #73):** one line per roof module, "Roof: closed", "open", "moving" or "error". Per host the hub
+  reads web-admin's `state/?interfaces=IMotion` (web-admin 2.10, pyobs-core 2.40 on the host, roof module restarted
+  since): modules with `IRoof` in `interfaces`, `IMotion` status mapped as parked: closed; positioned, idle, tracking:
+  open; initializing, parking, slewing, aborting, calibrating: moving; error: error. A roof that is no longer listed
+  (stopped) or a host not read for 10 min shows "unknown (N min ago)". The age of the published value is not used:
+  a module publishes on change, so a parked roof has an old value. A web-admin without `state/` (404) gives no row.
+  Details and the plan: `pyobs-core/specs/plans/2026-12-09-module-state-via-control-socket.md`.
 - **Weather line:** a site file with a `weather` service (its `api` is `<url>api/` when the file names none) gets "Weather: good", "Weather: bad
   (wind, ...)" (the sensor types that are not good), or "Weather: no verdict" when no sensor has one. The hub reads
   pyobs-weather's `api/current/`, whose `good` is the AND of all sensors with a verdict. That API needs no login,
