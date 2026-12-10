@@ -65,7 +65,17 @@ async function mockPortal(page: Page, status = 200) {
       const results = state === 'in_progress' ? [stuck, obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
       return route.fulfill({ headers: CORS, json: { count: results.length, results } })
     }
-    if (url.pathname.endsWith('/tasks/M31/')) return route.fulfill({ headers: CORS, json: { id: 'M31', name: 'Andromeda' } })
+    const task = (id: string, name: string, active: boolean) => ({
+      id, name, project: 'galaxies', duration: 1800, priority: 5, active, updated_at: new Date(now).toISOString(), script: {},
+      constraints: [{ class: 'pyobs.robotic.scheduler.constraints.AirmassConstraint', max_airmass: 2 }], merits: [],
+      target: { class: 'pyobs.robotic.scheduler.targets.SiderealTarget', name, ra: 10.68, dec: 41.27 },
+    })
+    if (url.pathname.endsWith('/tasks/M31/')) return route.fulfill({ headers: CORS, json: task('M31', 'Andromeda', true) })
+    if (url.pathname.endsWith('/api/tasks/')) {
+      const all = url.searchParams.get('all') === 'true'
+      const results = [task('M31', 'Andromeda', true), ...(all ? [task('M33', 'Triangulum', false)] : [])]
+      return route.fulfill({ headers: CORS, json: { count: results.length, next: null, results } })
+    }
     return route.fulfill({ status: 404, headers: CORS, json: {} })
   })
 }
@@ -325,3 +335,21 @@ for (const viewport of [
     else expect((second?.y ?? 0) > (first?.y ?? 0) + (first?.height ?? 0) - 1).toBe(true)
   })
 }
+
+test('the tasks of a site are listed read-only, and a task opens', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/hub')
+  await card(page, IAG).getByTestId('hub-tasks').click()
+  await expect(page).toHaveURL(/\/portal\/iag50srv/)
+  await expect(page.getByTestId('portal-task-M31')).toBeVisible()
+  await expect(page.getByTestId('portal-task-M33')).toHaveCount(0)
+  await page.getByLabel('Inactive too').check()
+  await expect(page.getByTestId('portal-task-M33')).toBeVisible()
+  await page.getByTestId('portal-task-M31').click()
+  const detail = page.getByTestId('portal-task')
+  await expect(detail).toContainText('galaxies')
+  await expect(detail).toContainText('30 min')
+  await expect(detail).toContainText('AirmassConstraint')
+  await expect(detail).toContainText('RA 10.6800')
+})
