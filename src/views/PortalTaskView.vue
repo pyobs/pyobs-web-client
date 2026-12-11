@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
 import TaskObservations from '@/components/portal/TaskObservations.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
@@ -31,6 +32,7 @@ import {
   type TaskDraft,
 } from '@/features/portal/taskForm'
 import { shortClass } from '@/features/portal/targetForm'
+import { positionOf } from '@/features/portal/visibility'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
@@ -355,6 +357,8 @@ async function save(): Promise<void> {
   }
 }
 
+// Where the target is, for the visibility plot.
+const position = computed(() => positionOf(task.value?.target))
 const short = (klass: string) => klass.split('.').pop() ?? klass
 const targetLine = computed(() => {
   const t = task.value?.target
@@ -445,6 +449,14 @@ const targetLine = computed(() => {
         <div v-if="targetNotice" class="alert mb-3 small" :class="`alert-${targetNotice.tone}`" role="status" data-testid="portal-target-notice">
           {{ targetNotice.text }}
         </div>
+
+        <VisibilityPlot
+          v-if="position"
+          :ra="position.ra"
+          :dec="position.dec"
+          :get-api="() => portalAdapterOf(domain)"
+          testid="portal-visibility"
+        />
 
         <TypedListForm
           v-if="constraintSchemas && restrictionsAsked"

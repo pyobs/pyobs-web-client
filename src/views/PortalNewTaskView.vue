@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
@@ -19,6 +20,7 @@ import {
 } from '@/features/portal/newTask'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { shortClass } from '@/features/portal/targetForm'
+import { positionOf } from '@/features/portal/visibility'
 import { CODE_MAX, NAME_MAX } from '@/features/portal/taskForm'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
 
@@ -137,6 +139,8 @@ async function create(): Promise<void> {
   } else notice.value = { tone: 'danger', text: 'The task could not be created.' }
 }
 
+// Where the target is, for the visibility plot.
+const position = computed(() => positionOf(target.value))
 const noScripts = computed(() => !loading.value && !error.value && !scriptTree.value)
 </script>
 
@@ -212,6 +216,13 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           :required="!!restrictions"
           live
           @draft="target = $event"
+        />
+        <VisibilityPlot
+          v-if="position"
+          :ra="position.ra"
+          :dec="position.dec"
+          :get-api="() => portalAdapterOf(domain)"
+          testid="new-visibility"
         />
         <TypedListForm
           v-if="constraintSchemas && restrictionsAsked"

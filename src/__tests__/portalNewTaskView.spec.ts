@@ -139,6 +139,17 @@ describe('the new task page', () => {
     expect(router.currentRoute.value.fullPath).toBe('/portal/site.example/tasks/T1?created=1')
   })
 
+  it('offers the visibility once the target has coordinates', async () => {
+    portal()
+    const { q, el } = await mount()
+    expect(q('[data-testid="new-visibility"]')).toBeNull()
+    await choose(q('[data-testid="target-class"]'), 'SiderealTarget')
+    await type(el.querySelector('[data-testid="target-name"]') as HTMLInputElement, 'M31')
+    await type(el.querySelector('[data-testid="target-ra"]') as HTMLInputElement, '10')
+    await type(el.querySelector('[data-testid="target-dec"]') as HTMLInputElement, '41')
+    expect(q('[data-testid="new-visibility"]')).not.toBeNull()
+  })
+
   it('needs a target for a restricted account', async () => {
     portal({ 'GET site/': () => ({ status: 200, data: { restrictions: { max_priority: 5, max_merit: 10, global_constraints: [] } } }) }, { username: 'tim', is_superuser: false, restricted: true })
     const { q, el } = await mount()

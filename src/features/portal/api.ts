@@ -2,6 +2,7 @@ import type { PortalAdapter } from './adapter'
 import { listBody } from './typedList'
 import type { ModuleRefs } from './schemaForm'
 import { parseRestrictions, type Restrictions } from './restrictions'
+import { parseVisibility, type Visibility } from './visibility'
 import { parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
 import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
 
@@ -347,4 +348,10 @@ export function cancelObservation(api: PortalAdapter, id: number): Promise<TaskR
 // How many frames the archive has for an observation, asked for on demand.
 export function fetchFrames(api: PortalAdapter, id: number): Promise<TaskResult<Frames>> {
   return request(api, `observations/${id}/frames/`, parseFrames)
+}
+
+// The visibility of a position (degrees) at the portal's site. The portal answers 400 with `{error}` when it has no site
+// coordinates or the position is not a number.
+export function fetchVisibility(api: PortalAdapter, ra: number, dec: number): Promise<TaskResult<Visibility>> {
+  return request(api, 'observability/', parseVisibility, { params: { ra: String(ra), dec: String(dec) } })
 }

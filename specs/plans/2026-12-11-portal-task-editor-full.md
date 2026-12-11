@@ -141,6 +141,20 @@ write down the shapes in this plan. No field is built from memory or from the JS
 - [ ] **7. Maybe later: visibility and merit plots, Aladin, SDO.** Out of scope for the phone unless Tim asks.
   `observability/` (GET) and `merit_plot/` (POST) exist; what they return is unchecked. Aladin and the SDO preview
   load external scripts and images.
+  - **Scope agreed with Tim:** all four parts, own SVG charts (no chart library), step 7 before step 8. Split 7a to 7d,
+    each reviewed and committed on its own: 7a chart foundation and visibility plot, 7b merit plot (saved task on the
+    task page, the drafts on the New task page), 7c SDO image with marker (helioprojective targets), 7d still sky image
+    with marker instead of Aladin (no remote script in the WebView that holds the Keycloak token; CDS `hips2fits` to be
+    checked first). Simbad lookup is an optional add-on.
+  - **7a done:** `features/portal/chart.ts` (scales, gap-breaking paths, ticks, airmass, tap readout, layout; no
+    Vue), `visibility.ts` (parsing, night and year specs, `positionOf`), `fetchVisibility` (`observability/`),
+    `SvgChart.vue` (SVG at the width it has, tap or drag reads values, clipped to the plot area),
+    `VisibilityPlot.vue` (closed until opened so the portal computes nothing unasked, asks again when the position
+    changes, the portal's own message for a missing site). Shown on the task page and the New task page for targets
+    with RA and Dec in degrees. Tonight: elevation and moon elevation, dark time shaded, now line, moon distance in the
+    readout; year: elevation at mid-dark, gaps where there is none. Time in UTC like the portal.
+  - Unverified in 7a: a real portal's `observability/` answer (the shape was read from its code, not run); a
+    sidereal target that is not in degrees in the form (the plot uses the saved or parsed values only).
 - [ ] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
   IAG50's portals, including a user who is not a superuser and, if a site has `RESTRICTIONS_ENABLED`, a restricted
   user. Every step's writes tried once on a copy (inactive duplicate). These were still unchecked in the 2026-12-10
