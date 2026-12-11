@@ -225,3 +225,44 @@ describe('target schemas', () => {
     expect(api.parseTargetSchemas([])).toBeNull()
   })
 })
+
+describe('patchLists and fetchSchemas', () => {
+  beforeEach(() => keycloakFetch.mockReset())
+  const entries = [{ class: 'pyobs.robotic.scheduler.constraints.AirmassConstraint', max_airmass: 2 }]
+  const sent = () => keycloakFetch.mock.calls[0]?.[1] as { method?: string; body?: Record<string, unknown> }
+
+  it('sends only the list it is given, whole, and never the other one', async () => {
+    keycloakFetch.mockResolvedValue(ok(wire()))
+    const result = await api.patchLists(adapter, 'M31', { constraints: entries })
+    expect(result.ok).toBe(true)
+    expect(keycloakFetch.mock.calls[0]?.[0]).toBe(`${API}tasks/M31/`)
+    expect(sent().method).toBe('PATCH')
+    expect(Object.keys(sent().body ?? {})).toEqual(['constraints'])
+    expect(sent().body?.constraints).toEqual(entries)
+  })
+
+  it('sends an empty list when the user removed everything, and both when both are given', async () => {
+    keycloakFetch.mockResolvedValue(ok(wire()))
+    await api.patchLists(adapter, 'M31', { merits: [] })
+    expect(sent().body).toEqual({ merits: [] })
+    keycloakFetch.mockClear()
+    await api.patchLists(adapter, 'M31', { constraints: entries, merits: [] })
+    expect(Object.keys(sent().body ?? {}).sort()).toEqual(['constraints', 'merits'])
+  })
+
+  it('does not send an entry without a class, or nothing at all', async () => {
+    const bad = await api.patchLists(adapter, 'M31', { constraints: [{ max_airmass: 2 } as never] })
+    expect(bad).toEqual({ ok: false, error: { kind: 'invalid', fields: { constraints: ['An entry has no class.'] } } })
+    const none = await api.patchLists(adapter, 'M31', {})
+    expect(none.ok).toBe(false)
+    expect(keycloakFetch).not.toHaveBeenCalled()
+  })
+
+  it('reads the schemas of a kind, and drops what is not an object', async () => {
+    keycloakFetch.mockResolvedValue(ok({ A: { type: 'object' }, B: 'x' }))
+    const result = await api.fetchSchemas(adapter, 'constraints')
+    expect(keycloakFetch.mock.calls[0]?.[0]).toBe(`${API}schema/constraints/`)
+    expect(result).toEqual({ ok: true, value: { A: { type: 'object' } } })
+  })
+})
+

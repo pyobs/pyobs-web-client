@@ -1,6 +1,6 @@
 # Plan: full portal task editor in the app
 
-Status: step 1 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
+Status: steps 1 and 2 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
 `specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
 `specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
 
@@ -56,9 +56,16 @@ write down the shapes in this plan. No field is built from memory or from the JS
     of the wrong type) is JSON text, not YAML (no `js-yaml` yet, comes with step 3). `validate_script/` errors are
     not placed next to their fields yet (step 3).
   - Not done: the 390x844 and desktop screenshot pass, no screen uses the form before step 2.
-- [ ] **2. Constraints and merits editor.** Add, remove, edit, from `schema/constraints/` and `schema/merits/`.
+- [x] **2. Constraints and merits editor.** Add, remove, edit, from `schema/constraints/` and `schema/merits/`.
   `PATCH` replaces constraints and merits only when they are sent (`TaskSerializer.update`): send the whole list or
   nothing, never a single entry. Confirmation with the changes listed, as in `ConfirmChanges.vue`.
+  - Done: `features/portal/typedList.ts` (Vue-free), `fetchSchemas` and `patchLists` in `api.ts`,
+    `components/portal/TypedListForm.vue`, wired into `PortalTaskView.vue` (each list saves alone; without the
+    schemas the lists stay read only). One entry per type, as in the portal's editor. Entries of a type without a
+    schema, and the runtime fields (`cost`, `target_dependent`, `exptime_done`), are kept as they are.
+  - Checked in the browser with the portal's real constraint and merit schemas (375 px and desktop). Not run
+    against a real portal yet (step 8). The save error handling now exists three times in the view (task, target,
+    lists): fold into one helper later.
 - [ ] **3. Script editor.** Type picker from `schema/scripts/` (searchable on a phone), parameters through the schema
   form, `validate_script/` (POST; errors are `{loc, msg}` per `scriptbuilder.js`, issue #102, to be placed next to
   their fields), YAML view and export (js-yaml).

@@ -25,7 +25,8 @@ import {
 // the user is typing. What a node is comes from `classify` in `features/portal/schemaForm.ts`.
 // Mobile first: everything stacks in one column, tap targets are 44 px; a label and its single control sit side by side
 // only from the `sm` breakpoint.
-const props = defineProps<{ schema: Schema; ctx: FormContext; label?: string }>()
+// `plain`: the object of the root has no frame of its own (the caller has one), nested ones do.
+const props = defineProps<{ schema: Schema; ctx: FormContext; label?: string; plain?: boolean }>()
 const model = defineModel<unknown>()
 
 const resolved = computed(() => resolveSchema(props.schema, props.ctx.defs))
@@ -223,7 +224,7 @@ const unknownModule = computed(() => {
 
   <SchemaMap v-else-if="control.kind === 'map'" :model-value="asObject(model)" :value-schema="control.value" :ctx="ctx" @update:model-value="model = $event" />
 
-  <div v-else-if="control.kind === 'object'" class="border rounded p-2">
+  <div v-else-if="control.kind === 'object'" :class="plain ? '' : 'border rounded p-2'">
     <div v-for="field in fields" :key="field.name" class="mb-3" :data-testid="`schema-field-${field.name}`">
       <div class="row g-1">
         <label class="form-label small text-muted mb-1" :class="field.structural ? 'col-12' : 'col-sm-4 col-form-label-sm'">

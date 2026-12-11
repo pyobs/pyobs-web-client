@@ -1,4 +1,5 @@
 import type { PortalAdapter } from './adapter'
+import { listBody } from './typedList'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
 // change of its simple fields or its target, and a duplicate. Only the fields used are checked, anything that
@@ -209,9 +210,9 @@ export function duplicateTask(
   return request(api, `projects/${encodeURIComponent(String(body.project))}/tasks/`, parseTask, { method: 'POST', body })
 }
 
-// The target classes and their fields as the portal describes them (`api/schema/targets/`): class name to schema.
-// The form (step 5) reads the schemas it understands; the shape is checked there.
-export function parseTargetSchemas(raw: unknown): Record<string, Record<string, unknown>> | null {
+// The classes of one kind and their fields as the portal describes them (`api/schema/<kind>/`): class name to schema.
+// The form reads the schemas it understands; the shape is checked there.
+export function parseSchemaMap(raw: unknown): Record<string, Record<string, unknown>> | null {
   if (!isObject(raw)) return null
   const out: Record<string, Record<string, unknown>> = {}
   for (const [name, schema] of Object.entries(raw)) {
@@ -219,7 +220,34 @@ export function parseTargetSchemas(raw: unknown): Record<string, Record<string, 
   }
   return out
 }
+export const parseTargetSchemas = parseSchemaMap
+
+export type SchemaKind = 'targets' | 'constraints' | 'merits'
+
+export function fetchSchemas(api: PortalAdapter, kind: SchemaKind): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
+  return request(api, `schema/${kind}/`, parseSchemaMap)
+}
 
 export function fetchTargetSchemas(api: PortalAdapter): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
-  return request(api, 'schema/targets/', parseTargetSchemas)
+  return fetchSchemas(api, 'targets')
+}
+
+// New constraints or merits for the task. The portal replaces a list that is in the body, so each list that is given
+// goes out whole, and a list that is not given is not in the body (and stays as it is). One call writes the lists it
+// is given, nothing else.
+export function patchLists(
+  api: PortalAdapter,
+  id: string,
+  lists: { constraints?: PortalObject[]; merits?: PortalObject[] },
+): Promise<TaskResult<PortalTask>> {
+  const body: Record<string, unknown> = {}
+  for (const key of ['constraints', 'merits'] as const) {
+    const entries = lists[key]
+    if (entries === undefined) continue
+    const checked = listBody(entries)
+    if (!checked) return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { [key]: ['An entry has no class.'] } } })
+    body[key] = checked
+  }
+  if (Object.keys(body).length === 0) return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { detail: ['Nothing to save.'] } } })
+  return request(api, task(id), parseTask, { method: 'PATCH', body })
 }

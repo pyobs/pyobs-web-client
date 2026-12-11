@@ -29,5 +29,5 @@ const shown = computed(() => normalize(props.schema, ctx.value, model.value))
 </script>
 
 <template>
-  <SchemaField :model-value="shown" :schema="{ ...schema, type: schema.type ?? 'object' }" :ctx="ctx" @update:model-value="model = $event as Record<string, unknown>" />
+  <SchemaField plain :model-value="shown" :schema="{ ...schema, type: schema.type ?? 'object' }" :ctx="ctx" @update:model-value="model = $event as Record<string, unknown>" />
 </template>

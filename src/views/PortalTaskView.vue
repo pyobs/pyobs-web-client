@@ -5,10 +5,12 @@ import AccountSection from '@/components/AccountSection.vue'
 import type { PortalAdapter } from '@/features/portal/adapter'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetForm from '@/components/portal/TargetForm.vue'
+import TypedListForm from '@/components/portal/TypedListForm.vue'
 import {
   duplicateTask,
-  fetchTargetSchemas,
+  fetchSchemas,
   fetchTask,
+  patchLists,
   patchTarget,
   patchTask,
   type PortalObject,
@@ -28,6 +30,7 @@ import {
   type TaskDraft,
 } from '@/features/portal/taskForm'
 import { shortClass, targetFieldsOf } from '@/features/portal/targetForm'
+import { CONSTRAINT_PREFIX, MERIT_PREFIX, type TypedSchemas } from '@/features/portal/typedList'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 
 // One task: name, priority, duration and active, and the fields of its target, can be changed here.
@@ -63,12 +66,20 @@ async function load(): Promise<void> {
   } else error.value = result.error
 }
 
-// The target classes the portal describes. Without them (an older portal, no answer) the target stays read only.
+// The target, constraint and merit classes the portal describes. Without them (an older portal, no answer) that part
+// stays read only.
 const schemas = ref<Record<string, Record<string, unknown>> | null>(null)
+const constraintSchemas = ref<TypedSchemas | null>(null)
+const meritSchemas = ref<TypedSchemas | null>(null)
 async function loadSchemas(api: PortalAdapter): Promise<void> {
-  if (schemas.value) return
-  const result = await fetchTargetSchemas(api)
-  if (result.ok) schemas.value = result.value
+  const [targets, constraints, merits] = await Promise.all([
+    schemas.value ? null : fetchSchemas(api, 'targets'),
+    constraintSchemas.value ? null : fetchSchemas(api, 'constraints'),
+    meritSchemas.value ? null : fetchSchemas(api, 'merits'),
+  ])
+  if (targets?.ok) schemas.value = targets.value
+  if (constraints?.ok) constraintSchemas.value = constraints.value
+  if (merits?.ok) meritSchemas.value = merits.value
 }
 const targetFields = computed(() => {
   const target = task.value?.target
@@ -109,6 +120,42 @@ async function saveTarget(next: PortalObject): Promise<void> {
     targetNotice.value = { tone: 'danger', text: 'The target could not be saved.' }
   }
 }
+// Constraints and merits: each list is saved on its own and goes out whole (the portal replaces a list it is given).
+const listBusy = ref<'constraints' | 'merits' | null>(null)
+const listNotice = ref<{ kind: 'constraints' | 'merits'; tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
+
+async function saveList(kind: 'constraints' | 'merits', entries: PortalObject[]): Promise<void> {
+  const current = task.value
+  if (!current || listBusy.value) return
+  listBusy.value = kind
+  listNotice.value = null
+  const say = (tone: 'success' | 'warning' | 'danger', text: string) => (listNotice.value = { kind, tone, text })
+  const api = await portalAdapterOf(domain.value)
+  const result = api ? await patchLists(api, current.id, { [kind]: entries }) : null
+  listBusy.value = null
+  if (!result) say('danger', 'This site has no portal for this app.')
+  else if (result.ok) {
+    // Only the task, not the forms: what was typed in the other list and not saved stays.
+    task.value = result.value
+    say('success', `${kind === 'merits' ? 'Merits' : 'Constraints'} saved.`)
+  } else if (result.error.kind === 'invalid') {
+    const messages = Object.values(result.error.fields).flat()
+    say('danger', messages.length ? messages.join(' ') : 'The portal did not accept the values.')
+  } else if (result.error.kind === 'noAccess') {
+    say('danger', result.error.message || 'Your account may not change this task.')
+  } else if (result.error.kind === 'unknown') {
+    // Maybe written, maybe not: show what the portal has now instead of sending again.
+    await load()
+    say('warning', 'No clear answer from the portal. This is what it has now; check it before saving again.')
+  } else if (result.error.kind === 'signedOut') {
+    error.value = result.error
+  } else if (result.error.kind === 'notFound') {
+    say('danger', 'The task is gone.')
+  } else {
+    say('danger', 'The list could not be saved.')
+  }
+}
+
 onMounted(() => {
   void load()
   if (route.query.copied) notice.value = { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
@@ -118,6 +165,7 @@ watch(code, () => {
   notice.value = route.query.copied ? { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' } : null
   fieldErrors.value = {}
   targetNotice.value = null
+  listNotice.value = null
   copying.value = false
   void load()
 })
@@ -327,6 +375,32 @@ const targetLine = computed(() => {
           {{ targetNotice.text }}
         </div>
 
+        <TypedListForm
+          v-if="constraintSchemas"
+          title="Constraints"
+          :prefix="CONSTRAINT_PREFIX"
+          :entries="task.constraints"
+          :schemas="constraintSchemas"
+          :busy="listBusy === 'constraints'"
+          :active="task.active"
+          testid="portal-constraints"
+          @save="saveList('constraints', $event)"
+        />
+        <TypedListForm
+          v-if="meritSchemas"
+          title="Merits"
+          :prefix="MERIT_PREFIX"
+          :entries="task.merits"
+          :schemas="meritSchemas"
+          :busy="listBusy === 'merits'"
+          :active="task.active"
+          testid="portal-merits"
+          @save="saveList('merits', $event)"
+        />
+        <div v-if="listNotice" class="alert mb-3 small" :class="`alert-${listNotice.tone}`" role="status" data-testid="portal-list-notice">
+          {{ listNotice.text }}
+        </div>
+
         <div class="mb-3">
           <button v-if="!copying" type="button" class="btn btn-outline-secondary" style="min-height: 44px" data-testid="portal-copy" @click="startCopy">
             <i class="bi bi-copy me-1"></i>Duplicate
@@ -363,10 +437,14 @@ const targetLine = computed(() => {
           <dd>{{ task.project }}</dd>
           <dt class="text-muted">Target</dt>
           <dd>{{ targetLine }}</dd>
-          <dt class="text-muted">Constraints</dt>
-          <dd>{{ task.constraints.length ? task.constraints.map((c) => c.class.split('.').pop()).join(', ') : 'none' }}</dd>
-          <dt class="text-muted">Merits</dt>
-          <dd class="mb-0">{{ task.merits.length ? task.merits.map((m) => m.class.split('.').pop()).join(', ') : 'none' }}</dd>
+          <template v-if="!constraintSchemas">
+            <dt class="text-muted">Constraints</dt>
+            <dd>{{ task.constraints.length ? task.constraints.map((c) => c.class.split('.').pop()).join(', ') : 'none' }}</dd>
+          </template>
+          <template v-if="!meritSchemas">
+            <dt class="text-muted">Merits</dt>
+            <dd class="mb-0">{{ task.merits.length ? task.merits.map((m) => m.class.split('.').pop()).join(', ') : 'none' }}</dd>
+          </template>
         </dl>
       </template>
     </div>
