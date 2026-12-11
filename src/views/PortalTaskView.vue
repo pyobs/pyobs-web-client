@@ -2,18 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
-import type { PortalAdapter } from '@/features/portal/adapter'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
 import {
   duplicateTask,
-  fetchModuleRefs,
-  estimateDuration,
-  fetchRestrictions,
-  fetchSchemas,
-  fetchScriptTree,
   fetchTask,
   patchLists,
   patchScript,
@@ -36,11 +30,10 @@ import {
   type TaskDraft,
 } from '@/features/portal/taskForm'
 import { shortClass } from '@/features/portal/targetForm'
-import { constraintBounds, meritBounds, type Restrictions } from '@/features/portal/restrictions'
-import type { ModuleRefs } from '@/features/portal/schemaForm'
 import { validateScript, type Validation } from '@/features/portal/script'
-import { CONSTRAINT_PREFIX, MERIT_PREFIX, type TypedSchemas } from '@/features/portal/typedList'
+import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
+import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
 
 // One task: name, priority, duration and active, and the fields of its target, can be changed here.
 const route = useRoute()
@@ -75,46 +68,20 @@ async function load(): Promise<void> {
   } else error.value = result.error
 }
 
-// The target, constraint and merit classes the portal describes. Without them (an older portal, no answer) that part
-// stays read only.
-const schemas = ref<Record<string, Record<string, unknown>> | null>(null)
-const constraintSchemas = ref<TypedSchemas | null>(null)
-const meritSchemas = ref<TypedSchemas | null>(null)
-const scriptTree = ref<Record<string, unknown> | null>(null)
-const pickerSchemas = ref<TypedSchemas | null>(null)
-const moduleRefs = ref<ModuleRefs | undefined>(undefined)
-// The limits of a restricted account; `null` for an account that has none, and for a portal that doesn't say. The forms of
-// the lists wait for the answer so that the limits are in them from the start.
-const restrictions = ref<Restrictions | null>(null)
-const restrictionsAsked = ref(false)
-async function loadSchemas(api: PortalAdapter): Promise<void> {
-  const [targets, constraints, merits, tree, modules, site, pickers] = await Promise.all([
-    schemas.value ? null : fetchSchemas(api, 'targets'),
-    constraintSchemas.value ? null : fetchSchemas(api, 'constraints'),
-    meritSchemas.value ? null : fetchSchemas(api, 'merits'),
-    scriptTree.value ? null : fetchScriptTree(api),
-    moduleRefs.value ? null : fetchModuleRefs(api),
-    restrictionsAsked.value ? null : fetchRestrictions(api),
-    pickerSchemas.value ? null : fetchSchemas(api, 'pickers'),
-  ])
-  if (targets?.ok) schemas.value = targets.value
-  if (constraints?.ok) constraintSchemas.value = constraints.value
-  if (merits?.ok) meritSchemas.value = merits.value
-  if (tree?.ok) scriptTree.value = tree.value
-  if (modules?.ok) moduleRefs.value = modules.value
-  if (pickers?.ok) pickerSchemas.value = pickers.value
-  if (site) {
-    restrictions.value = site.ok ? site.value : null
-    restrictionsAsked.value = true
-  }
-}
-
-const constraintLimits = computed(() => {
-  const r = restrictions.value
-  if (!r || !constraintSchemas.value) return null
-  return { bounds: constraintBounds(r.globalConstraints, constraintSchemas.value, CONSTRAINT_PREFIX), required: r.globalConstraints }
-})
-const meritLimits = computed(() => (restrictions.value && meritSchemas.value ? meritBounds(meritSchemas.value, restrictions.value.maxMerit) : undefined))
+// The classes the portal describes and the limits of a restricted account (shared with the new task page).
+const {
+  schemas,
+  pickerSchemas,
+  constraintSchemas,
+  meritSchemas,
+  scriptTree,
+  moduleRefs,
+  restrictions,
+  restrictionsAsked,
+  constraintLimits,
+  meritLimits,
+  load: loadSchemas,
+} = usePortalEditorData()
 const restrictionNotes = computed(() => {
   const r = restrictions.value
   const t = task.value
@@ -237,37 +204,32 @@ async function saveScript(script: Record<string, unknown>): Promise<void> {
 
 // The duration the portal estimates for the script being edited goes into the duration field of the form above (and is
 // saved with it, after the usual confirmation), not straight into the task.
-const estimateNote = ref<{ tone: 'muted' | 'danger'; text: string } | null>(null)
-let estimateRound = 0
-async function estimateFor(script: Record<string, unknown>): Promise<void> {
+const { note: estimateNote, run: runEstimate, reset: resetEstimate } = usePortalEstimate(domain)
+function estimateFor(script: Record<string, unknown>): void {
   const current = task.value
   if (!current) return
-  const mine = ++estimateRound
-  const api = await portalAdapterOf(domain.value)
-  if (!api) return
   const body = { id: current.id, name: current.name, project: current.project, duration: current.duration, priority: current.priority, active: current.active, constraints: current.constraints, merits: current.merits, script }
-  const result = await estimateDuration(api, body)
-  if (mine !== estimateRound) return
-  if (!result.ok) estimateNote.value = { tone: 'danger', text: 'The duration could not be estimated.' }
-  else if (result.value.seconds === null) estimateNote.value = { tone: 'danger', text: `The duration could not be estimated: ${result.value.message}` }
-  else {
-    draft.value = { ...draft.value, minutes: String(Math.round((result.value.seconds / 60) * 100) / 100) }
-    estimateNote.value = { tone: 'muted', text: 'Duration estimated from the script. Save it with the task fields above.' }
-  }
+  void runEstimate(body, (minutes) => (draft.value = { ...draft.value, minutes }), 'Save it with the task fields above.')
 }
 
+// A task just made opens here: said once.
+function arrival(): { tone: 'success'; text: string } | null {
+  if (route.query.copied) return { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
+  if (route.query.created) return { tone: 'success', text: 'Created. It is inactive: check it, then switch it on.' }
+  return null
+}
 onMounted(() => {
   void load()
-  if (route.query.copied) notice.value = { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
+  notice.value = arrival()
 })
 // A duplicate opens the new task on the same screen.
 watch(code, () => {
-  notice.value = route.query.copied ? { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' } : null
+  notice.value = arrival()
   fieldErrors.value = {}
   targetNotice.value = null
   listNotice.value = null
   scriptNotice.value = null
-  estimateNote.value = null
+  resetEstimate()
   copying.value = false
   void load()
 })

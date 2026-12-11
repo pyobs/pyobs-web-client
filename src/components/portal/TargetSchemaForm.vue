@@ -20,8 +20,10 @@ const props = defineProps<{
   active?: boolean
   isNew?: boolean
   was?: string
+  live?: boolean
 }>()
-const emit = defineEmits<{ save: [target: PortalObject] }>()
+// `live`: no Save; the target goes out as `draft` once a picker is chosen where one is needed (undefined before).
+const emit = defineEmits<{ save: [target: PortalObject]; draft: [target: PortalObject | undefined] }>()
 
 const FIELD_IGNORED = ['class', 'picker']
 const objectSchema = computed(() => ({ ...props.schema, type: props.schema.type ?? 'object' }))
@@ -75,6 +77,12 @@ const changes = computed(() => {
   return props.isNew ? [{ label: 'Type', from: props.was ? shortClass(props.was) : 'none', to: shortClass(props.target.class) }, ...list.filter((c) => c.label !== 'Type')] : list
 })
 
+watch(
+  () => (props.live && !missing.value ? JSON.stringify(draft.value) : ''),
+  (text) => emit('draft', text ? (JSON.parse(text) as PortalObject) : undefined),
+  { immediate: true },
+)
+
 const confirming = ref(false)
 watch(draft, () => (confirming.value = false), { deep: true })
 function submit(): void {
@@ -107,7 +115,7 @@ function confirm(): void {
     </template>
 
     <ConfirmChanges
-      v-if="confirming"
+      v-if="confirming && !live"
       :changes="changes"
       :warning="active ? 'This task is active: the telescope may observe it with these values.' : ''"
       @confirm="confirm"
@@ -115,7 +123,7 @@ function confirm(): void {
     />
     <template v-else>
       <p v-if="missing && dirty" class="small text-danger">{{ missing }}</p>
-      <button type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-target-schema-save">
+      <button v-if="!live" type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-target-schema-save">
         <span v-if="busy" class="spinner-border spinner-border-sm me-2" role="status"></span>{{ isNew ? 'Set target' : 'Save target' }}
       </button>
     </template>

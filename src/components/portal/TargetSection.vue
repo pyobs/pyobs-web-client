@@ -19,8 +19,11 @@ const props = defineProps<{
   active?: boolean
   // A restricted account must have a target: no way to pick none.
   required?: boolean
+  // A target for a task that doesn't exist yet: nothing is saved, the choice goes out as `draft` (a target, null for
+  // none, undefined while it is not filled in) and no confirmation is asked.
+  live?: boolean
 }>()
-const emit = defineEmits<{ save: [target: PortalObject | null] }>()
+const emit = defineEmits<{ save: [target: PortalObject | null]; draft: [target: PortalObject | null | undefined] }>()
 
 const NONE = '__none__'
 const current = computed(() => (props.target ? shortClass(props.target.class) : ''))
@@ -39,6 +42,12 @@ function pick(event: Event): void {
 }
 
 const blank = computed(() => (picked.value && picked.value !== NONE ? blankTarget(picked.value) : null))
+// No class picked yet, or none: nothing to fill in.
+watch(
+  () => (props.live && !blank.value ? (props.required ? 'missing' : 'none') : ''),
+  (state) => state && emit('draft', state === 'none' ? null : undefined),
+  { immediate: true },
+)
 const formTarget = computed(() => blank.value ?? props.target)
 const formSchema = computed(() => (formTarget.value ? props.schemas[shortClass(formTarget.value.class)] : undefined))
 const fields = computed(() => (formTarget.value ? targetFieldsOf(formTarget.value.class, formSchema.value) : null))
@@ -56,7 +65,7 @@ const fields = computed(() => (formTarget.value ? targetFieldsOf(formTarget.valu
       <p v-if="required && !target && !picked" class="small text-info mt-2 mb-0">A target is required for your account.</p>
     </div>
 
-    <div v-if="picked === NONE && target" class="mb-3">
+    <div v-if="picked === NONE && target && !live" class="mb-3">
       <ConfirmChanges
         :changes="[{ label: 'Target', from: shortClass(target.class), to: 'none' }]"
         :warning="active ? 'This task is active: the telescope has nothing to point at without a target.' : ''"
@@ -74,7 +83,9 @@ const fields = computed(() => (formTarget.value ? targetFieldsOf(formTarget.valu
         :active="active"
         :is-new="!!blank"
         :was="target?.class"
+        :live="live"
         @save="emit('save', $event)"
+        @draft="emit('draft', $event)"
       />
       <TargetSchemaForm
         v-else
@@ -86,7 +97,9 @@ const fields = computed(() => (formTarget.value ? targetFieldsOf(formTarget.valu
         :active="active"
         :is-new="!!blank"
         :was="target?.class"
+        :live="live"
         @save="emit('save', $event)"
+        @draft="emit('draft', $event)"
       />
     </template>
     <p v-else-if="target" class="small text-warning" data-testid="target-unknown">

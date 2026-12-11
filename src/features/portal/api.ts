@@ -2,6 +2,7 @@ import type { PortalAdapter } from './adapter'
 import { listBody } from './typedList'
 import type { ModuleRefs } from './schemaForm'
 import { parseRestrictions, type Restrictions } from './restrictions'
+import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
 // change of its simple fields or its target, and a duplicate. Only the fields used are checked, anything that
@@ -306,4 +307,18 @@ export function estimateDuration(api: PortalAdapter, body: Record<string, unknow
     },
     { method: 'POST', body },
   )
+}
+
+// The projects the user may see (one page) and who the user is, for the project selector of a new task.
+export function fetchProjects(api: PortalAdapter): Promise<TaskResult<ProjectChoice[]>> {
+  return request(api, 'projects/', parseProjects)
+}
+
+export function fetchMe(api: PortalAdapter): Promise<TaskResult<Me>> {
+  return request(api, 'me/', parseMe)
+}
+
+// A task from scratch in the project of the body; the portal answers with the task as stored.
+export function createTask(api: PortalAdapter, body: Record<string, unknown>): Promise<TaskResult<PortalTask>> {
+  return request(api, `projects/${encodeURIComponent(String(body.project))}/tasks/`, parseTask, { method: 'POST', body })
 }

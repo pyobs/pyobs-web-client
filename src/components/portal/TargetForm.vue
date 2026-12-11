@@ -17,8 +17,9 @@ import {
 // whole changed target goes out, after the user confirmed the changes, so that it can be shared with the web services
 // later. The caller says when it is busy; `active` is whether the task is, which the confirmation warns about.
 // `isNew`: the target is a blank one of another class, every field has to be filled in and all of them are sent.
-const props = defineProps<{ target: PortalObject; fields: TargetField[]; busy?: boolean; active?: boolean; isNew?: boolean; was?: string }>()
-const emit = defineEmits<{ save: [target: PortalObject] }>()
+const props = defineProps<{ target: PortalObject; fields: TargetField[]; busy?: boolean; active?: boolean; isNew?: boolean; was?: string; live?: boolean }>()
+// `live`: no Save; the target goes out as `draft` once it is filled in (undefined before).
+const emit = defineEmits<{ save: [target: PortalObject]; draft: [target: PortalObject | undefined] }>()
 
 const draft = ref<TargetDraft>(targetDraftOf(props.target, props.fields))
 // A new target (after a save or a reload) replaces what was typed.
@@ -37,6 +38,12 @@ const shownChanges = computed(() => {
   const fields = describeTargetChanges(props.target, next.value, props.fields)
   return props.isNew ? [{ label: 'Type', from: props.was ? shortClass(props.was) : 'none', to: shortClass(props.target.class) }, ...fields] : fields
 })
+
+watch(
+  () => (props.live && next.value && Object.keys(errors.value).length === 0 ? JSON.stringify(next.value) : ''),
+  (text) => emit('draft', text ? (JSON.parse(text) as PortalObject) : undefined),
+  { immediate: true },
+)
 
 const confirming = ref(false)
 // Anything typed (or a new target) after "Save target" means the list was not what will be sent.
@@ -79,13 +86,13 @@ function shownError(key: string): string {
       <div v-if="shownError(f.key)" class="text-danger small">{{ shownError(f.key) }}</div>
     </div>
     <ConfirmChanges
-      v-if="confirming && next"
+      v-if="confirming && next && !live"
       :changes="shownChanges"
       :warning="active ? 'This task is active: the telescope may observe it with these values.' : ''"
       @confirm="confirm"
       @cancel="confirming = false"
     />
-    <button v-else type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-target-save">
+    <button v-else-if="!live" type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" data-testid="portal-target-save">
       <span v-if="busy" class="spinner-border spinner-border-sm me-2" role="status"></span>{{ isNew ? 'Set target' : 'Save target' }}
     </button>
   </form>

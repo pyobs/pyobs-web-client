@@ -32,14 +32,15 @@ afterEach(() => {
 function mount(target: PortalObject | null, props: Record<string, unknown> = {}) {
   const current = ref(target)
   const saved: (PortalObject | null)[] = []
+  const drafts: (PortalObject | null | undefined)[] = []
   host = document.createElement('div')
   document.body.appendChild(host)
   app = createApp({
-    render: () => h(TargetSection, { target: current.value, schemas, pickerSchemas: pickers, onSave: (t: PortalObject | null) => saved.push(t), ...props }),
+    render: () => h(TargetSection, { target: current.value, schemas, pickerSchemas: pickers, onSave: (t: PortalObject | null) => saved.push(t), onDraft: (t: PortalObject | null | undefined) => drafts.push(t), ...props }),
   })
   app.mount(host)
   const q = (selector: string) => host!.querySelector(selector) as HTMLElement
-  return { current, saved, q, el: host }
+  return { current, saved, drafts, q, el: host }
 }
 async function choose(select: HTMLElement, value: string) {
   ;(select as HTMLSelectElement).value = value
@@ -137,6 +138,26 @@ describe('TargetSection', () => {
     await nextTick()
     expect((q('[data-testid="target-class"]') as HTMLSelectElement).value).toBe('HelioprojectiveTarget')
     expect((q('[data-testid="target-name"]') as HTMLInputElement).value).toBe('Sun')
+  })
+})
+
+describe('TargetSection as a draft (a task not made yet)', () => {
+  it('says none at the start, undefined while a target is not filled in, the target when it is, and has no save', async () => {
+    const { q, drafts, el } = mount(null, { live: true })
+    expect(drafts.at(-1)).toBeNull()
+    await choose(q('[data-testid="target-class"]'), 'SiderealTarget')
+    expect(drafts.at(-1)).toBeUndefined()
+    expect(q('[data-testid="portal-target-save"]')).toBeNull()
+    await type(el.querySelector('[data-testid="target-name"]') as HTMLInputElement, 'M31')
+    await type(el.querySelector('[data-testid="target-ra"]') as HTMLInputElement, '10')
+    await type(el.querySelector('[data-testid="target-dec"]') as HTMLInputElement, '41')
+    expect(drafts.at(-1)).toEqual({ class: `${P}SiderealTarget`, name: 'M31', ra: 10, dec: 41 })
+    await choose(q('[data-testid="target-class"]'), '__none__')
+    expect(drafts.at(-1)).toBeNull()
+  })
+  it('is not complete without a target when one is required', () => {
+    const { drafts } = mount(null, { live: true, required: true })
+    expect(drafts.at(-1)).toBeUndefined()
   })
 })
 

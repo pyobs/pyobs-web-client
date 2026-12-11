@@ -28,6 +28,8 @@ const props = defineProps<{
   schemas: TypedSchemas
   busy?: boolean
   active?: boolean
+  // A list for a task that doesn't exist yet: no Save, the list goes out as `draft` whenever it changes.
+  live?: boolean
   testid: string
   // A restricted account: entries that must be in the list (a global constraint, added when missing), the types that
   // can't be removed, and the limits of a field. The portal judges the save anyway, this shows them up front.
@@ -36,7 +38,7 @@ const props = defineProps<{
   bounds?: Bounds
   unknownMessage?: string
 }>()
-const emit = defineEmits<{ save: [entries: PortalObject[]] }>()
+const emit = defineEmits<{ save: [entries: PortalObject[]]; draft: [entries: PortalObject[]] }>()
 
 // What the forms make of the stored list is the baseline: a default the form fills in is not a change.
 const baseline = computed(() => normalizeList(props.entries, props.schemas, props.prefix))
@@ -64,6 +66,8 @@ const canSave = computed(() => dirty.value && !props.busy)
 const free = computed(() => availableTypes(props.schemas, draft.value, props.prefix))
 const picked = ref('')
 const choice = computed(() => (free.value.includes(picked.value) ? picked.value : (free.value[0] ?? '')))
+
+watch(draft, () => props.live && emit('draft', cloneJson(draft.value)), { deep: true, immediate: true })
 
 const confirming = ref(false)
 // Anything typed after "Save" means the list was not what will be sent.
@@ -125,13 +129,13 @@ function confirm(): void {
     </div>
 
     <ConfirmChanges
-      v-if="confirming"
+      v-if="confirming && !live"
       :changes="changes"
       :warning="active ? 'This task is active: the telescope may observe it with these values.' : ''"
       @confirm="confirm"
       @cancel="confirming = false"
     />
-    <button v-else type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" :data-testid="`${testid}-save`">
+    <button v-else-if="!live" type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" :data-testid="`${testid}-save`">
       <span v-if="busy" class="spinner-border spinner-border-sm me-2" role="status"></span>Save {{ title.toLowerCase() }}
     </button>
   </form>

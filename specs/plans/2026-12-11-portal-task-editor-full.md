@@ -1,6 +1,6 @@
 # Plan: full portal task editor in the app
 
-Status: steps 1 to 4 and 5a done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
+Status: steps 1 to 4, 5a and 5b done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
 `specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
 `specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
 
@@ -111,9 +111,18 @@ write down the shapes in this plan. No field is built from memory or from the JS
     `TaskScriptForm` emits `edit`. The plain `TargetForm` got `isNew`/`was`.
   - Not done in 5a: Simbad lookup and Aladin (step 7). Unverified: that `PATCH {target: null}` is accepted for
     every account (serializer says yes), picker class path for pickers other than `CsvPicker`.
-  - **5b open:** New task page (`/portal/<site>/tasks/new`, drafts of all editors, one Create via
-    `POST projects/<project>/tasks/`), project selector (`projects/`), button in the task list.
-
+  - **5b done:** New task page `PortalNewTaskView.vue` (`/portal/<site>/tasks/new`, "New" button in the task list):
+    code, name, project, priority, duration, then the target, constraints, merits and script editors as drafts, one
+    Create (`POST projects/<project>/tasks/`, via `createTask`), then the task opens ("Created. It is inactive").
+    The editors got a `live` prop (no Save and no confirmation, the valid value goes out as `draft` while editing, so
+    nothing typed is left out of the Create). Projects from `projects/`, only those the user is a member of
+    (`me/` + `users`; all of them if `me/` doesn't answer, the portal judges); a single one is preselected. New tasks
+    are always inactive. Duration is estimated after script edits as in 5a. Restricted accounts: global constraints
+    added and locked, target required, priority limit shown. After an unclear answer (timeout) the task code is looked
+    up before saying whether it was created. `usePortalEditorData` (schemas, restrictions, estimate) is shared with the
+    task page. Pure logic in `features/portal/newTask.ts`.
+  - Not done in 5b / unverified: no confirmation before Create (inactive task, nothing observed); real-portal
+    behaviour of a restricted non-superuser creating a task; the layout was checked with a mock adapter.
 - [ ] **6. Schedule and observations tabs, cancel.** Observations of the task by state (pending/in progress
   for the schedule, finished states for the history, as `taskeditor.js` does via `observations/?...`), cancel a
   pending observation (`POST observations/<id>/cancel/`, 409 if no longer pending). Cancel asks first and is not

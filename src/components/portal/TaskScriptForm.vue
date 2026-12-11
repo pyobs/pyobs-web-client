@@ -37,13 +37,16 @@ const props = withDefaults(
     validate: (script: Record<string, unknown>) => Promise<Validation>
     busy?: boolean
     active?: boolean
+    // A script for a task that doesn't exist yet: no Save, a complete script the portal doesn't call invalid goes out as
+    // `draft` (undefined while there is none).
+    live?: boolean
     testid: string
     debounceMs?: number
   }>(),
   { debounceMs: 400 },
 )
 // `edit`: the script was changed (after the debounce), for what depends on it (the estimated duration).
-const emit = defineEmits<{ save: [script: Record<string, unknown>]; edit: [script: Record<string, unknown>] }>()
+const emit = defineEmits<{ save: [script: Record<string, unknown>]; edit: [script: Record<string, unknown>]; draft: [script: Record<string, unknown> | undefined] }>()
 
 const env = computed<ScriptEnvironment>(() => ({ tree: props.tree, moduleRefs: props.moduleRefs }))
 const leaves = computed(() => scriptLeaves(props.tree))
@@ -185,14 +188,18 @@ async function copyYaml(): Promise<void> {
 // ── saving ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 const changes = computed(() => describeScriptChanges(valueOf(baseline.value), value.value))
 // A script the portal calls invalid is not sent; one it can't judge (no answer, an older portal) is.
-const canSave = computed(
+const usable = computed(
   () =>
-    dirty.value &&
-    !props.busy &&
     !rawError.value &&
     !!value.value &&
     typeof (value.value as Record<string, unknown>).class === 'string' &&
     (rawMode.value || (form.value !== null && validation.value !== null && validation.value.state !== 'invalid')),
+)
+const canSave = computed(() => dirty.value && !props.busy && usable.value)
+watch(
+  () => (props.live && usable.value ? JSON.stringify(value.value) : ''),
+  (text) => emit('draft', text ? (JSON.parse(text) as Record<string, unknown>) : undefined),
+  { immediate: true },
 )
 const confirming = ref(false)
 watch(draft, () => (confirming.value = false), { deep: true })
@@ -298,13 +305,13 @@ function confirm(): void {
     </template>
 
     <ConfirmChanges
-      v-if="confirming"
+      v-if="confirming && !live"
       :changes="changes"
       :warning="active ? 'This task is active: the telescope may run it with this script.' : ''"
       @confirm="confirm"
       @cancel="confirming = false"
     />
-    <button v-else type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" :data-testid="`${testid}-save`">
+    <button v-else-if="!live" type="submit" class="btn btn-primary" style="min-height: 44px" :disabled="!canSave" :data-testid="`${testid}-save`">
       <span v-if="busy" class="spinner-border spinner-border-sm me-2" role="status"></span>Save script
     </button>
   </form>

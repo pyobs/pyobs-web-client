@@ -112,6 +112,12 @@ const router = createRouter({
       meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
     {
+      path: '/portal/:domain/tasks/new',
+      name: 'portal-new-task',
+      component: () => import('@/views/PortalNewTaskView.vue'),
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
+    {
       path: '/portal/:domain/tasks/:task',
       name: 'portal-task',
       component: () => import('@/views/PortalTaskView.vue'),
