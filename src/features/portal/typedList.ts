@@ -55,7 +55,7 @@ export function addEntry(entries: PortalObject[], type: string, schemas: TypedSc
 export const removeEntry = (entries: PortalObject[], index: number): PortalObject[] => entries.filter((_, i) => i !== index)
 
 // Key order doesn't matter, the number 1 and 1.0 are the same.
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
   if (typeof value === 'object' && value !== null) {
     const record = value as Record<string, unknown>
@@ -77,7 +77,7 @@ export function listBody(entries: PortalObject[]): PortalObject[] | null {
   return cloneJson(entries)
 }
 
-function show(value: unknown): string {
+export function show(value: unknown): string {
   if (value === undefined) return 'not set'
   if (value === null) return 'none'
   const text = typeof value === 'object' ? JSON.stringify(value) : String(value)

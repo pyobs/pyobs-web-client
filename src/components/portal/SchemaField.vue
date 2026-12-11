@@ -7,6 +7,7 @@ import {
   POLYMORPHIC_SCALAR,
   classify,
   contextOfCandidate,
+  errorKey,
   groupCandidates,
   isStructural,
   normalize,
@@ -26,7 +27,8 @@ import {
 // Mobile first: everything stacks in one column, tap targets are 44 px; a label and its single control sit side by side
 // only from the `sm` breakpoint.
 // `plain`: the object of the root has no frame of its own (the caller has one), nested ones do.
-const props = defineProps<{ schema: Schema; ctx: FormContext; label?: string; plain?: boolean }>()
+// `path`: where this node is in the value (to put what the portal found wrong on its row); none, no messages.
+const props = defineProps<{ schema: Schema; ctx: FormContext; label?: string; plain?: boolean; path?: string[] }>()
 const model = defineModel<unknown>()
 
 const resolved = computed(() => resolveSchema(props.schema, props.ctx.defs))
@@ -61,6 +63,10 @@ const fields = computed(() => {
       }
     })
 })
+
+// Messages of the portal for a field of this object.
+const messagesOf = (name: string): string[] => (props.path ? (props.ctx.errors?.[errorKey([...props.path, name])] ?? []) : [])
+const below = (part: string | number): string[] | undefined => (props.path ? [...props.path, String(part)] : undefined)
 
 function setField(name: string, value: unknown): void {
   model.value = { ...asObject(model.value), [name]: value }
@@ -194,7 +200,7 @@ const unknownModule = computed(() => {
       />
       <label v-if="control.description" class="form-check-label small text-muted">{{ control.description }}</label>
     </div>
-    <SchemaField v-if="model !== null && model !== undefined" v-model="model" :schema="control.branch" :ctx="ctx" :label="label" />
+    <SchemaField v-if="model !== null && model !== undefined" v-model="model" :schema="control.branch" :ctx="ctx" :label="label" :path="path" />
   </div>
 
   <div v-else-if="control.kind === 'tuple'" class="d-flex gap-2">
@@ -205,6 +211,7 @@ const unknownModule = computed(() => {
       :model-value="asList(model)[i]"
       :schema="item"
       :ctx="ctx"
+      :path="below(i)"
       :label="`${label ?? ''} ${i + 1}`.trim()"
       @update:model-value="setItem(asList(model), i, $event)"
     />
@@ -213,7 +220,7 @@ const unknownModule = computed(() => {
   <div v-else-if="control.kind === 'array'">
     <div class="d-flex flex-column gap-2 mb-2">
       <div v-for="(item, i) in asList(model)" :key="i" class="d-flex align-items-start gap-2">
-        <SchemaField class="flex-grow-1" :model-value="item" :schema="control.item" :ctx="ctx" @update:model-value="setItem(asList(model), i, $event)" />
+        <SchemaField class="flex-grow-1" :model-value="item" :schema="control.item" :ctx="ctx" :path="below(i)" @update:model-value="setItem(asList(model), i, $event)" />
         <button type="button" class="btn btn-outline-danger flex-shrink-0" style="min-width: 44px; min-height: 44px" aria-label="Remove" @click="removeItem(i)">
           <i class="bi bi-dash-lg"></i>
         </button>
@@ -231,7 +238,8 @@ const unknownModule = computed(() => {
           {{ field.label }}<span v-if="field.required" class="text-danger ms-1" title="Required">*</span>
         </label>
         <div :class="field.structural ? 'col-12' : 'col-sm-8'">
-          <SchemaField :model-value="asObject(model)[field.name]" :schema="field.schema" :ctx="ctx" :label="field.label" @update:model-value="setField(field.name, $event)" />
+          <SchemaField :model-value="asObject(model)[field.name]" :schema="field.schema" :ctx="ctx" :label="field.label" :path="below(field.name)" @update:model-value="setField(field.name, $event)" />
+          <div v-for="message in messagesOf(field.name)" :key="message" class="small text-danger mt-1" data-testid="schema-field-error">{{ message }}</div>
           <div v-if="field.description" class="form-text small mt-1" style="white-space: pre-wrap">{{ field.description }}</div>
         </div>
       </div>
@@ -254,7 +262,7 @@ const unknownModule = computed(() => {
         </template>
       </template>
     </select>
-    <SchemaField v-if="mode === POLYMORPHIC_SCALAR && control.scalar" v-model="model" :schema="control.scalar" :ctx="ctx" :label="label" />
-    <SchemaField v-else-if="candidate" v-model="model" :schema="{ ...candidate.schema, type: 'object' }" :ctx="candidateCtx" />
+    <SchemaField v-if="mode === POLYMORPHIC_SCALAR && control.scalar" v-model="model" :schema="control.scalar" :ctx="ctx" :label="label" :path="path" />
+    <SchemaField v-else-if="candidate" v-model="model" :schema="{ ...candidate.schema, type: 'object' }" :ctx="candidateCtx" :path="path" />
   </div>
 </template>

@@ -5,12 +5,16 @@ import AccountSection from '@/components/AccountSection.vue'
 import type { PortalAdapter } from '@/features/portal/adapter'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetForm from '@/components/portal/TargetForm.vue'
+import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
 import {
   duplicateTask,
+  fetchModuleRefs,
   fetchSchemas,
+  fetchScriptTree,
   fetchTask,
   patchLists,
+  patchScript,
   patchTarget,
   patchTask,
   type PortalObject,
@@ -30,6 +34,8 @@ import {
   type TaskDraft,
 } from '@/features/portal/taskForm'
 import { shortClass, targetFieldsOf } from '@/features/portal/targetForm'
+import type { ModuleRefs } from '@/features/portal/schemaForm'
+import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX, type TypedSchemas } from '@/features/portal/typedList'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 
@@ -71,15 +77,27 @@ async function load(): Promise<void> {
 const schemas = ref<Record<string, Record<string, unknown>> | null>(null)
 const constraintSchemas = ref<TypedSchemas | null>(null)
 const meritSchemas = ref<TypedSchemas | null>(null)
+const scriptTree = ref<Record<string, unknown> | null>(null)
+const moduleRefs = ref<ModuleRefs | undefined>(undefined)
 async function loadSchemas(api: PortalAdapter): Promise<void> {
-  const [targets, constraints, merits] = await Promise.all([
+  const [targets, constraints, merits, tree, modules] = await Promise.all([
     schemas.value ? null : fetchSchemas(api, 'targets'),
     constraintSchemas.value ? null : fetchSchemas(api, 'constraints'),
     meritSchemas.value ? null : fetchSchemas(api, 'merits'),
+    scriptTree.value ? null : fetchScriptTree(api),
+    moduleRefs.value ? null : fetchModuleRefs(api),
   ])
   if (targets?.ok) schemas.value = targets.value
   if (constraints?.ok) constraintSchemas.value = constraints.value
   if (merits?.ok) meritSchemas.value = merits.value
+  if (tree?.ok) scriptTree.value = tree.value
+  if (modules?.ok) moduleRefs.value = modules.value
+}
+
+// What the portal says about a script the user is editing (no portal or no answer: it can't tell).
+async function checkScript(script: Record<string, unknown>): Promise<Validation> {
+  const api = await portalAdapterOf(domain.value)
+  return api ? validateScript(api, script) : { state: 'unknown' }
 }
 const targetFields = computed(() => {
   const target = task.value?.target
@@ -156,6 +174,41 @@ async function saveList(kind: 'constraints' | 'merits', entries: PortalObject[])
   }
 }
 
+// The script: saved whole, on its own.
+const scriptBusy = ref(false)
+const scriptNotice = ref<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
+
+async function saveScript(script: Record<string, unknown>): Promise<void> {
+  const current = task.value
+  if (!current || scriptBusy.value) return
+  scriptBusy.value = true
+  scriptNotice.value = null
+  const say = (tone: 'success' | 'warning' | 'danger', text: string) => (scriptNotice.value = { tone, text })
+  const api = await portalAdapterOf(domain.value)
+  const result = api ? await patchScript(api, current.id, script) : null
+  scriptBusy.value = false
+  if (!result) say('danger', 'This site has no portal for this app.')
+  else if (result.ok) {
+    task.value = result.value
+    say('success', 'Script saved.')
+  } else if (result.error.kind === 'invalid') {
+    const messages = Object.values(result.error.fields).flat()
+    say('danger', messages.length ? messages.join(' ') : 'The portal did not accept the script.')
+  } else if (result.error.kind === 'noAccess') {
+    say('danger', result.error.message || 'Your account may not change this task.')
+  } else if (result.error.kind === 'unknown') {
+    // Maybe written, maybe not: show what the portal has now instead of sending again.
+    await load()
+    say('warning', 'No clear answer from the portal. This is what it has now; check it before saving again.')
+  } else if (result.error.kind === 'signedOut') {
+    error.value = result.error
+  } else if (result.error.kind === 'notFound') {
+    say('danger', 'The task is gone.')
+  } else {
+    say('danger', 'The script could not be saved.')
+  }
+}
+
 onMounted(() => {
   void load()
   if (route.query.copied) notice.value = { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
@@ -166,6 +219,7 @@ watch(code, () => {
   fieldErrors.value = {}
   targetNotice.value = null
   listNotice.value = null
+  scriptNotice.value = null
   copying.value = false
   void load()
 })
@@ -399,6 +453,21 @@ const targetLine = computed(() => {
         />
         <div v-if="listNotice" class="alert mb-3 small" :class="`alert-${listNotice.tone}`" role="status" data-testid="portal-list-notice">
           {{ listNotice.text }}
+        </div>
+
+        <TaskScriptForm
+          v-if="scriptTree"
+          :script="task.script"
+          :tree="scriptTree"
+          :module-refs="moduleRefs"
+          :validate="checkScript"
+          :busy="scriptBusy"
+          :active="task.active"
+          testid="portal-script"
+          @save="saveScript"
+        />
+        <div v-if="scriptNotice" class="alert mb-3 small" :class="`alert-${scriptNotice.tone}`" role="status" data-testid="portal-script-notice">
+          {{ scriptNotice.text }}
         </div>
 
         <div class="mb-3">

@@ -1,5 +1,6 @@
 import type { PortalAdapter } from './adapter'
 import { listBody } from './typedList'
+import type { ModuleRefs } from './schemaForm'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
 // change of its simple fields or its target, and a duplicate. Only the fields used are checked, anything that
@@ -250,4 +251,32 @@ export function patchLists(
   }
   if (Object.keys(body).length === 0) return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { detail: ['Nothing to save.'] } } })
   return request(api, task(id), parseTask, { method: 'PATCH', body })
+}
+
+// The tree of script classes (`api/schema/scripts/`): folders of classes with their schemas, `$polymorphic` and
+// `$aliases`. The editor reads what it understands, the shape is checked there.
+export function fetchScriptTree(api: PortalAdapter): Promise<TaskResult<Record<string, unknown>>> {
+  return request(api, 'schema/scripts/', (raw) => (isObject(raw) ? raw : null))
+}
+
+// Which modules exist per interface (`api/schema/modules/`); `available` false means free text for a module name.
+export function parseModuleRefs(raw: unknown): ModuleRefs | null {
+  if (!isObject(raw) || typeof raw.available !== 'boolean' || !isObject(raw.options)) return null
+  const options: Record<string, string[]> = {}
+  for (const [name, list] of Object.entries(raw.options)) {
+    if (Array.isArray(list)) options[name] = list.filter((m): m is string => typeof m === 'string')
+  }
+  return { available: raw.available, options }
+}
+
+export function fetchModuleRefs(api: PortalAdapter): Promise<TaskResult<ModuleRefs>> {
+  return request(api, 'schema/modules/', parseModuleRefs)
+}
+
+// A new script for the task (the whole script, the portal replaces it).
+export function patchScript(api: PortalAdapter, id: string, script: Record<string, unknown>): Promise<TaskResult<PortalTask>> {
+  if (typeof script.class !== 'string' || script.class === '') {
+    return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { script: ['The script has no class.'] } } })
+  }
+  return request(api, task(id), parseTask, { method: 'PATCH', body: { script } })
 }

@@ -15,6 +15,8 @@ const props = defineProps<{
   moduleRefs?: ModuleRefs
   // Fields that are not shown and never changed (`class` of a target, say).
   ignored?: string[]
+  // What the portal found wrong, by `errorKey` of a field's path: shown under the field.
+  errors?: Record<string, string[]>
 }>()
 const model = defineModel<Record<string, unknown>>({ required: true })
 
@@ -23,11 +25,12 @@ const ctx = computed(() =>
     polymorphic: props.polymorphic,
     moduleRefs: props.moduleRefs,
     ignored: new Set(props.ignored),
+    errors: props.errors,
   }),
 )
 const shown = computed(() => normalize(props.schema, ctx.value, model.value))
 </script>
 
 <template>
-  <SchemaField plain :model-value="shown" :schema="{ ...schema, type: schema.type ?? 'object' }" :ctx="ctx" @update:model-value="model = $event as Record<string, unknown>" />
+  <SchemaField plain :path="[]" :model-value="shown" :schema="{ ...schema, type: schema.type ?? 'object' }" :ctx="ctx" @update:model-value="model = $event as Record<string, unknown>" />
 </template>

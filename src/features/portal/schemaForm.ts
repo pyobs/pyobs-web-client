@@ -18,7 +18,12 @@ export type FormContext = {
   ignored: ReadonlySet<string>
   polymorphic: PolymorphicMap
   moduleRefs: ModuleRefs
+  // What the portal found wrong, by `errorKey` of the path of a field (see `features/portal/script.ts`).
+  errors?: Record<string, string[]>
 }
+
+// A path of a field as the key the form looks its messages up by.
+export const errorKey = (path: readonly (string | number)[]): string => JSON.stringify(path.map(String))
 
 export function makeContext(defs?: Defs, options: Partial<Omit<FormContext, 'defs'>> = {}): FormContext {
   return {
@@ -26,6 +31,7 @@ export function makeContext(defs?: Defs, options: Partial<Omit<FormContext, 'def
     ignored: options.ignored ?? new Set(),
     polymorphic: options.polymorphic ?? {},
     moduleRefs: options.moduleRefs ?? { available: false, options: {} },
+    errors: options.errors,
   }
 }
 

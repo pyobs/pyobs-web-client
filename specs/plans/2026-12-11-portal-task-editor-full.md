@@ -1,6 +1,6 @@
 # Plan: full portal task editor in the app
 
-Status: steps 1 and 2 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
+Status: steps 1 to 3 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
 `specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
 `specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
 
@@ -66,9 +66,23 @@ write down the shapes in this plan. No field is built from memory or from the JS
   - Checked in the browser with the portal's real constraint and merit schemas (375 px and desktop). Not run
     against a real portal yet (step 8). The save error handling now exists three times in the view (task, target,
     lists): fold into one helper later.
-- [ ] **3. Script editor.** Type picker from `schema/scripts/` (searchable on a phone), parameters through the schema
+- [x] **3. Script editor.** Type picker from `schema/scripts/` (searchable on a phone), parameters through the schema
   form, `validate_script/` (POST; errors are `{loc, msg}` per `scriptbuilder.js`, issue #102, to be placed next to
   their fields), YAML view and export (js-yaml).
+  - Done: `features/portal/script.ts` (Vue-free: tree and picker data, class aliases, `validate_script/`, error
+    placement, change list, YAML), `fetchScriptTree`, `fetchModuleRefs`, `patchScript` in `api.ts`,
+    `components/portal/TaskScriptForm.vue`, wired into `PortalTaskView.vue`. `SchemaField` got a `path` and
+    shows the portal's messages under the field they are about (`ctx.errors`); an error without a row goes to the
+    deepest row of its path, and to a list under the form if there is none.
+  - Differences from the portal: a script the portal calls invalid is not saved (the portal itself does not
+    block); a script it can't judge is. Unknown or class-less scripts open as YAML text, as in the portal, with
+    "Try the form". The YAML of a known script is shown and copyable, not editable. `estimate_duration/` is not
+    called (step 5). New dependency: `js-yaml` 5.6.0 (5.x refuses an empty document, handled in `parseYaml`).
+  - Checked: all 14 real script classes (portal schemas) give a form with idempotent defaults, a sequential runner
+    with nested scripts renders without raw fields, 375 px and desktop screenshots. Not run against a real portal
+    (step 8): nested `loc` paths of polymorphic scripts (extra segments from pydantic unions would land in the
+    list under the form).
+
 - [ ] **4. Restricted-user rules.** `me/` has `restricted`, `site/` has a `restrictions` block (`global_constraints`,
   `max_merit`, `max_priority`, from `restrictions.frontend_config`). Show bounded inputs, locked global constraints
   and a required target, as `restrictions.js` does. The server (`api/restrictions.py`, `check_task`) stays the only
