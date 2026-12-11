@@ -1,6 +1,7 @@
 import type { PortalAdapter } from './adapter'
 import { listBody } from './typedList'
 import type { ModuleRefs } from './schemaForm'
+import { parseRestrictions, type Restrictions } from './restrictions'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
 // change of its simple fields or its target, and a duplicate. Only the fields used are checked, anything that
@@ -279,4 +280,12 @@ export function patchScript(api: PortalAdapter, id: string, script: Record<strin
     return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { script: ['The script has no class.'] } } })
   }
   return request(api, task(id), parseTask, { method: 'PATCH', body: { script } })
+}
+
+// The limits of a restricted account (`api/site/`). `null` in the value: the portal sends none, the account is not
+// restricted. The portal judges every write either way.
+export function fetchRestrictions(api: PortalAdapter): Promise<TaskResult<Restrictions | null>> {
+  return request(api, 'site/', (raw) => (isObject(raw) ? { value: parseRestrictions(raw) } : null)).then((r) =>
+    r.ok ? { ok: true, value: r.value.value } : r,
+  )
 }

@@ -23,14 +23,15 @@ export function numberOf(text: string): number | null {
 }
 
 // What is wrong with the draft, per field (the portal checks again, this only saves a round trip).
-export function draftErrors(draft: TaskDraft): Partial<Record<keyof TaskDraft, string>> {
+// `maxPriority`: the limit of a restricted account, if lower than the portal's own.
+export function draftErrors(draft: TaskDraft, maxPriority: number = PRIORITY_MAX): Partial<Record<keyof TaskDraft, string>> {
   const errors: Partial<Record<keyof TaskDraft, string>> = {}
   const name = draft.name.trim()
   if (!name) errors.name = 'A name is needed.'
   else if (name.length > NAME_MAX) errors.name = `At most ${NAME_MAX} characters.`
   const priority = numberOf(draft.priority)
   if (priority === null) errors.priority = 'A number is needed.'
-  else if (priority < 0 || priority > PRIORITY_MAX) errors.priority = `Between 0 and ${PRIORITY_MAX}.`
+  else if (priority < 0 || priority > Math.min(PRIORITY_MAX, maxPriority)) errors.priority = `Between 0 and ${Math.min(PRIORITY_MAX, maxPriority)}.`
   const minutes = numberOf(draft.minutes)
   if (minutes === null) errors.minutes = 'A number is needed.'
   else if (minutes <= 0) errors.minutes = 'More than 0.'

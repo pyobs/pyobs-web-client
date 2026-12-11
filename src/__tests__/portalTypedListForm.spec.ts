@@ -125,4 +125,33 @@ describe('TypedListForm', () => {
     await type(input(), '2.2')
     expect(q('[data-testid="portal-confirm"]')).toBeNull()
   })
+
+  it('adds a missing required entry as something to save, locks its type and tightens its field', async () => {
+    const lim = { class: `${C}AirmassConstraint`, max_airmass: 1.5 }
+    const { q, saved, el } = mount([{ class: `${C}MoonConstraint`, min_distance: 10 }], {
+      required: [lim],
+      locked: ['AirmassConstraint'],
+      bounds: { AirmassConstraint: { max_airmass: ['max', 1.5] } },
+    })
+    expect(q('[data-testid="list-added"]').textContent).toContain('AirmassConstraint')
+    expect(q('[data-testid="list-locked"]')).not.toBeNull()
+    expect(el.querySelectorAll('[aria-label^="Remove"]')).toHaveLength(1)
+    expect((el.querySelector('[data-testid="schema-field-max_airmass"] input') as HTMLInputElement).max).toBe('1.5')
+    const save = q('[data-testid="list-save"]') as HTMLButtonElement
+    expect(save.disabled).toBe(false)
+    await click(save)
+    await click(q('[data-testid="portal-confirm-yes"]'))
+    expect(saved[0]?.map((e) => e.class.split('.').pop())).toEqual(['MoonConstraint', 'AirmassConstraint'])
+  })
+
+  it('has no note and nothing to save when the required entry is there', () => {
+    const { q } = mount([airmass(1.2)], { required: [airmass(1.5)], locked: ['AirmassConstraint'] })
+    expect(q('[data-testid="list-added"]')).toBeNull()
+    expect((q('[data-testid="list-save"]') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('says why a type is unknown to a restricted account', () => {
+    const { el } = mount([{ class: `${C}ForbiddenConstraint` }], { unknownMessage: 'not allowed for your account; remove before saving' })
+    expect(el.textContent).toContain('ForbiddenConstraint: not allowed for your account; remove before saving')
+  })
 })

@@ -10,6 +10,7 @@ import TypedListForm from '@/components/portal/TypedListForm.vue'
 import {
   duplicateTask,
   fetchModuleRefs,
+  fetchRestrictions,
   fetchSchemas,
   fetchScriptTree,
   fetchTask,
@@ -34,6 +35,7 @@ import {
   type TaskDraft,
 } from '@/features/portal/taskForm'
 import { shortClass, targetFieldsOf } from '@/features/portal/targetForm'
+import { constraintBounds, meritBounds, type Restrictions } from '@/features/portal/restrictions'
 import type { ModuleRefs } from '@/features/portal/schemaForm'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX, type TypedSchemas } from '@/features/portal/typedList'
@@ -79,20 +81,45 @@ const constraintSchemas = ref<TypedSchemas | null>(null)
 const meritSchemas = ref<TypedSchemas | null>(null)
 const scriptTree = ref<Record<string, unknown> | null>(null)
 const moduleRefs = ref<ModuleRefs | undefined>(undefined)
+// The limits of a restricted account; `null` for an account that has none, and for a portal that doesn't say. The forms of
+// the lists wait for the answer so that the limits are in them from the start.
+const restrictions = ref<Restrictions | null>(null)
+const restrictionsAsked = ref(false)
 async function loadSchemas(api: PortalAdapter): Promise<void> {
-  const [targets, constraints, merits, tree, modules] = await Promise.all([
+  const [targets, constraints, merits, tree, modules, site] = await Promise.all([
     schemas.value ? null : fetchSchemas(api, 'targets'),
     constraintSchemas.value ? null : fetchSchemas(api, 'constraints'),
     meritSchemas.value ? null : fetchSchemas(api, 'merits'),
     scriptTree.value ? null : fetchScriptTree(api),
     moduleRefs.value ? null : fetchModuleRefs(api),
+    restrictionsAsked.value ? null : fetchRestrictions(api),
   ])
   if (targets?.ok) schemas.value = targets.value
   if (constraints?.ok) constraintSchemas.value = constraints.value
   if (merits?.ok) meritSchemas.value = merits.value
   if (tree?.ok) scriptTree.value = tree.value
   if (modules?.ok) moduleRefs.value = modules.value
+  if (site) {
+    restrictions.value = site.ok ? site.value : null
+    restrictionsAsked.value = true
+  }
 }
+
+const constraintLimits = computed(() => {
+  const r = restrictions.value
+  if (!r || !constraintSchemas.value) return null
+  return { bounds: constraintBounds(r.globalConstraints, constraintSchemas.value, CONSTRAINT_PREFIX), required: r.globalConstraints }
+})
+const meritLimits = computed(() => (restrictions.value && meritSchemas.value ? meritBounds(meritSchemas.value, restrictions.value.maxMerit) : undefined))
+const restrictionNotes = computed(() => {
+  const r = restrictions.value
+  const t = task.value
+  if (!r || !t) return []
+  const notes: string[] = []
+  if (!t.target) notes.push('A target is required for your account.')
+  if (t.priority > r.maxPriority) notes.push(`Priority is limited to ${r.maxPriority} for your account.`)
+  return notes
+})
 
 // What the portal says about a script the user is editing (no portal or no answer: it can't tell).
 async function checkScript(script: Record<string, unknown>): Promise<Validation> {
@@ -278,7 +305,7 @@ async function duplicate(): Promise<void> {
   } else copyNotice.value = { tone: 'danger', text: 'The copy could not be made.' }
 }
 
-const local = computed(() => draftErrors(draft.value))
+const local = computed(() => draftErrors(draft.value, restrictions.value?.maxPriority))
 const changes = computed(() => (task.value ? changedFields(task.value, draft.value) : {}))
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 const canSave = computed(() => dirty.value && Object.keys(local.value).length === 0 && !saving.value)
@@ -417,6 +444,9 @@ const targetLine = computed(() => {
           </div>
         </form>
 
+        <div v-if="restrictionNotes.length" class="alert alert-info small py-2 mb-3" role="status" data-testid="portal-restrictions">
+          <div v-for="note in restrictionNotes" :key="note">{{ note }}</div>
+        </div>
         <TargetForm
           v-if="task.target && targetFields"
           :target="task.target"
@@ -430,9 +460,13 @@ const targetLine = computed(() => {
         </div>
 
         <TypedListForm
-          v-if="constraintSchemas"
+          v-if="constraintSchemas && restrictionsAsked"
           title="Constraints"
           :prefix="CONSTRAINT_PREFIX"
+          :required="constraintLimits?.required"
+          :locked="constraintLimits?.required.map((c) => shortClass(c.class))"
+          :bounds="constraintLimits?.bounds"
+          :unknown-message="restrictions ? 'not allowed for your account; remove before saving' : undefined"
           :entries="task.constraints"
           :schemas="constraintSchemas"
           :busy="listBusy === 'constraints'"
@@ -441,9 +475,11 @@ const targetLine = computed(() => {
           @save="saveList('constraints', $event)"
         />
         <TypedListForm
-          v-if="meritSchemas"
+          v-if="meritSchemas && restrictionsAsked"
           title="Merits"
           :prefix="MERIT_PREFIX"
+          :bounds="meritLimits"
+          :unknown-message="restrictions ? 'not allowed for your account; remove before saving' : undefined"
           :entries="task.merits"
           :schemas="meritSchemas"
           :busy="listBusy === 'merits'"

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import SchemaForm from '@/components/portal/SchemaForm.vue'
 import type { PortalObject } from '@/features/portal/api'
+import { boundSchema, mergeGlobals, type Bounds } from '@/features/portal/restrictions'
 import {
   LIST_IGNORED,
   addEntry,
@@ -28,18 +29,34 @@ const props = defineProps<{
   busy?: boolean
   active?: boolean
   testid: string
+  // A restricted account: entries that must be in the list (a global constraint, added when missing), the types that
+  // can't be removed, and the limits of a field. The portal judges the save anyway, this shows them up front.
+  required?: PortalObject[]
+  locked?: string[]
+  bounds?: Bounds
+  unknownMessage?: string
 }>()
 const emit = defineEmits<{ save: [entries: PortalObject[]] }>()
 
 // What the forms make of the stored list is the baseline: a default the form fills in is not a change.
 const baseline = computed(() => normalizeList(props.entries, props.schemas, props.prefix))
-const draft = ref<PortalObject[]>(cloneJson(baseline.value))
+// The required entries that are missing are added to what the user starts with, which counts as a change to save.
+const startList = (): PortalObject[] => (props.required ? mergeGlobals(baseline.value, props.required, props.prefix).entries : cloneJson(baseline.value))
+const addedTypes = computed(() => (props.required ? mergeGlobals(baseline.value, props.required, props.prefix).added : []))
+const draft = ref<PortalObject[]>(startList())
 // A new list from the portal replaces what was typed, but only when its content differs: a save of the other list
 // gives a new task object with this list unchanged, and what was typed here must stay.
 watch(
   () => JSON.stringify(props.entries),
-  () => (draft.value = cloneJson(baseline.value)),
+  () => (draft.value = startList()),
 )
+
+const schemaOf = (klass: string) => {
+  const type = typeOfClass(klass, props.prefix)
+  const schema = props.schemas[type]
+  return schema ? boundSchema(schema, props.bounds?.[type]) : undefined
+}
+const isLocked = (klass: string): boolean => props.locked?.includes(typeOfClass(klass, props.prefix)) ?? false
 
 const dirty = computed(() => !sameList(baseline.value, draft.value))
 const changes = computed(() => describeListChanges(baseline.value, draft.value, props.schemas, props.prefix))
@@ -69,11 +86,14 @@ function confirm(): void {
 <template>
   <form class="pyobs-card mb-3" :data-testid="testid" @submit.prevent="submit">
     <h2 class="h6">{{ title }}</h2>
+    <p v-if="addedTypes.length" class="small text-info" :data-testid="`${testid}-added`">Added for your account: {{ addedTypes.join(', ') }}.</p>
     <p v-if="!draft.length" class="small text-muted">None.</p>
     <div v-for="(entry, i) in draft" :key="`${entry.class}-${i}`" class="border rounded p-2 mb-2" :data-testid="`${testid}-entry`">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <span class="fw-semibold small">{{ typeOfClass(entry.class, prefix) }}</span>
+        <span v-if="isLocked(entry.class)" class="badge text-bg-secondary" title="Required for your account; can only be tightened." :data-testid="`${testid}-locked`">global limit</span>
         <button
+          v-else
           type="button"
           class="btn btn-outline-danger"
           style="min-width: 44px; min-height: 44px"
@@ -83,12 +103,16 @@ function confirm(): void {
           <i class="bi bi-trash"></i>
         </button>
       </div>
-      <SchemaForm v-if="schemas[typeOfClass(entry.class, prefix)]" 
+      <SchemaForm
+        v-if="schemaOf(entry.class)"
         :model-value="entry"
-        :schema="schemas[typeOfClass(entry.class, prefix)]!" :ignored="LIST_IGNORED"
+        :schema="schemaOf(entry.class)!"
+        :ignored="LIST_IGNORED"
         @update:model-value="draft[i] = $event as PortalObject"
       />
-      <p v-else class="text-warning small mb-0">Unknown type {{ entry.class }}: kept as it is.</p>
+      <p v-else class="text-warning small mb-0">
+        {{ unknownMessage ? `${typeOfClass(entry.class, prefix)}: ${unknownMessage}` : `Unknown type ${entry.class}: kept as it is.` }}
+      </p>
     </div>
 
     <div v-if="free.length" class="d-flex gap-2 mb-3">

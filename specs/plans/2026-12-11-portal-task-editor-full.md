@@ -1,6 +1,6 @@
 # Plan: full portal task editor in the app
 
-Status: steps 1 to 3 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
+Status: steps 1 to 4 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
 `specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
 `specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
 
@@ -83,10 +83,21 @@ write down the shapes in this plan. No field is built from memory or from the JS
     (step 8): nested `loc` paths of polymorphic scripts (extra segments from pydantic unions would land in the
     list under the form).
 
-- [ ] **4. Restricted-user rules.** `me/` has `restricted`, `site/` has a `restrictions` block (`global_constraints`,
+- [x] **4. Restricted-user rules.** `me/` has `restricted`, `site/` has a `restrictions` block (`global_constraints`,
   `max_merit`, `max_priority`, from `restrictions.frontend_config`). Show bounded inputs, locked global constraints
   and a required target, as `restrictions.js` does. The server (`api/restrictions.py`, `check_task`) stays the only
   judge; the client only shows limits up front. Test with a restricted account (see "Open questions").
+  - Done: `features/portal/restrictions.ts` (Vue-free: `parseRestrictions`, `constraintBounds`, `meritBounds`,
+    `boundSchema`, `mergeGlobals`), `fetchRestrictions` (`site/`) in `api.ts`, `TypedListForm` takes `required`,
+    `locked`, `bounds`, `unknownMessage`, `draftErrors` takes the priority limit. The view loads `site/` before it
+    shows the lists (no answer: no limits, the portal still judges). A missing global constraint is added to the
+    list and counts as a change to save; its type shows "global limit" instead of remove; bounded fields get
+    `min`/`max` (the browser blocks an out-of-range save, as in the portal). A task without a target and a priority
+    above the limit get a note.
+  - Not done: a restricted account was not tried (no `RESTRICTIONS_ENABLED` portal at hand, step 8). The target
+    can't be removed in this client, so "target required" is only a note until create-from-scratch (step 5).
+    Merit types the portal hides from restricted accounts are simply not in `schema/merits/`.
+
 - [ ] **5. Remaining target classes, pickers, create.** Every class from `schema/targets/` through the schema form
   (step 5 of the 2026-12-10 plan only did text and number fields), pickers from `schema/pickers/`, create a task
   from scratch (`POST api/projects/<project>/tasks/`), project selector (`projects/`), `estimate_duration/` (POST,
