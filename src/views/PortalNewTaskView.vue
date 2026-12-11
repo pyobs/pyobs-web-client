@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import MeritPlot from '@/components/portal/MeritPlot.vue'
 import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
@@ -14,6 +15,7 @@ import {
   missingParts,
   newTaskBody,
   newTaskErrors,
+  plotBody,
   writableProjects,
   type NewTaskDraft,
   type ProjectChoice,
@@ -90,6 +92,7 @@ const maxPriority = computed(() => restrictions.value?.maxPriority)
 const projectCodes = computed(() => projects.value.map((p) => p.code))
 const local = computed(() => newTaskErrors(draft.value, projectCodes.value, maxPriority.value))
 const parts = computed(() => ({ constraints: constraints.value, merits: merits.value, target: target.value, script: script.value ?? null }))
+const plot = computed(() => plotBody(draft.value, parts.value))
 const missing = computed(() => missingParts(parts.value))
 const body = computed(() => newTaskBody(draft.value, parts.value, projectCodes.value, maxPriority.value))
 // A field that was not touched yet doesn't complain.
@@ -260,6 +263,13 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           testid="new-script"
           @draft="script = $event"
           @edit="estimateFor"
+        />
+        <MeritPlot
+          :body="plot"
+          :get-api="() => portalAdapterOf(domain)"
+          hint="This is the draft as it is now."
+          missing="Pick a script and finish the target first."
+          testid="new-merit-plot"
         />
 
         <div class="pyobs-card mb-3">

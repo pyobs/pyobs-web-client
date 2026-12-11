@@ -2,6 +2,7 @@ import type { PortalAdapter } from './adapter'
 import { listBody } from './typedList'
 import type { ModuleRefs } from './schemaForm'
 import { parseRestrictions, type Restrictions } from './restrictions'
+import { parseMeritPlot, type MeritPlot } from './meritPlot'
 import { parseVisibility, type Visibility } from './visibility'
 import { parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
 import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
@@ -123,12 +124,12 @@ async function request<T>(
   api: PortalAdapter,
   path: string,
   parse: (raw: unknown) => T | null,
-  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string> } = {},
+  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<TaskResult<T>> {
   const write = options.method === 'POST' || options.method === 'PATCH'
   let response
   try {
-    response = await api.request(path, { ...options, timeoutMs: PORTAL_TIMEOUT_MS })
+    response = await api.request(path, { ...options, timeoutMs: options.timeoutMs ?? PORTAL_TIMEOUT_MS })
   } catch {
     return { ok: false, error: { kind: 'unavailable' } }
   }
@@ -354,4 +355,11 @@ export function fetchFrames(api: PortalAdapter, id: number): Promise<TaskResult<
 // coordinates or the position is not a number.
 export function fetchVisibility(api: PortalAdapter, ra: number, dec: number): Promise<TaskResult<Visibility>> {
   return request(api, 'observability/', parseVisibility, { params: { ra: String(ra), dec: String(dec) } })
+}
+
+// The merit plot of a task body (stored or not). The portal evaluates every constraint and merit at 288 times, so it may
+// take a while. A POST that only reads: no answer is an error to show, nothing was changed.
+export const MERIT_PLOT_TIMEOUT_MS = 60_000
+export function fetchMeritPlot(api: PortalAdapter, body: Record<string, unknown>): Promise<TaskResult<MeritPlot>> {
+  return request(api, 'merit_plot/', parseMeritPlot, { method: 'POST', body, timeoutMs: MERIT_PLOT_TIMEOUT_MS })
 }

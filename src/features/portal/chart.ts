@@ -15,6 +15,8 @@ export type Series = {
   drawn?: boolean
   unit?: string
   digits?: number
+  // A value holds until the next one (pass or fail), instead of a slope between the points.
+  step?: boolean
 }
 
 export type Band = { x0: number; x1: number; fill: string }
@@ -60,6 +62,22 @@ export function scale(domain: [number, number], range: [number, number]): (v: nu
   return (v) => (span === 0 ? r0 : r0 + ((v - d0) / span) * (r1 - r0))
 }
 
+// The points of a step line: each value is held until the next x.
+export function stepPoints(xs: number[], ys: (number | null)[]): { xs: number[]; ys: (number | null)[] } {
+  const ox: number[] = []
+  const oy: (number | null)[] = []
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i] as number
+    if (i > 0) {
+      ox.push(x)
+      oy.push(ys[i - 1] ?? null)
+    }
+    ox.push(x)
+    oy.push(ys[i] ?? null)
+  }
+  return { xs: ox, ys: oy }
+}
+
 // "M x,y L x,y ..." with a new "M" after every gap, so a missing value is not bridged.
 export function linePath(xs: number[], ys: (number | null)[], sx: (x: number) => number, sy: (y: number) => number): string {
   const parts: string[] = []
@@ -89,7 +107,10 @@ export function layoutChart(spec: ChartSpec, width: number, height: number, marg
     plot,
     lines: spec.series
       .filter((s) => s.drawn !== false)
-      .map((s) => ({ name: s.name, color: s.color, dash: s.dash, width: s.width ?? 2, d: linePath(s.x, s.y, sx, sy) })),
+      .map((s) => {
+        const pts = s.step ? stepPoints(s.x, s.y) : { xs: s.x, ys: s.y }
+        return { name: s.name, color: s.color, dash: s.dash, width: s.width ?? 2, d: linePath(pts.xs, pts.ys, sx, sy) }
+      }),
     bands: spec.bands.map((b) => {
       const a = sx(Math.max(x0, Math.min(x1, b.x0)))
       const z = sx(Math.max(x0, Math.min(x1, b.x1)))

@@ -17,7 +17,7 @@ export type Visibility = { night: Night; year: Year }
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const numbers = (v: unknown): number[] | null => (Array.isArray(v) && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (v as number[]) : null)
 // A time the portal wrote without a zone is UTC.
-const utc = (text: unknown): number => (typeof text === 'string' ? Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(text) ? text : `${text}Z`) : NaN)
+export const utc = (text: unknown): number => (typeof text === 'string' ? Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(text) ? text : `${text}Z`) : NaN)
 
 export function parseVisibility(raw: unknown): Visibility | null {
   if (!isObject(raw) || !isObject(raw.night) || !isObject(raw.year)) return null

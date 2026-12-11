@@ -91,3 +91,21 @@ export function newTaskBody(draft: NewTaskDraft, parts: NewTaskParts, projects: 
     script: parts.script,
   }
 }
+
+// The body of a merit plot request for a task that is not made yet: the drafts, with placeholders for what is not typed
+// yet. Null while the script or the target is not there (the portal can't build a task without a script).
+export function plotBody(draft: NewTaskDraft, parts: NewTaskParts): Record<string, unknown> | null {
+  if (!parts.script || parts.target === undefined) return null
+  return {
+    id: draft.id.trim() || 'new',
+    name: draft.name.trim() || 'new',
+    project: draft.project || 'new',
+    duration: Math.round((numberOf(draft.minutes) ?? 1) * 60) || 1,
+    priority: numberOf(draft.priority) ?? 1,
+    active: false,
+    constraints: parts.constraints,
+    merits: parts.merits,
+    target: parts.target,
+    script: parts.script,
+  }
+}

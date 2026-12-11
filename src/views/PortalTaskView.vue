@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import MeritPlot from '@/components/portal/MeritPlot.vue'
 import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
 import TaskObservations from '@/components/portal/TaskObservations.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
@@ -32,6 +33,7 @@ import {
   type TaskDraft,
 } from '@/features/portal/taskForm'
 import { shortClass } from '@/features/portal/targetForm'
+import { bodyOfTask } from '@/features/portal/meritPlot'
 import { positionOf } from '@/features/portal/visibility'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
@@ -489,6 +491,13 @@ const targetLine = computed(() => {
         <div v-if="listNotice" class="alert mb-3 small" :class="`alert-${listNotice.tone}`" role="status" data-testid="portal-list-notice">
           {{ listNotice.text }}
         </div>
+
+        <MeritPlot
+          :body="bodyOfTask(task)"
+          :get-api="() => portalAdapterOf(domain)"
+          hint="This is the saved task; save a change to see it here."
+          testid="portal-merit-plot"
+        />
 
         <TaskScriptForm
           v-if="scriptTree"

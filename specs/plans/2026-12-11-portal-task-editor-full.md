@@ -155,6 +155,14 @@ write down the shapes in this plan. No field is built from memory or from the JS
     readout; year: elevation at mid-dark, gaps where there is none. Time in UTC like the portal.
   - Unverified in 7a: a real portal's `observability/` answer (the shape was read from its code, not run); a
     sidereal target that is not in degrees in the form (the plot uses the saved or parsed values only).
+  - **7b done:** `meritPlot.ts` (parsing, chart spec with constraint steps, merits, combined, dark and blocked bands,
+    request bodies), `MeritPlot.vue` (closed until opened, 800 ms debounce like the portal editor, 60 s timeout since
+    the portal evaluates 288 times, portal's own message for a 400, per-constraint and per-merit warnings under the
+    chart). Task page plots the saved task (a saved change refreshes it); New task page plots the drafts, with
+    placeholders for id, name and project, and waits for a script and a finished target. `request()` now takes a
+    per-call `timeoutMs`.
+  - Unverified in 7b: a real portal's `merit_plot/` answer and speed (read from `merit_plot.py`, not run); whether the
+    portal accepts the placeholder id `new` for a draft.
 - [ ] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
   IAG50's portals, including a user who is not a superuser and, if a site has `RESTRICTIONS_ENABLED`, a restricted
   user. Every step's writes tried once on a copy (inactive duplicate). These were still unchecked in the 2026-12-10
