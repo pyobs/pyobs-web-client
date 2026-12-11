@@ -1,6 +1,6 @@
 # Plan: full portal task editor in the app
 
-Status: steps 1 to 4 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
+Status: steps 1 to 4 and 5a done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
 `specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
 `specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
 
@@ -102,6 +102,18 @@ write down the shapes in this plan. No field is built from memory or from the JS
   (step 5 of the 2026-12-10 plan only did text and number fields), pickers from `schema/pickers/`, create a task
   from scratch (`POST api/projects/<project>/tasks/`), project selector (`projects/`), `estimate_duration/` (POST,
   full task body per `taskeditor.js`).
+  - **5a done** (split with Tim: 5a here, 5b = New task page and project selector): `TargetSection.vue` (class
+    selector, a blank target of another class that is sent once filled in, "no target" after a confirmation via
+    `target: null`, none for restricted accounts), `TargetSchemaForm.vue` (classes the plain form can't take: the
+    dynamic target with a picker from `schema/pickers/`, picker class written as the portal does),
+    `estimateDuration` (`estimate_duration/`, whole task body) filling the duration field of the task form after
+    each script edit (Tim chose automatic; it is saved with the usual confirmation, not straight into the task),
+    `TaskScriptForm` emits `edit`. The plain `TargetForm` got `isNew`/`was`.
+  - Not done in 5a: Simbad lookup and Aladin (step 7). Unverified: that `PATCH {target: null}` is accepted for
+    every account (serializer says yes), picker class path for pickers other than `CsvPicker`.
+  - **5b open:** New task page (`/portal/<site>/tasks/new`, drafts of all editors, one Create via
+    `POST projects/<project>/tasks/`), project selector (`projects/`), button in the task list.
+
 - [ ] **6. Schedule and observations tabs, cancel.** Observations of the task by state (pending/in progress
   for the schedule, finished states for the history, as `taskeditor.js` does via `observations/?...`), cancel a
   pending observation (`POST observations/<id>/cancel/`, 409 if no longer pending). Cancel asks first and is not

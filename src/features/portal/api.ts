@@ -182,7 +182,8 @@ export function patchTask(api: PortalAdapter, id: string, fields: TaskFields): P
 }
 
 // A new target for the task (the whole object, as `PortalObject`). The portal replaces the target when it is in the body.
-export function patchTarget(api: PortalAdapter, id: string, target: PortalObject): Promise<TaskResult<PortalTask>> {
+// `null` takes the target away.
+export function patchTarget(api: PortalAdapter, id: string, target: PortalObject | null): Promise<TaskResult<PortalTask>> {
   return request(api, task(id), parseTask, { method: 'PATCH', body: { target } })
 }
 
@@ -224,7 +225,7 @@ export function parseSchemaMap(raw: unknown): Record<string, Record<string, unkn
 }
 export const parseTargetSchemas = parseSchemaMap
 
-export type SchemaKind = 'targets' | 'constraints' | 'merits'
+export type SchemaKind = 'targets' | 'constraints' | 'merits' | 'pickers'
 
 export function fetchSchemas(api: PortalAdapter, kind: SchemaKind): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
   return request(api, `schema/${kind}/`, parseSchemaMap)
@@ -287,5 +288,22 @@ export function patchScript(api: PortalAdapter, id: string, script: Record<strin
 export function fetchRestrictions(api: PortalAdapter): Promise<TaskResult<Restrictions | null>> {
   return request(api, 'site/', (raw) => (isObject(raw) ? { value: parseRestrictions(raw) } : null)).then((r) =>
     r.ok ? { ok: true, value: r.value.value } : r,
+  )
+}
+
+// The duration the portal estimates for a task (`api/estimate_duration/`, the whole task body: some scripts need the
+// merits too). `seconds` is null when the portal says why it can't, in `message`.
+export type Estimate = { seconds: number | null; message: string }
+
+export function estimateDuration(api: PortalAdapter, body: Record<string, unknown>): Promise<TaskResult<Estimate>> {
+  return request(
+    api,
+    'estimate_duration/',
+    (raw) => {
+      if (!isObject(raw)) return null
+      if (typeof raw.duration === 'number' && Number.isFinite(raw.duration)) return { seconds: raw.duration, message: '' }
+      return typeof raw.error === 'string' ? { seconds: null, message: raw.error } : null
+    },
+    { method: 'POST', body },
   )
 }

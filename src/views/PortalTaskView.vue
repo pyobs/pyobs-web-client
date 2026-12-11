@@ -4,12 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import type { PortalAdapter } from '@/features/portal/adapter'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
-import TargetForm from '@/components/portal/TargetForm.vue'
+import TargetSection from '@/components/portal/TargetSection.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
 import {
   duplicateTask,
   fetchModuleRefs,
+  estimateDuration,
   fetchRestrictions,
   fetchSchemas,
   fetchScriptTree,
@@ -34,7 +35,7 @@ import {
   type CopyDraft,
   type TaskDraft,
 } from '@/features/portal/taskForm'
-import { shortClass, targetFieldsOf } from '@/features/portal/targetForm'
+import { shortClass } from '@/features/portal/targetForm'
 import { constraintBounds, meritBounds, type Restrictions } from '@/features/portal/restrictions'
 import type { ModuleRefs } from '@/features/portal/schemaForm'
 import { validateScript, type Validation } from '@/features/portal/script'
@@ -80,25 +81,28 @@ const schemas = ref<Record<string, Record<string, unknown>> | null>(null)
 const constraintSchemas = ref<TypedSchemas | null>(null)
 const meritSchemas = ref<TypedSchemas | null>(null)
 const scriptTree = ref<Record<string, unknown> | null>(null)
+const pickerSchemas = ref<TypedSchemas | null>(null)
 const moduleRefs = ref<ModuleRefs | undefined>(undefined)
 // The limits of a restricted account; `null` for an account that has none, and for a portal that doesn't say. The forms of
 // the lists wait for the answer so that the limits are in them from the start.
 const restrictions = ref<Restrictions | null>(null)
 const restrictionsAsked = ref(false)
 async function loadSchemas(api: PortalAdapter): Promise<void> {
-  const [targets, constraints, merits, tree, modules, site] = await Promise.all([
+  const [targets, constraints, merits, tree, modules, site, pickers] = await Promise.all([
     schemas.value ? null : fetchSchemas(api, 'targets'),
     constraintSchemas.value ? null : fetchSchemas(api, 'constraints'),
     meritSchemas.value ? null : fetchSchemas(api, 'merits'),
     scriptTree.value ? null : fetchScriptTree(api),
     moduleRefs.value ? null : fetchModuleRefs(api),
     restrictionsAsked.value ? null : fetchRestrictions(api),
+    pickerSchemas.value ? null : fetchSchemas(api, 'pickers'),
   ])
   if (targets?.ok) schemas.value = targets.value
   if (constraints?.ok) constraintSchemas.value = constraints.value
   if (merits?.ok) meritSchemas.value = merits.value
   if (tree?.ok) scriptTree.value = tree.value
   if (modules?.ok) moduleRefs.value = modules.value
+  if (pickers?.ok) pickerSchemas.value = pickers.value
   if (site) {
     restrictions.value = site.ok ? site.value : null
     restrictionsAsked.value = true
@@ -126,16 +130,11 @@ async function checkScript(script: Record<string, unknown>): Promise<Validation>
   const api = await portalAdapterOf(domain.value)
   return api ? validateScript(api, script) : { state: 'unknown' }
 }
-const targetFields = computed(() => {
-  const target = task.value?.target
-  if (!target || !schemas.value) return null
-  return targetFieldsOf(target.class, schemas.value[shortClass(target.class)])
-})
 
 const targetBusy = ref(false)
 const targetNotice = ref<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
 
-async function saveTarget(next: PortalObject): Promise<void> {
+async function saveTarget(next: PortalObject | null): Promise<void> {
   const current = task.value
   if (!current || targetBusy.value) return
   targetBusy.value = true
@@ -236,6 +235,27 @@ async function saveScript(script: Record<string, unknown>): Promise<void> {
   }
 }
 
+// The duration the portal estimates for the script being edited goes into the duration field of the form above (and is
+// saved with it, after the usual confirmation), not straight into the task.
+const estimateNote = ref<{ tone: 'muted' | 'danger'; text: string } | null>(null)
+let estimateRound = 0
+async function estimateFor(script: Record<string, unknown>): Promise<void> {
+  const current = task.value
+  if (!current) return
+  const mine = ++estimateRound
+  const api = await portalAdapterOf(domain.value)
+  if (!api) return
+  const body = { id: current.id, name: current.name, project: current.project, duration: current.duration, priority: current.priority, active: current.active, constraints: current.constraints, merits: current.merits, script }
+  const result = await estimateDuration(api, body)
+  if (mine !== estimateRound) return
+  if (!result.ok) estimateNote.value = { tone: 'danger', text: 'The duration could not be estimated.' }
+  else if (result.value.seconds === null) estimateNote.value = { tone: 'danger', text: `The duration could not be estimated: ${result.value.message}` }
+  else {
+    draft.value = { ...draft.value, minutes: String(Math.round((result.value.seconds / 60) * 100) / 100) }
+    estimateNote.value = { tone: 'muted', text: 'Duration estimated from the script. Save it with the task fields above.' }
+  }
+}
+
 onMounted(() => {
   void load()
   if (route.query.copied) notice.value = { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
@@ -247,6 +267,7 @@ watch(code, () => {
   targetNotice.value = null
   listNotice.value = null
   scriptNotice.value = null
+  estimateNote.value = null
   copying.value = false
   void load()
 })
@@ -422,6 +443,7 @@ const targetLine = computed(() => {
               <label class="form-label small text-muted" for="t-minutes">Duration (min)</label>
               <input id="t-minutes" v-model="draft.minutes" class="form-control" inputmode="decimal" autocomplete="off" style="min-height: 44px" />
               <div v-for="m in messages('minutes')" :key="m" class="text-danger small">{{ m }}</div>
+              <div v-if="estimateNote" class="small" :class="estimateNote.tone === 'danger' ? 'text-danger' : 'text-muted'" data-testid="portal-estimate">{{ estimateNote.text }}</div>
             </div>
           </div>
           <div class="form-check form-switch mb-3">
@@ -447,12 +469,14 @@ const targetLine = computed(() => {
         <div v-if="restrictionNotes.length" class="alert alert-info small py-2 mb-3" role="status" data-testid="portal-restrictions">
           <div v-for="note in restrictionNotes" :key="note">{{ note }}</div>
         </div>
-        <TargetForm
-          v-if="task.target && targetFields"
+        <TargetSection
+          v-if="schemas"
           :target="task.target"
-          :fields="targetFields"
+          :schemas="schemas"
+          :picker-schemas="pickerSchemas ?? undefined"
           :busy="targetBusy"
           :active="task.active"
+          :required="!!restrictions"
           @save="saveTarget"
         />
         <div v-if="targetNotice" class="alert mb-3 small" :class="`alert-${targetNotice.tone}`" role="status" data-testid="portal-target-notice">
@@ -501,6 +525,7 @@ const targetLine = computed(() => {
           :active="task.active"
           testid="portal-script"
           @save="saveScript"
+          @edit="estimateFor"
         />
         <div v-if="scriptNotice" class="alert mb-3 small" :class="`alert-${scriptNotice.tone}`" role="status" data-testid="portal-script-notice">
           {{ scriptNotice.text }}

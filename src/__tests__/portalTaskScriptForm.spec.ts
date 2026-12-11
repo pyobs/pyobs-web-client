@@ -174,6 +174,16 @@ describe('TaskScriptForm', () => {
     expect(q('[data-testid="s-discard"]')).toBeNull()
   })
 
+  it('says when the script was edited, and not for the script as it was read', async () => {
+    const edits: Record<string, unknown>[] = []
+    const { el } = mount(stored, undefined, { onEdit: (s: Record<string, unknown>) => edits.push(s) })
+    await later()
+    expect(edits).toEqual([])
+    await type(field(el, 'count'), '6')
+    await later()
+    expect(edits).toEqual([{ class: IMAGING, count: 6, filter: 'V', configs: [{ exptime: 10 }] }])
+  })
+
   it('warns about an active task in the confirmation', async () => {
     const { q, el } = mount(stored, undefined, { active: true })
     await later()

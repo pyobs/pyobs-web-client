@@ -42,7 +42,8 @@ const props = withDefaults(
   }>(),
   { debounceMs: 400 },
 )
-const emit = defineEmits<{ save: [script: Record<string, unknown>] }>()
+// `edit`: the script was changed (after the debounce), for what depends on it (the estimated duration).
+const emit = defineEmits<{ save: [script: Record<string, unknown>]; edit: [script: Record<string, unknown>] }>()
 
 const env = computed<ScriptEnvironment>(() => ({ tree: props.tree, moduleRefs: props.moduleRefs }))
 const leaves = computed(() => scriptLeaves(props.tree))
@@ -136,6 +137,7 @@ watch(
     if (!script) return
     const mine = ++round
     timer = setTimeout(async () => {
+      if (dirty.value) emit('edit', cloneJson(script))
       let result: Validation
       try {
         result = await props.validate(cloneJson(script))
