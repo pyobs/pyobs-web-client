@@ -2,13 +2,13 @@
 import type { Change } from '@/features/portal/taskForm'
 
 // What is about to be written to the portal, with a second tap to send it. No app state, like TargetForm.
-defineProps<{ changes: Change[]; warning?: string }>()
+withDefaults(defineProps<{ changes: Change[]; warning?: string; title?: string }>(), { title: 'Save these changes?' })
 defineEmits<{ confirm: []; cancel: [] }>()
 </script>
 
 <template>
   <div class="border border-warning rounded p-3" data-testid="portal-confirm">
-    <p class="small fw-semibold mb-2">Save these changes?</p>
+    <p class="small fw-semibold mb-2">{{ title }}</p>
     <ul class="small list-unstyled mb-2">
       <li v-for="c in changes" :key="c.label" class="text-break">
         <span class="text-muted">{{ c.label }}:</span> {{ c.from }} → <strong>{{ c.to }}</strong>

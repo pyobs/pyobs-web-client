@@ -2,6 +2,7 @@ import type { PortalAdapter } from './adapter'
 import { listBody } from './typedList'
 import type { ModuleRefs } from './schemaForm'
 import { parseRestrictions, type Restrictions } from './restrictions'
+import { parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
 import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
@@ -321,4 +322,29 @@ export function fetchMe(api: PortalAdapter): Promise<TaskResult<Me>> {
 // A task from scratch in the project of the body; the portal answers with the task as stored.
 export function createTask(api: PortalAdapter, body: Record<string, unknown>): Promise<TaskResult<PortalTask>> {
   return request(api, `projects/${encodeURIComponent(String(body.project))}/tasks/`, parseTask, { method: 'POST', body })
+}
+
+// One page of the observations of a task in the given states (500 to a page, oldest first). `endAfter` (ISO time) leaves
+// out the ones that are over, for the schedule.
+export function listObservations(
+  api: PortalAdapter,
+  task: string,
+  states: string[],
+  options: { page?: number; endAfter?: string } = {},
+): Promise<TaskResult<ObservationPage>> {
+  const params: Record<string, string> = { task, state: states.join(',') }
+  if (options.page && options.page > 1) params.page = String(options.page)
+  if (options.endAfter) params.end_after = options.endAfter
+  return request(api, 'observations/', parseObservationPage, { params })
+}
+
+// Cancels a pending observation. The portal answers 409 (a `server` error with status 409) when it is no longer pending.
+// A write: no answer is `unknown`, and nothing here sends it again.
+export function cancelObservation(api: PortalAdapter, id: number): Promise<TaskResult<Observation>> {
+  return request(api, `observations/${id}/cancel/`, parseObservation, { method: 'POST' })
+}
+
+// How many frames the archive has for an observation, asked for on demand.
+export function fetchFrames(api: PortalAdapter, id: number): Promise<TaskResult<Frames>> {
+  return request(api, `observations/${id}/frames/`, parseFrames)
 }

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import TaskObservations from '@/components/portal/TaskObservations.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
 import {
@@ -492,6 +493,8 @@ const targetLine = computed(() => {
         <div v-if="scriptNotice" class="alert mb-3 small" :class="`alert-${scriptNotice.tone}`" role="status" data-testid="portal-script-notice">
           {{ scriptNotice.text }}
         </div>
+
+        <TaskObservations :key="task.id" :task="task.id" :get-api="() => portalAdapterOf(domain)" testid="portal-observations" />
 
         <div class="mb-3">
           <button v-if="!copying" type="button" class="btn btn-outline-secondary" style="min-height: 44px" data-testid="portal-copy" @click="startCopy">

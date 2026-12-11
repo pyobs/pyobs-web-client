@@ -1,6 +1,6 @@
 # Plan: full portal task editor in the app
 
-Status: steps 1 to 4, 5a and 5b done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
+Status: steps 1 to 6 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
 `specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
 `specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
 
@@ -123,10 +123,21 @@ write down the shapes in this plan. No field is built from memory or from the JS
     task page. Pure logic in `features/portal/newTask.ts`.
   - Not done in 5b / unverified: no confirmation before Create (inactive task, nothing observed); real-portal
     behaviour of a restricted non-superuser creating a task; the layout was checked with a mock adapter.
-- [ ] **6. Schedule and observations tabs, cancel.** Observations of the task by state (pending/in progress
+- [x] **6. Schedule and observations tabs, cancel.** Observations of the task by state (pending/in progress
   for the schedule, finished states for the history, as `taskeditor.js` does via `observations/?...`), cancel a
   pending observation (`POST observations/<id>/cancel/`, 409 if no longer pending). Cancel asks first and is not
   retried on a timeout. Data column only if the site has an archive (`archive_enabled` in `site/`, unverified).
+  - **Done:** `TaskObservations.vue` under the task page (Schedule / History switch, cards instead of tables for the
+    phone), `features/portal/observations.ts` (parsing, order, UTC format, `safeUrl`), `listObservations`,
+    `cancelObservation`, `fetchFrames`. Schedule = pending and in progress that are not over (`end_after`), soonest
+    first; only a pending one has Cancel, which asks first (`ConfirmChanges` got an optional `title`), is sent once
+    and is followed by a reload (409 "no longer pending", no answer says to check, never sent again).
+  - **Differs from the portal's editor:** the history opens on the last page (newest first) with Earlier/Newer. The
+    portal sorts only inside a page, but the server returns oldest first at 500 a page, so for a task with more than
+    500 observations its first page shows the oldest. Archive link and on-demand frame check show when an observation
+    has an `archive_url` (the portal sends null without an archive), so `archive_enabled` is not read. The link must be
+    http(s).
+  - Unverified: how the Capacitor app opens the archive link (`target=_blank`); the wording of a real portal's 409.
 - [ ] **7. Maybe later: visibility and merit plots, Aladin, SDO.** Out of scope for the phone unless Tim asks.
   `observability/` (GET) and `merit_plot/` (POST) exist; what they return is unchecked. Aladin and the SDO preview
   load external scripts and images.
