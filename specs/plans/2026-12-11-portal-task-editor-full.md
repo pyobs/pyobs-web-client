@@ -1,0 +1,110 @@
+# Plan: full portal task editor in the app
+
+Status: not started, waiting for Tim's go-ahead per step (2026-12-11). Step 6 of
+`specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
+`specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
+
+Repos: pyobs-web-client. pyobs-portal is read only until step 9 (its API is used as it is).
+
+## Goal
+
+A task editor in the web client that does everything pyobs-portal's editor does. This replaces the "reduced flow"
+scope of `specs/plans/2026-12-10-portal-task-editor-mobile.md` (that plan's code is the starting point, not thrown
+away). App only, like the hub: native HTTP, no CORS change on the portals. Once stable, the code moves to a shared
+Vue package in pyobs-portal (step 9).
+
+Reference: `pyobs_portal/frontend/static/frontend/js/{taskeditor,schemaform,scriptbuilder,restrictions}.js` (about
+2,900 lines) and `frontend-tests/js/*.test.js` (about 2,000 lines, used as the spec), API in `pyobs_portal/api/`.
+
+## Boundary rules
+
+Apply from step 1, so step 9 is a move and not a rewrite:
+
+- Code under `src/features/portal/` and `src/components/portal/` that will move must not import the rest of the app
+  (`@/composables/*`, `@/utils/*`, stores, router). Screens under `src/views/Portal*.vue` stay in the app and wire
+  things up.
+- Vue-free logic (schema resolving, restrictions, diffs, validation) stays in plain `.ts` files without Vue imports,
+  tested with Vitest on its own. Components only render and emit.
+- The API adapter is injected (provide/inject or props): Keycloak bearer + native HTTP in the app, Django session +
+  CSRF in the portal later. Components never import `keycloakFetch`. Today `features/portal/api.ts` imports
+  `keycloakFetch` and `useKeycloak`, and `usePortalSite.ts` imports `useSites`; step 1 moves them behind the
+  adapter (the parsers stay).
+- No new app-wide dependency in the moving code without saying so in the step (js-yaml is the expected one; not in
+  `package.json` today).
+
+## Steps
+
+Before each step: check the endpoints it uses against `pyobs_portal/api/{urls,views,serializers,schema}.py` and
+write down the shapes in this plan. No field is built from memory or from the JS alone.
+
+- [ ] **1. Schema form foundation.**
+  - Adapter interface and the move of `api.ts` / `usePortalSite.ts` behind it (see "Boundary rules").
+  - Vue-free resolver, JSON schema to form model: `$ref`/`$defs`, optional fields, arrays, maps, enums, tuples,
+    polymorphic types (`x-pyobs-polymorphic` in `schemaform.js`), module references (`x-pyobs-module-ref`, options
+    from `schema/modules/`, which may be unavailable: `taskeditor.js` falls back to `{available: false}`),
+    `x-pyobs-choices`, and the restriction keys `x-pyobs-stricter` and `x-pyobs-merit-factor` (read by
+    `restrictions.js`, carried in the model for step 4).
+  - Recursive Vue renderer on top, mobile first (one column, stacked fields, 44 px tap targets, no tables).
+  - Port the relevant cases of `schemaform.test.js` as unit tests.
+  - Check first whether `src/components/StructConfigForm.vue` (IStructuredConfig) can share anything. Unverified:
+    it reads pyobs-core's config schema, which may not match the portal's.
+- [ ] **2. Constraints and merits editor.** Add, remove, edit, from `schema/constraints/` and `schema/merits/`.
+  `PATCH` replaces constraints and merits only when they are sent (`TaskSerializer.update`): send the whole list or
+  nothing, never a single entry. Confirmation with the changes listed, as in `ConfirmChanges.vue`.
+- [ ] **3. Script editor.** Type picker from `schema/scripts/` (searchable on a phone), parameters through the schema
+  form, `validate_script/` (POST; errors are `{loc, msg}` per `scriptbuilder.js`, issue #102, to be placed next to
+  their fields), YAML view and export (js-yaml).
+- [ ] **4. Restricted-user rules.** `me/` has `restricted`, `site/` has a `restrictions` block (`global_constraints`,
+  `max_merit`, `max_priority`, from `restrictions.frontend_config`). Show bounded inputs, locked global constraints
+  and a required target, as `restrictions.js` does. The server (`api/restrictions.py`, `check_task`) stays the only
+  judge; the client only shows limits up front. Test with a restricted account (see "Open questions").
+- [ ] **5. Remaining target classes, pickers, create.** Every class from `schema/targets/` through the schema form
+  (step 5 of the 2026-12-10 plan only did text and number fields), pickers from `schema/pickers/`, create a task
+  from scratch (`POST api/projects/<project>/tasks/`), project selector (`projects/`), `estimate_duration/` (POST,
+  full task body per `taskeditor.js`).
+- [ ] **6. Schedule and observations tabs, cancel.** Observations of the task by state (pending/in progress
+  for the schedule, finished states for the history, as `taskeditor.js` does via `observations/?...`), cancel a
+  pending observation (`POST observations/<id>/cancel/`, 409 if no longer pending). Cancel asks first and is not
+  retried on a timeout. Data column only if the site has an archive (`archive_enabled` in `site/`, unverified).
+- [ ] **7. Maybe later: visibility and merit plots, Aladin, SDO.** Out of scope for the phone unless Tim asks.
+  `observability/` (GET) and `merit_plot/` (POST) exist; what they return is unchecked. Aladin and the SDO preview
+  load external scripts and images.
+- [ ] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
+  IAG50's portals, including a user who is not a superuser and, if a site has `RESTRICTIONS_ENABLED`, a restricted
+  user. Every step's writes tried once on a copy (inactive duplicate). These were still unchecked in the 2026-12-10
+  plan.
+- [ ] **9. Move to the shared package in pyobs-portal.** Only after Tim's go-ahead, as in ADR 0005: package folder
+  in pyobs-portal, Node stage in its Dockerfile, bundle on the task page, session + CSRF adapter, web client
+  switches to the npm package, `frontend-tests/` rewritten, vanilla JS removed. Gets its own plan in pyobs-portal.
+
+Each step: unit tests, `npm run type-check`, a 390x844 screenshot pass plus desktop, then Tim's review. Docs,
+CHANGELOG and release only after Tim's go-ahead.
+
+## Risks
+
+- **Writes to the live scheduler**, now with scripts and constraints, which change what and when the telescope
+  observes. Mitigation as before: confirmation with the changes listed, duplicates start inactive, no write retried
+  on a timeout.
+- **Replacing lists by accident.** A `PATCH` with a partial `constraints` or `merits` list deletes the rest. One
+  function builds those bodies, with tests.
+- **Schema drift.** The schemas come from pyobs-core through the portal; an unknown type or key must render read
+  only, never break the form or drop data on save.
+- **Script data the form can't show** (unknown polymorphic type, extra keys): must round-trip unchanged. YAML view
+  as the fallback.
+- **Two editors drift until step 9.** Portal fixes land in its vanilla JS and have to be carried over by hand.
+- **Mobile.** The portal editor is desktop first (tables, side panels, a searchable script tree). Deep nesting in
+  the schema form on a 390 px screen is the main layout risk; collapsible sections per level, to be checked with
+  real schemas.
+- **Size.** Porting about 2,900 lines plus tests is the biggest piece of the client so far; a step can be split
+  when it is too large for one review.
+
+## Open questions
+
+- Endpoint shapes for `schema/*`, `validate_script/`, `estimate_duration/`, `site/`, `observability/`,
+  `merit_plot/`: only the routes and HTTP methods were checked (2026-12-11). Verify each one before its step.
+- `PATCH` with a Keycloak token for a user who is not a superuser: still unchecked (from the 2026-12-10 plan).
+- Does any of our portals run with `RESTRICTIONS_ENABLED=1`? Unverified; step 4 can't be checked on a real device
+  without one.
+- IAG50's target classes and pickers: unchecked.
+- Who uses the editor on the phone (superusers or observers): still open from the 2026-12-10 plan, treated as both.
+- Plot approach (Plotly, plain SVG, server-rendered) if step 7 is ever asked for.

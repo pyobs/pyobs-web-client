@@ -12,3 +12,6 @@ Short decision records for choices that had genuine considered-and-rejected alte
 - [0004-token-domains-from-the-login-server.md](0004-token-domains-from-the-login-server.md)
   — which domains may get a token is published on the login server's host, not built into the app
   and not by the sites. *accepted*
+- [0005-portal-task-editor-shared-vue-package.md](0005-portal-task-editor-shared-vue-package.md):
+  full task editor built in the web client first, then moved to a shared Vue package in the pyobs-portal
+  repo with an injected API adapter, not two UIs or a new repo. *accepted*

@@ -92,3 +92,7 @@ Implementation plans, checklist-style.
 - [2026-12-10-login-server-from-site-file.md](2026-12-10-login-server-from-site-file.md): login server
   from a saved site's `pyobs.json` (confirmed once at first sign-in), trusted token domains from a
   `pyobs.json` on the issuer's host instead of the built-in list. **implemented**, not released
+- [2026-12-11-portal-task-editor-full.md](2026-12-11-portal-task-editor-full.md): full portal task editor in
+  the app (schema form, constraints and merits, scripts, restricted users, all targets, schedule), then the move
+  to a shared package in pyobs-portal (ADR 0005). Replaces the 2026-12-10 reduced scope. **not started**, waiting
+  for Tim's go-ahead per step
