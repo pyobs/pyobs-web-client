@@ -98,7 +98,7 @@ write down the shapes in this plan. No field is built from memory or from the JS
     can't be removed in this client, so "target required" is only a note until create-from-scratch (step 5).
     Merit types the portal hides from restricted accounts are simply not in `schema/merits/`.
 
-- [ ] **5. Remaining target classes, pickers, create.** Every class from `schema/targets/` through the schema form
+- [x] **5. Remaining target classes, pickers, create.** Every class from `schema/targets/` through the schema form
   (step 5 of the 2026-12-10 plan only did text and number fields), pickers from `schema/pickers/`, create a task
   from scratch (`POST api/projects/<project>/tasks/`), project selector (`projects/`), `estimate_duration/` (POST,
   full task body per `taskeditor.js`).
