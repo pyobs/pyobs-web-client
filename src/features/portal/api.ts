@@ -1,5 +1,4 @@
-import { useKeycloak } from '@/composables/useKeycloak'
-import { keycloakFetch } from '@/utils/keycloakFetch'
+import type { PortalAdapter } from './adapter'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
 // change of its simple fields or its target, and a duplicate. Only the fields used are checked, anything that
@@ -115,28 +114,21 @@ export type TaskError =
 export type TaskResult<T> = { ok: true; value: T } | { ok: false; error: TaskError }
 
 async function request<T>(
-  api: string,
+  api: PortalAdapter,
   path: string,
   parse: (raw: unknown) => T | null,
   options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string> } = {},
 ): Promise<TaskResult<T>> {
   const write = options.method === 'POST' || options.method === 'PATCH'
-  const query = new URLSearchParams(options.params).toString()
   let response
   try {
-    // No sign-out on a 401: it can mean "not in the portal's group", the login is fine for the rest.
-    response = await keycloakFetch(`${api}${path}${query ? `?${query}` : ''}`, {
-      method: options.method,
-      body: options.body,
-      timeoutMs: PORTAL_TIMEOUT_MS,
-      expireOnRejected: false,
-    })
+    response = await api.request(path, { ...options, timeoutMs: PORTAL_TIMEOUT_MS })
   } catch {
     return { ok: false, error: { kind: 'unavailable' } }
   }
   if (response.timedOut) return { ok: false, error: { kind: write ? 'unknown' : 'timeout' } }
   if (response.status === 401) {
-    return useKeycloak().status.value === 'signedIn'
+    return api.signedIn()
       ? { ok: false, error: { kind: 'noAccess', message: '' } }
       : { ok: false, error: { kind: 'signedOut' } }
   }
@@ -160,13 +152,13 @@ async function request<T>(
 
 const task = (id: string) => `tasks/${encodeURIComponent(id)}/`
 
-export function fetchTask(api: string, id: string): Promise<TaskResult<PortalTask>> {
+export function fetchTask(api: PortalAdapter, id: string): Promise<TaskResult<PortalTask>> {
   return request(api, task(id), parseTask)
 }
 
 // The active tasks of one project, or of all projects the user may see. `all` adds the inactive ones.
 export function listTasks(
-  api: string,
+  api: PortalAdapter,
   options: { project?: string; all?: boolean; page?: number } = {},
 ): Promise<TaskResult<TaskPage>> {
   const path = options.project ? `projects/${encodeURIComponent(options.project)}/tasks/` : 'tasks/'
@@ -178,7 +170,7 @@ export function listTasks(
 
 // Only the fields given are sent, so constraints, merits, target and script stay as they are (the portal replaces a
 // list only when it is in the body).
-export function patchTask(api: string, id: string, fields: TaskFields): Promise<TaskResult<PortalTask>> {
+export function patchTask(api: PortalAdapter, id: string, fields: TaskFields): Promise<TaskResult<PortalTask>> {
   const body: Record<string, unknown> = {}
   for (const key of ['name', 'priority', 'duration', 'active'] as const) {
     if (fields[key] !== undefined) body[key] = fields[key]
@@ -187,7 +179,7 @@ export function patchTask(api: string, id: string, fields: TaskFields): Promise<
 }
 
 // A new target for the task (the whole object, as `PortalObject`). The portal replaces the target when it is in the body.
-export function patchTarget(api: string, id: string, target: PortalObject): Promise<TaskResult<PortalTask>> {
+export function patchTarget(api: PortalAdapter, id: string, target: PortalObject): Promise<TaskResult<PortalTask>> {
   return request(api, task(id), parseTask, { method: 'PATCH', body: { target } })
 }
 
@@ -209,7 +201,7 @@ export function duplicateBody(
 }
 
 export function duplicateTask(
-  api: string,
+  api: PortalAdapter,
   source: PortalTask,
   copy: { id: string; name: string; project?: string; priority?: number; target?: PortalObject | null },
 ): Promise<TaskResult<PortalTask>> {
@@ -228,6 +220,6 @@ export function parseTargetSchemas(raw: unknown): Record<string, Record<string, 
   return out
 }
 
-export function fetchTargetSchemas(api: string): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
+export function fetchTargetSchemas(api: PortalAdapter): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
   return request(api, 'schema/targets/', parseTargetSchemas)
 }

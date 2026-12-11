@@ -1,6 +1,6 @@
 # Plan: full portal task editor in the app
 
-Status: not started, waiting for Tim's go-ahead per step (2026-12-11). Step 6 of
+Status: step 1 done (2026-12-11), the rest waiting for Tim's go-ahead per step. Step 6 of
 `specs/design/integrated-site-services.md`, full scope. Decision and later move: ADR
 `specs/adrs/0005-portal-task-editor-shared-vue-package.md`.
 
@@ -37,7 +37,7 @@ Apply from step 1, so step 9 is a move and not a rewrite:
 Before each step: check the endpoints it uses against `pyobs_portal/api/{urls,views,serializers,schema}.py` and
 write down the shapes in this plan. No field is built from memory or from the JS alone.
 
-- [ ] **1. Schema form foundation.**
+- [x] **1. Schema form foundation.**
   - Adapter interface and the move of `api.ts` / `usePortalSite.ts` behind it (see "Boundary rules").
   - Vue-free resolver, JSON schema to form model: `$ref`/`$defs`, optional fields, arrays, maps, enums, tuples,
     polymorphic types (`x-pyobs-polymorphic` in `schemaform.js`), module references (`x-pyobs-module-ref`, options
@@ -46,8 +46,16 @@ write down the shapes in this plan. No field is built from memory or from the JS
     `restrictions.js`, carried in the model for step 4).
   - Recursive Vue renderer on top, mobile first (one column, stacked fields, 44 px tap targets, no tables).
   - Port the relevant cases of `schemaform.test.js` as unit tests.
-  - Check first whether `src/components/StructConfigForm.vue` (IStructuredConfig) can share anything. Unverified:
-    it reads pyobs-core's config schema, which may not match the portal's.
+  - Check first whether `src/components/StructConfigForm.vue` (IStructuredConfig) can share anything. Checked: it
+    reads pyobs-core's wire `ConfigSchema` with flat string values, so nothing is shared.
+  - Done: `features/portal/adapter.ts` and `composables/usePortalAdapter.ts` (the only app link), `schemaForm.ts`
+    (`classify`, `normalize`), `components/portal/Schema{Form,Field,Number,Raw,Map}.vue`. All 52 schemas of the
+    portal's own code (constraints, merits, targets, pickers, scripts) render and `normalize` is stable on them.
+  - Differences from the portal editor: unknown keys and fields are kept, not dropped. The raw fallback (untyped
+    fields such as `FollowMerit.task_id`, ambiguous unions such as `SkyFlatsScript.functions`, unknown classes, values
+    of the wrong type) is JSON text, not YAML (no `js-yaml` yet, comes with step 3). `validate_script/` errors are
+    not placed next to their fields yet (step 3).
+  - Not done: the 390x844 and desktop screenshot pass, no screen uses the form before step 2.
 - [ ] **2. Constraints and merits editor.** Add, remove, edit, from `schema/constraints/` and `schema/merits/`.
   `PATCH` replaces constraints and merits only when they are sent (`TaskSerializer.update`): send the whole list or
   nothing, never a single entry. Confirmation with the changes listed, as in `ConfirmChanges.vue`.

@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import { useSites } from '@/composables/useSites'
 import { listTasks, type PortalTask, type TaskError } from '@/features/portal/api'
-import { portalApiOf } from '@/features/portal/usePortalSite'
+import { portalAdapterOf } from '@/composables/usePortalAdapter'
 
 // The tasks the portal shows this user, by project, read-only. Needs a Keycloak login, not XMPP.
 const route = useRoute()
@@ -22,7 +22,7 @@ let page = 1
 
 async function load(reset: boolean): Promise<void> {
   loading.value = true
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   if (!api) {
     error.value = 'noPortal'
     loading.value = false

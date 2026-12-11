@@ -5,10 +5,13 @@ const keycloakFetch = vi.fn()
 const status = ref('signedIn')
 vi.mock('@/utils/keycloakFetch', () => ({ keycloakFetch }))
 vi.mock('@/composables/useKeycloak', () => ({ useKeycloak: () => ({ status }) }))
+vi.mock('@/composables/useSites', () => ({ useSites: () => ({}) }))
 
 const api = await import('../features/portal/api')
+const { keycloakPortalAdapter } = await import('../composables/usePortalAdapter')
 
 const API = 'https://observe.iag50srv.astro.physik.uni-goettingen.de/api/'
+const adapter = keycloakPortalAdapter(API)
 
 // A task as the portal's TaskSerializer sends it (`id` is the code; constraints, merits and the target are flat
 // with a `class`; the target's ra and dec are degrees).
@@ -116,7 +119,7 @@ describe('requests', () => {
 
   it('reads a task, without signing out on a 401', async () => {
     keycloakFetch.mockResolvedValue(ok(wire()))
-    const result = await api.fetchTask(API, 'M 31')
+    const result = await api.fetchTask(adapter, 'M 31')
     expect(url()).toBe(`${API}tasks/M%2031/`)
     expect(opts().expireOnRejected).toBe(false)
     expect(result.ok && result.value.id).toBe('M31')
@@ -124,16 +127,16 @@ describe('requests', () => {
 
   it('lists the tasks of a project, the page, and the inactive ones when asked', async () => {
     keycloakFetch.mockResolvedValue(ok({ results: [], next: null }))
-    await api.listTasks(API, { project: 'galaxies', all: true, page: 2 })
+    await api.listTasks(adapter, { project: 'galaxies', all: true, page: 2 })
     expect(url()).toBe(`${API}projects/galaxies/tasks/?all=true&page=2`)
     keycloakFetch.mockClear()
-    await api.listTasks(API)
+    await api.listTasks(adapter)
     expect(url()).toBe(`${API}tasks/`)
   })
 
   it('patches only the fields it is given, and only known ones', async () => {
     keycloakFetch.mockResolvedValue(ok(wire({ priority: 7 })))
-    const result = await api.patchTask(API, 'M31', { priority: 7, active: undefined, script: 'x' } as never)
+    const result = await api.patchTask(adapter, 'M31', { priority: 7, active: undefined, script: 'x' } as never)
     expect(opts().method).toBe('PATCH')
     expect(opts().body).toEqual({ priority: 7 })
     expect(result.ok && result.value.priority).toBe(7)
@@ -142,14 +145,14 @@ describe('requests', () => {
   it('sends a target alone, so constraints and merits stay', async () => {
     keycloakFetch.mockResolvedValue(ok(wire()))
     const target = { class: 'pyobs.robotic.scheduler.targets.SiderealTarget', name: 'M33', ra: 23.46, dec: 30.66 }
-    await api.patchTarget(API, 'M31', target)
+    await api.patchTarget(adapter, 'M31', target)
     expect(opts().body).toEqual({ target })
   })
 
   it('duplicates as an inactive task, with the rest as the portal sent it', async () => {
     const source = api.parseTask(wire())!
     keycloakFetch.mockResolvedValue(ok(wire({ id: 'M31b', name: 'Copy', active: false }), 201))
-    const result = await api.duplicateTask(API, source, { id: 'M31b', name: 'Copy' })
+    const result = await api.duplicateTask(adapter, source, { id: 'M31b', name: 'Copy' })
     expect(url()).toBe(`${API}projects/galaxies/tasks/`)
     expect(opts().method).toBe('POST')
     const body = opts().body as Record<string, unknown>
@@ -182,23 +185,23 @@ describe('requests', () => {
     [500, { detail: 'x' }, { kind: 'server', status: 500 }],
   ])('a %i is mapped', async (code, data, error) => {
     keycloakFetch.mockResolvedValue(ok(data, code))
-    expect(await api.patchTask(API, 'M31', { name: 'x' })).toEqual({ ok: false, error })
+    expect(await api.patchTask(adapter, 'M31', { name: 'x' })).toEqual({ ok: false, error })
   })
 
   it('counts a 401 as no access while signed in, and as signed out otherwise', async () => {
     keycloakFetch.mockResolvedValue({ status: 401, data: null, available: true })
-    expect(await api.fetchTask(API, 'M31')).toEqual({ ok: false, error: { kind: 'noAccess', message: '' } })
+    expect(await api.fetchTask(adapter, 'M31')).toEqual({ ok: false, error: { kind: 'noAccess', message: '' } })
     status.value = 'signedOut'
-    expect(await api.fetchTask(API, 'M31')).toEqual({ ok: false, error: { kind: 'signedOut' } })
+    expect(await api.fetchTask(adapter, 'M31')).toEqual({ ok: false, error: { kind: 'signedOut' } })
   })
 
   it('a read with no answer is a timeout or unavailable, a write is unknown', async () => {
     keycloakFetch.mockResolvedValue({ status: 0, data: null, available: false, timedOut: true })
-    expect(await api.fetchTask(API, 'M31')).toEqual({ ok: false, error: { kind: 'timeout' } })
-    expect(await api.patchTask(API, 'M31', { name: 'x' })).toEqual({ ok: false, error: { kind: 'unknown' } })
+    expect(await api.fetchTask(adapter, 'M31')).toEqual({ ok: false, error: { kind: 'timeout' } })
+    expect(await api.patchTask(adapter, 'M31', { name: 'x' })).toEqual({ ok: false, error: { kind: 'unknown' } })
     keycloakFetch.mockResolvedValue({ status: 0, data: null, available: false })
-    expect(await api.fetchTask(API, 'M31')).toEqual({ ok: false, error: { kind: 'unavailable' } })
-    expect(await api.duplicateTask(API, api.parseTask(wire())!, { id: 'a', name: 'b' })).toEqual({
+    expect(await api.fetchTask(adapter, 'M31')).toEqual({ ok: false, error: { kind: 'unavailable' } })
+    expect(await api.duplicateTask(adapter, api.parseTask(wire())!, { id: 'a', name: 'b' })).toEqual({
       ok: false,
       error: { kind: 'unknown' },
     })
@@ -206,13 +209,13 @@ describe('requests', () => {
 
   it('a write that was accepted but not understood is unknown, a read is unavailable', async () => {
     keycloakFetch.mockResolvedValue(ok({ id: 'M31' }))
-    expect(await api.patchTask(API, 'M31', { name: 'x' })).toEqual({ ok: false, error: { kind: 'unknown' } })
-    expect(await api.fetchTask(API, 'M31')).toEqual({ ok: false, error: { kind: 'unavailable' } })
+    expect(await api.patchTask(adapter, 'M31', { name: 'x' })).toEqual({ ok: false, error: { kind: 'unknown' } })
+    expect(await api.fetchTask(adapter, 'M31')).toEqual({ ok: false, error: { kind: 'unavailable' } })
   })
 
   it('a refused destination is unavailable, nothing sent', async () => {
     keycloakFetch.mockRejectedValue(new Error('Not sending a login token'))
-    expect(await api.patchTask(API, 'M31', { name: 'x' })).toEqual({ ok: false, error: { kind: 'unavailable' } })
+    expect(await api.patchTask(adapter, 'M31', { name: 'x' })).toEqual({ ok: false, error: { kind: 'unavailable' } })
   })
 })
 

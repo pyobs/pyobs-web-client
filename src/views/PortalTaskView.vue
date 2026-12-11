@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
+import type { PortalAdapter } from '@/features/portal/adapter'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetForm from '@/components/portal/TargetForm.vue'
 import {
@@ -27,7 +28,7 @@ import {
   type TaskDraft,
 } from '@/features/portal/taskForm'
 import { shortClass, targetFieldsOf } from '@/features/portal/targetForm'
-import { portalApiOf } from '@/features/portal/usePortalSite'
+import { portalAdapterOf } from '@/composables/usePortalAdapter'
 
 // One task: name, priority, duration and active, and the fields of its target, can be changed here.
 const route = useRoute()
@@ -46,7 +47,7 @@ const fieldErrors = ref<Record<string, string[]>>({})
 
 async function load(): Promise<void> {
   loading.value = true
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   if (!api) {
     error.value = 'noPortal'
     loading.value = false
@@ -64,7 +65,7 @@ async function load(): Promise<void> {
 
 // The target classes the portal describes. Without them (an older portal, no answer) the target stays read only.
 const schemas = ref<Record<string, Record<string, unknown>> | null>(null)
-async function loadSchemas(api: string): Promise<void> {
+async function loadSchemas(api: PortalAdapter): Promise<void> {
   if (schemas.value) return
   const result = await fetchTargetSchemas(api)
   if (result.ok) schemas.value = result.value
@@ -83,7 +84,7 @@ async function saveTarget(next: PortalObject): Promise<void> {
   if (!current || targetBusy.value) return
   targetBusy.value = true
   targetNotice.value = null
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   const result = api ? await patchTarget(api, current.id, next) : null
   targetBusy.value = false
   if (!result) targetNotice.value = { tone: 'danger', text: 'This site has no portal for this app.' }
@@ -154,7 +155,7 @@ async function duplicate(): Promise<void> {
   copyBusy.value = true
   copyNotice.value = null
   copyServer.value = {}
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   const id = copy.value.id.trim()
   const result = api ? await duplicateTask(api, source, { id, name: copy.value.name.trim() }) : null
   copyBusy.value = false
@@ -206,7 +207,7 @@ async function save(): Promise<void> {
   saving.value = true
   notice.value = null
   fieldErrors.value = {}
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   const sent = changes.value
   const result = api ? await patchTask(api, current.id, sent) : null
   saving.value = false
