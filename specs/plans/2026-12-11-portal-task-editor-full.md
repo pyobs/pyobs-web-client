@@ -138,7 +138,7 @@ write down the shapes in this plan. No field is built from memory or from the JS
     has an `archive_url` (the portal sends null without an archive), so `archive_enabled` is not read. The link must be
     http(s).
   - Unverified: how the Capacitor app opens the archive link (`target=_blank`); the wording of a real portal's 409.
-- [ ] **7. Maybe later: visibility and merit plots, Aladin, SDO.** Out of scope for the phone unless Tim asks.
+- [x] **7. Visibility and merit plots, SDO Sun image, sky image (instead of Aladin).** Tim asked for it; done in 7a to 7d.
   `observability/` (GET) and `merit_plot/` (POST) exist; what they return is unchecked. Aladin and the SDO preview
   load external scripts and images.
   - **Scope agreed with Tim:** all four parts, own SVG charts (no chart library), step 7 before step 8. Split 7a to 7d,
@@ -178,7 +178,7 @@ write down the shapes in this plan. No field is built from memory or from the JS
     `hips2fits` answers a plain GET with a JPEG and `access-control-allow-origin: *`. Shown on the task page and the
     New task page for targets with RA and Dec. Simbad name lookup not done (optional).
   - Unverified in 7d: the image inside the Capacitor app (as 7c); `hips2fits` availability and rate limits under real
-    use (CDS gives no guarantee). **Step 7 is done once Tim has reviewed 7d.**
+    use (CDS gives no guarantee).
 - [ ] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
   IAG50's portals, including a user who is not a superuser and, if a site has `RESTRICTIONS_ENABLED`, a restricted
   user. Every step's writes tried once on a copy (inactive duplicate). These were still unchecked in the 2026-12-10
