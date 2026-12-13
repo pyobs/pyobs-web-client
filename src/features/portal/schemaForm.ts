@@ -76,14 +76,15 @@ export function scalarBranchFor(resolved: Schema, defs: Defs): Schema | null {
 }
 
 export function isParseableDateTime(value: unknown): boolean {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(String(value))
+  // Seconds are optional: the portal stores what it was given, and `2026-06-17T17:10` is a common form.
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?/.test(String(value))
 }
 
 // The value for an <input type=datetime-local>.
 export function toDatetimeLocal(value: unknown): string {
   if (!value) return ''
   const text = String(value)
-  const match = text.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})/)
+  const match = text.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)/)
   return match?.[1] ?? text.slice(0, 19)
 }
 

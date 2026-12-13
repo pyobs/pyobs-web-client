@@ -12,6 +12,7 @@ import {
   resolvePolymorphicCandidates,
   resolveSchema,
   selectCandidate,
+  toDatetimeLocal,
   type Candidate,
   type Schema,
 } from '../features/portal/schemaForm'
@@ -55,6 +56,11 @@ describe('classify', () => {
     expect(classify({ enum: ['a', 'b'] }, ctx, 'b')).toMatchObject({ kind: 'enum' })
     expect(classify({ type: 'string', format: 'date-time' }, ctx, 'soon')).toMatchObject({ kind: 'raw' })
     expect(classify({ type: 'string', format: 'date-time' }, ctx, '2026-12-11T10:00:00')).toMatchObject({ kind: 'datetime' })
+    // A stored time without seconds (a real portal has them) is a date/time field, not raw JSON.
+    expect(classify({ type: 'string', format: 'date-time' }, ctx, '2026-06-17T17:10')).toMatchObject({ kind: 'datetime' })
+    expect(toDatetimeLocal('2026-06-17T17:10')).toBe('2026-06-17T17:10')
+    expect(toDatetimeLocal('2026-06-17T17:10:30.5+00:00')).toBe('2026-06-17T17:10:30')
+    expect(classify({ type: 'string', format: 'date-time' }, ctx, 'soon')).toMatchObject({ kind: 'raw' })
   })
 
   it('makes a nullable field an optional with its branch', () => {
