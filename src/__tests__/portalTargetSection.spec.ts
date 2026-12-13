@@ -194,6 +194,16 @@ describe('api: targets, pickers and estimate', () => {
     await patchTarget(a, 'T1', null)
     expect(a.request).toHaveBeenCalledWith('tasks/T1/', expect.objectContaining({ method: 'PATCH', body: { target: null } }))
   })
+  it('hands back a task without a target when the portal still answers with the removed one', async () => {
+    const old = { class: 'pyobs.robotic.scheduler.targets.SiderealTarget', name: 'Old', ra: 10, dec: 20 }
+    const body = { id: 'T1', name: 'T', project: 'p', duration: 60, priority: 1, active: false, script: {}, constraints: [], merits: [], target: old }
+    const removed = await patchTarget(api({ status: 200, available: true, data: body }), 'T1', null)
+    expect(removed.ok && removed.value.target).toBeNull()
+    expect(removed.ok && removed.value.raw.target).toBeNull()
+    // A replacement keeps what the portal answered.
+    const replaced = await patchTarget(api({ status: 200, available: true, data: body }), 'T1', old)
+    expect(replaced.ok && replaced.value.target).toEqual(old)
+  })
   it('reads the picker schemas', async () => {
     expect(await fetchSchemas(api({ status: 200, available: true, data: pickers }), 'pickers')).toEqual({ ok: true, value: pickers })
   })

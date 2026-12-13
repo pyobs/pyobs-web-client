@@ -187,8 +187,12 @@ export function patchTask(api: PortalAdapter, id: string, fields: TaskFields): P
 
 // A new target for the task (the whole object, as `PortalObject`). The portal replaces the target when it is in the body.
 // `null` takes the target away.
-export function patchTarget(api: PortalAdapter, id: string, target: PortalObject | null): Promise<TaskResult<PortalTask>> {
-  return request(api, task(id), parseTask, { method: 'PATCH', body: { target } })
+export async function patchTarget(api: PortalAdapter, id: string, target: PortalObject | null): Promise<TaskResult<PortalTask>> {
+  const result = await request(api, task(id), parseTask, { method: 'PATCH', body: { target } })
+  // The portal answers a removal with the target it just deleted (its cached relation). The target is saved as gone,
+  // so the task we hand back says so, and what shows it (sky image, visibility) goes away with it.
+  if (result.ok && target === null) return { ok: true, value: { ...result.value, target: null, raw: { ...result.value.raw, target: null } } }
+  return result
 }
 
 // What a duplicate sends: the task as the portal sent it, with a new code and name, in the same or another project,
