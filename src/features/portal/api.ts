@@ -1,5 +1,11 @@
-import { useKeycloak } from '@/composables/useKeycloak'
-import { keycloakFetch } from '@/utils/keycloakFetch'
+import type { PortalAdapter } from './adapter'
+import { listBody } from './typedList'
+import type { ModuleRefs } from './schemaForm'
+import { parseRestrictions, type Restrictions } from './restrictions'
+import { parseMeritPlot, type MeritPlot } from './meritPlot'
+import { parseVisibility, type Visibility } from './visibility'
+import { parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
+import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
 // change of its simple fields or its target, and a duplicate. Only the fields used are checked, anything that
@@ -115,28 +121,21 @@ export type TaskError =
 export type TaskResult<T> = { ok: true; value: T } | { ok: false; error: TaskError }
 
 async function request<T>(
-  api: string,
+  api: PortalAdapter,
   path: string,
   parse: (raw: unknown) => T | null,
-  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string> } = {},
+  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<TaskResult<T>> {
   const write = options.method === 'POST' || options.method === 'PATCH'
-  const query = new URLSearchParams(options.params).toString()
   let response
   try {
-    // No sign-out on a 401: it can mean "not in the portal's group", the login is fine for the rest.
-    response = await keycloakFetch(`${api}${path}${query ? `?${query}` : ''}`, {
-      method: options.method,
-      body: options.body,
-      timeoutMs: PORTAL_TIMEOUT_MS,
-      expireOnRejected: false,
-    })
+    response = await api.request(path, { ...options, timeoutMs: options.timeoutMs ?? PORTAL_TIMEOUT_MS })
   } catch {
     return { ok: false, error: { kind: 'unavailable' } }
   }
   if (response.timedOut) return { ok: false, error: { kind: write ? 'unknown' : 'timeout' } }
   if (response.status === 401) {
-    return useKeycloak().status.value === 'signedIn'
+    return api.signedIn()
       ? { ok: false, error: { kind: 'noAccess', message: '' } }
       : { ok: false, error: { kind: 'signedOut' } }
   }
@@ -160,13 +159,13 @@ async function request<T>(
 
 const task = (id: string) => `tasks/${encodeURIComponent(id)}/`
 
-export function fetchTask(api: string, id: string): Promise<TaskResult<PortalTask>> {
+export function fetchTask(api: PortalAdapter, id: string): Promise<TaskResult<PortalTask>> {
   return request(api, task(id), parseTask)
 }
 
 // The active tasks of one project, or of all projects the user may see. `all` adds the inactive ones.
 export function listTasks(
-  api: string,
+  api: PortalAdapter,
   options: { project?: string; all?: boolean; page?: number } = {},
 ): Promise<TaskResult<TaskPage>> {
   const path = options.project ? `projects/${encodeURIComponent(options.project)}/tasks/` : 'tasks/'
@@ -178,7 +177,7 @@ export function listTasks(
 
 // Only the fields given are sent, so constraints, merits, target and script stay as they are (the portal replaces a
 // list only when it is in the body).
-export function patchTask(api: string, id: string, fields: TaskFields): Promise<TaskResult<PortalTask>> {
+export function patchTask(api: PortalAdapter, id: string, fields: TaskFields): Promise<TaskResult<PortalTask>> {
   const body: Record<string, unknown> = {}
   for (const key of ['name', 'priority', 'duration', 'active'] as const) {
     if (fields[key] !== undefined) body[key] = fields[key]
@@ -187,8 +186,13 @@ export function patchTask(api: string, id: string, fields: TaskFields): Promise<
 }
 
 // A new target for the task (the whole object, as `PortalObject`). The portal replaces the target when it is in the body.
-export function patchTarget(api: string, id: string, target: PortalObject): Promise<TaskResult<PortalTask>> {
-  return request(api, task(id), parseTask, { method: 'PATCH', body: { target } })
+// `null` takes the target away.
+export async function patchTarget(api: PortalAdapter, id: string, target: PortalObject | null): Promise<TaskResult<PortalTask>> {
+  const result = await request(api, task(id), parseTask, { method: 'PATCH', body: { target } })
+  // The portal answers a removal with the target it just deleted (its cached relation). The target is saved as gone,
+  // so the task we hand back says so, and what shows it (sky image, visibility) goes away with it.
+  if (result.ok && target === null) return { ok: true, value: { ...result.value, target: null, raw: { ...result.value.raw, target: null } } }
+  return result
 }
 
 // What a duplicate sends: the task as the portal sent it, with a new code and name, in the same or another project,
@@ -209,7 +213,7 @@ export function duplicateBody(
 }
 
 export function duplicateTask(
-  api: string,
+  api: PortalAdapter,
   source: PortalTask,
   copy: { id: string; name: string; project?: string; priority?: number; target?: PortalObject | null },
 ): Promise<TaskResult<PortalTask>> {
@@ -217,9 +221,9 @@ export function duplicateTask(
   return request(api, `projects/${encodeURIComponent(String(body.project))}/tasks/`, parseTask, { method: 'POST', body })
 }
 
-// The target classes and their fields as the portal describes them (`api/schema/targets/`): class name to schema.
-// The form (step 5) reads the schemas it understands; the shape is checked there.
-export function parseTargetSchemas(raw: unknown): Record<string, Record<string, unknown>> | null {
+// The classes of one kind and their fields as the portal describes them (`api/schema/<kind>/`): class name to schema.
+// The form reads the schemas it understands; the shape is checked there.
+export function parseSchemaMap(raw: unknown): Record<string, Record<string, unknown>> | null {
   if (!isObject(raw)) return null
   const out: Record<string, Record<string, unknown>> = {}
   for (const [name, schema] of Object.entries(raw)) {
@@ -227,7 +231,139 @@ export function parseTargetSchemas(raw: unknown): Record<string, Record<string, 
   }
   return out
 }
+export const parseTargetSchemas = parseSchemaMap
 
-export function fetchTargetSchemas(api: string): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
-  return request(api, 'schema/targets/', parseTargetSchemas)
+export type SchemaKind = 'targets' | 'constraints' | 'merits' | 'pickers'
+
+export function fetchSchemas(api: PortalAdapter, kind: SchemaKind): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
+  return request(api, `schema/${kind}/`, parseSchemaMap)
+}
+
+export function fetchTargetSchemas(api: PortalAdapter): Promise<TaskResult<Record<string, Record<string, unknown>>>> {
+  return fetchSchemas(api, 'targets')
+}
+
+// New constraints or merits for the task. The portal replaces a list that is in the body, so each list that is given
+// goes out whole, and a list that is not given is not in the body (and stays as it is). One call writes the lists it
+// is given, nothing else.
+export function patchLists(
+  api: PortalAdapter,
+  id: string,
+  lists: { constraints?: PortalObject[]; merits?: PortalObject[] },
+): Promise<TaskResult<PortalTask>> {
+  const body: Record<string, unknown> = {}
+  for (const key of ['constraints', 'merits'] as const) {
+    const entries = lists[key]
+    if (entries === undefined) continue
+    const checked = listBody(entries)
+    if (!checked) return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { [key]: ['An entry has no class.'] } } })
+    body[key] = checked
+  }
+  if (Object.keys(body).length === 0) return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { detail: ['Nothing to save.'] } } })
+  return request(api, task(id), parseTask, { method: 'PATCH', body })
+}
+
+// The tree of script classes (`api/schema/scripts/`): folders of classes with their schemas, `$polymorphic` and
+// `$aliases`. The editor reads what it understands, the shape is checked there.
+export function fetchScriptTree(api: PortalAdapter): Promise<TaskResult<Record<string, unknown>>> {
+  return request(api, 'schema/scripts/', (raw) => (isObject(raw) ? raw : null))
+}
+
+// Which modules exist per interface (`api/schema/modules/`); `available` false means free text for a module name.
+export function parseModuleRefs(raw: unknown): ModuleRefs | null {
+  if (!isObject(raw) || typeof raw.available !== 'boolean' || !isObject(raw.options)) return null
+  const options: Record<string, string[]> = {}
+  for (const [name, list] of Object.entries(raw.options)) {
+    if (Array.isArray(list)) options[name] = list.filter((m): m is string => typeof m === 'string')
+  }
+  return { available: raw.available, options }
+}
+
+export function fetchModuleRefs(api: PortalAdapter): Promise<TaskResult<ModuleRefs>> {
+  return request(api, 'schema/modules/', parseModuleRefs)
+}
+
+// A new script for the task (the whole script, the portal replaces it).
+export function patchScript(api: PortalAdapter, id: string, script: Record<string, unknown>): Promise<TaskResult<PortalTask>> {
+  if (typeof script.class !== 'string' || script.class === '') {
+    return Promise.resolve({ ok: false, error: { kind: 'invalid', fields: { script: ['The script has no class.'] } } })
+  }
+  return request(api, task(id), parseTask, { method: 'PATCH', body: { script } })
+}
+
+// The limits of a restricted account (`api/site/`). `null` in the value: the portal sends none, the account is not
+// restricted. The portal judges every write either way.
+export function fetchRestrictions(api: PortalAdapter): Promise<TaskResult<Restrictions | null>> {
+  return request(api, 'site/', (raw) => (isObject(raw) ? { value: parseRestrictions(raw) } : null)).then((r) =>
+    r.ok ? { ok: true, value: r.value.value } : r,
+  )
+}
+
+// The duration the portal estimates for a task (`api/estimate_duration/`, the whole task body: some scripts need the
+// merits too). `seconds` is null when the portal says why it can't, in `message`.
+export type Estimate = { seconds: number | null; message: string }
+
+export function estimateDuration(api: PortalAdapter, body: Record<string, unknown>): Promise<TaskResult<Estimate>> {
+  return request(
+    api,
+    'estimate_duration/',
+    (raw) => {
+      if (!isObject(raw)) return null
+      if (typeof raw.duration === 'number' && Number.isFinite(raw.duration)) return { seconds: raw.duration, message: '' }
+      return typeof raw.error === 'string' ? { seconds: null, message: raw.error } : null
+    },
+    { method: 'POST', body },
+  )
+}
+
+// The projects the user may see (one page) and who the user is, for the project selector of a new task.
+export function fetchProjects(api: PortalAdapter): Promise<TaskResult<ProjectChoice[]>> {
+  return request(api, 'projects/', parseProjects)
+}
+
+export function fetchMe(api: PortalAdapter): Promise<TaskResult<Me>> {
+  return request(api, 'me/', parseMe)
+}
+
+// A task from scratch in the project of the body; the portal answers with the task as stored.
+export function createTask(api: PortalAdapter, body: Record<string, unknown>): Promise<TaskResult<PortalTask>> {
+  return request(api, `projects/${encodeURIComponent(String(body.project))}/tasks/`, parseTask, { method: 'POST', body })
+}
+
+// One page of the observations of a task in the given states (500 to a page, oldest first). `endAfter` (ISO time) leaves
+// out the ones that are over, for the schedule.
+export function listObservations(
+  api: PortalAdapter,
+  task: string,
+  states: string[],
+  options: { page?: number; endAfter?: string } = {},
+): Promise<TaskResult<ObservationPage>> {
+  const params: Record<string, string> = { task, state: states.join(',') }
+  if (options.page && options.page > 1) params.page = String(options.page)
+  if (options.endAfter) params.end_after = options.endAfter
+  return request(api, 'observations/', parseObservationPage, { params })
+}
+
+// Cancels a pending observation. The portal answers 409 (a `server` error with status 409) when it is no longer pending.
+// A write: no answer is `unknown`, and nothing here sends it again.
+export function cancelObservation(api: PortalAdapter, id: number): Promise<TaskResult<Observation>> {
+  return request(api, `observations/${id}/cancel/`, parseObservation, { method: 'POST' })
+}
+
+// How many frames the archive has for an observation, asked for on demand.
+export function fetchFrames(api: PortalAdapter, id: number): Promise<TaskResult<Frames>> {
+  return request(api, `observations/${id}/frames/`, parseFrames)
+}
+
+// The visibility of a position (degrees) at the portal's site. The portal answers 400 with `{error}` when it has no site
+// coordinates or the position is not a number.
+export function fetchVisibility(api: PortalAdapter, ra: number, dec: number): Promise<TaskResult<Visibility>> {
+  return request(api, 'observability/', parseVisibility, { params: { ra: String(ra), dec: String(dec) } })
+}
+
+// The merit plot of a task body (stored or not). The portal evaluates every constraint and merit at 288 times, so it may
+// take a while. A POST that only reads: no answer is an error to show, nothing was changed.
+export const MERIT_PLOT_TIMEOUT_MS = 60_000
+export function fetchMeritPlot(api: PortalAdapter, body: Record<string, unknown>): Promise<TaskResult<MeritPlot>> {
+  return request(api, 'merit_plot/', parseMeritPlot, { method: 'POST', body, timeoutMs: MERIT_PLOT_TIMEOUT_MS })
 }

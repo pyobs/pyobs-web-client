@@ -3,11 +3,19 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
-import TargetForm from '@/components/portal/TargetForm.vue'
+import TargetSection from '@/components/portal/TargetSection.vue'
+import SkyImage from '@/components/portal/SkyImage.vue'
+import SunImage from '@/components/portal/SunImage.vue'
+import MeritPlot from '@/components/portal/MeritPlot.vue'
+import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
+import TaskObservations from '@/components/portal/TaskObservations.vue'
+import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
+import TypedListForm from '@/components/portal/TypedListForm.vue'
 import {
   duplicateTask,
-  fetchTargetSchemas,
   fetchTask,
+  patchLists,
+  patchScript,
   patchTarget,
   patchTask,
   type PortalObject,
@@ -26,8 +34,14 @@ import {
   type CopyDraft,
   type TaskDraft,
 } from '@/features/portal/taskForm'
-import { shortClass, targetFieldsOf } from '@/features/portal/targetForm'
-import { portalApiOf } from '@/features/portal/usePortalSite'
+import { shortClass } from '@/features/portal/targetForm'
+import { bodyOfTask } from '@/features/portal/meritPlot'
+import { solarOffsetOf } from '@/features/portal/solar'
+import { positionOf } from '@/features/portal/visibility'
+import { validateScript, type Validation } from '@/features/portal/script'
+import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
+import { portalAdapterOf } from '@/composables/usePortalAdapter'
+import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
 
 // One task: name, priority, duration and active, and the fields of its target, can be changed here.
 const route = useRoute()
@@ -46,7 +60,7 @@ const fieldErrors = ref<Record<string, string[]>>({})
 
 async function load(): Promise<void> {
   loading.value = true
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   if (!api) {
     error.value = 'noPortal'
     loading.value = false
@@ -62,28 +76,45 @@ async function load(): Promise<void> {
   } else error.value = result.error
 }
 
-// The target classes the portal describes. Without them (an older portal, no answer) the target stays read only.
-const schemas = ref<Record<string, Record<string, unknown>> | null>(null)
-async function loadSchemas(api: string): Promise<void> {
-  if (schemas.value) return
-  const result = await fetchTargetSchemas(api)
-  if (result.ok) schemas.value = result.value
-}
-const targetFields = computed(() => {
-  const target = task.value?.target
-  if (!target || !schemas.value) return null
-  return targetFieldsOf(target.class, schemas.value[shortClass(target.class)])
+// The classes the portal describes and the limits of a restricted account (shared with the new task page).
+const {
+  schemas,
+  pickerSchemas,
+  constraintSchemas,
+  meritSchemas,
+  scriptTree,
+  moduleRefs,
+  restrictions,
+  restrictionsAsked,
+  constraintLimits,
+  meritLimits,
+  load: loadSchemas,
+} = usePortalEditorData()
+const restrictionNotes = computed(() => {
+  const r = restrictions.value
+  const t = task.value
+  if (!r || !t) return []
+  const notes: string[] = []
+  if (!t.target) notes.push('A target is required for your account.')
+  if (t.priority > r.maxPriority) notes.push(`Priority is limited to ${r.maxPriority} for your account.`)
+  return notes
 })
+
+// What the portal says about a script the user is editing (no portal or no answer: it can't tell).
+async function checkScript(script: Record<string, unknown>): Promise<Validation> {
+  const api = await portalAdapterOf(domain.value)
+  return api ? validateScript(api, script) : { state: 'unknown' }
+}
 
 const targetBusy = ref(false)
 const targetNotice = ref<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
 
-async function saveTarget(next: PortalObject): Promise<void> {
+async function saveTarget(next: PortalObject | null): Promise<void> {
   const current = task.value
   if (!current || targetBusy.value) return
   targetBusy.value = true
   targetNotice.value = null
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   const result = api ? await patchTarget(api, current.id, next) : null
   targetBusy.value = false
   if (!result) targetNotice.value = { tone: 'danger', text: 'This site has no portal for this app.' }
@@ -108,15 +139,105 @@ async function saveTarget(next: PortalObject): Promise<void> {
     targetNotice.value = { tone: 'danger', text: 'The target could not be saved.' }
   }
 }
+// Constraints and merits: each list is saved on its own and goes out whole (the portal replaces a list it is given).
+const listBusy = ref<'constraints' | 'merits' | null>(null)
+const listNotice = ref<{ kind: 'constraints' | 'merits'; tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
+
+async function saveList(kind: 'constraints' | 'merits', entries: PortalObject[]): Promise<void> {
+  const current = task.value
+  if (!current || listBusy.value) return
+  listBusy.value = kind
+  listNotice.value = null
+  const say = (tone: 'success' | 'warning' | 'danger', text: string) => (listNotice.value = { kind, tone, text })
+  const api = await portalAdapterOf(domain.value)
+  const result = api ? await patchLists(api, current.id, { [kind]: entries }) : null
+  listBusy.value = null
+  if (!result) say('danger', 'This site has no portal for this app.')
+  else if (result.ok) {
+    // Only the task, not the forms: what was typed in the other list and not saved stays.
+    task.value = result.value
+    say('success', `${kind === 'merits' ? 'Merits' : 'Constraints'} saved.`)
+  } else if (result.error.kind === 'invalid') {
+    const messages = Object.values(result.error.fields).flat()
+    say('danger', messages.length ? messages.join(' ') : 'The portal did not accept the values.')
+  } else if (result.error.kind === 'noAccess') {
+    say('danger', result.error.message || 'Your account may not change this task.')
+  } else if (result.error.kind === 'unknown') {
+    // Maybe written, maybe not: show what the portal has now instead of sending again.
+    await load()
+    say('warning', 'No clear answer from the portal. This is what it has now; check it before saving again.')
+  } else if (result.error.kind === 'signedOut') {
+    error.value = result.error
+  } else if (result.error.kind === 'notFound') {
+    say('danger', 'The task is gone.')
+  } else {
+    say('danger', 'The list could not be saved.')
+  }
+}
+
+// The script: saved whole, on its own.
+const scriptBusy = ref(false)
+const scriptNotice = ref<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
+
+async function saveScript(script: Record<string, unknown>): Promise<void> {
+  const current = task.value
+  if (!current || scriptBusy.value) return
+  scriptBusy.value = true
+  scriptNotice.value = null
+  const say = (tone: 'success' | 'warning' | 'danger', text: string) => (scriptNotice.value = { tone, text })
+  const api = await portalAdapterOf(domain.value)
+  const result = api ? await patchScript(api, current.id, script) : null
+  scriptBusy.value = false
+  if (!result) say('danger', 'This site has no portal for this app.')
+  else if (result.ok) {
+    task.value = result.value
+    say('success', 'Script saved.')
+  } else if (result.error.kind === 'invalid') {
+    const messages = Object.values(result.error.fields).flat()
+    say('danger', messages.length ? messages.join(' ') : 'The portal did not accept the script.')
+  } else if (result.error.kind === 'noAccess') {
+    say('danger', result.error.message || 'Your account may not change this task.')
+  } else if (result.error.kind === 'unknown') {
+    // Maybe written, maybe not: show what the portal has now instead of sending again.
+    await load()
+    say('warning', 'No clear answer from the portal. This is what it has now; check it before saving again.')
+  } else if (result.error.kind === 'signedOut') {
+    error.value = result.error
+  } else if (result.error.kind === 'notFound') {
+    say('danger', 'The task is gone.')
+  } else {
+    say('danger', 'The script could not be saved.')
+  }
+}
+
+// The duration the portal estimates for the script being edited goes into the duration field of the form above (and is
+// saved with it, after the usual confirmation), not straight into the task.
+const { note: estimateNote, run: runEstimate, reset: resetEstimate } = usePortalEstimate(domain)
+function estimateFor(script: Record<string, unknown>): void {
+  const current = task.value
+  if (!current) return
+  const body = { id: current.id, name: current.name, project: current.project, duration: current.duration, priority: current.priority, active: current.active, constraints: current.constraints, merits: current.merits, script }
+  void runEstimate(body, (minutes) => (draft.value = { ...draft.value, minutes }), 'Save it with the task fields above.')
+}
+
+// A task just made opens here: said once.
+function arrival(): { tone: 'success'; text: string } | null {
+  if (route.query.copied) return { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
+  if (route.query.created) return { tone: 'success', text: 'Created. It is inactive: check it, then switch it on.' }
+  return null
+}
 onMounted(() => {
   void load()
-  if (route.query.copied) notice.value = { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' }
+  notice.value = arrival()
 })
 // A duplicate opens the new task on the same screen.
 watch(code, () => {
-  notice.value = route.query.copied ? { tone: 'success', text: 'Duplicated. The copy is inactive: check it, then switch it on.' } : null
+  notice.value = arrival()
   fieldErrors.value = {}
   targetNotice.value = null
+  listNotice.value = null
+  scriptNotice.value = null
+  resetEstimate()
   copying.value = false
   void load()
 })
@@ -154,7 +275,7 @@ async function duplicate(): Promise<void> {
   copyBusy.value = true
   copyNotice.value = null
   copyServer.value = {}
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   const id = copy.value.id.trim()
   const result = api ? await duplicateTask(api, source, { id, name: copy.value.name.trim() }) : null
   copyBusy.value = false
@@ -175,7 +296,7 @@ async function duplicate(): Promise<void> {
   } else copyNotice.value = { tone: 'danger', text: 'The copy could not be made.' }
 }
 
-const local = computed(() => draftErrors(draft.value))
+const local = computed(() => draftErrors(draft.value, restrictions.value?.maxPriority))
 const changes = computed(() => (task.value ? changedFields(task.value, draft.value) : {}))
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 const canSave = computed(() => dirty.value && Object.keys(local.value).length === 0 && !saving.value)
@@ -206,7 +327,7 @@ async function save(): Promise<void> {
   saving.value = true
   notice.value = null
   fieldErrors.value = {}
-  const api = await portalApiOf(domain.value)
+  const api = await portalAdapterOf(domain.value)
   const sent = changes.value
   const result = api ? await patchTask(api, current.id, sent) : null
   saving.value = false
@@ -241,6 +362,9 @@ async function save(): Promise<void> {
   }
 }
 
+// Where the target is, for the visibility plot.
+const position = computed(() => positionOf(task.value?.target))
+const sun = computed(() => solarOffsetOf(task.value?.target))
 const short = (klass: string) => klass.split('.').pop() ?? klass
 const targetLine = computed(() => {
   const t = task.value?.target
@@ -292,6 +416,7 @@ const targetLine = computed(() => {
               <label class="form-label small text-muted" for="t-minutes">Duration (min)</label>
               <input id="t-minutes" v-model="draft.minutes" class="form-control" inputmode="decimal" autocomplete="off" style="min-height: 44px" />
               <div v-for="m in messages('minutes')" :key="m" class="text-danger small">{{ m }}</div>
+              <div v-if="estimateNote" class="small" :class="estimateNote.tone === 'danger' ? 'text-danger' : 'text-muted'" data-testid="portal-estimate">{{ estimateNote.text }}</div>
             </div>
           </div>
           <div class="form-check form-switch mb-3">
@@ -314,17 +439,89 @@ const targetLine = computed(() => {
           </div>
         </form>
 
-        <TargetForm
-          v-if="task.target && targetFields"
+        <div v-if="restrictionNotes.length" class="alert alert-info small py-2 mb-3" role="status" data-testid="portal-restrictions">
+          <div v-for="note in restrictionNotes" :key="note">{{ note }}</div>
+        </div>
+        <TargetSection
+          v-if="schemas"
           :target="task.target"
-          :fields="targetFields"
+          :schemas="schemas"
+          :picker-schemas="pickerSchemas ?? undefined"
           :busy="targetBusy"
           :active="task.active"
+          :required="!!restrictions"
           @save="saveTarget"
         />
         <div v-if="targetNotice" class="alert mb-3 small" :class="`alert-${targetNotice.tone}`" role="status" data-testid="portal-target-notice">
           {{ targetNotice.text }}
         </div>
+
+        <SkyImage v-if="position" :ra="position.ra" :dec="position.dec" testid="portal-sky" />
+        <SunImage v-if="sun" :offset="sun" testid="portal-sun" />
+        <VisibilityPlot
+          v-if="position"
+          :ra="position.ra"
+          :dec="position.dec"
+          :get-api="() => portalAdapterOf(domain)"
+          testid="portal-visibility"
+        />
+
+        <TypedListForm
+          v-if="constraintSchemas && restrictionsAsked"
+          title="Constraints"
+          :prefix="CONSTRAINT_PREFIX"
+          :required="constraintLimits?.required"
+          :locked="constraintLimits?.required.map((c) => shortClass(c.class))"
+          :bounds="constraintLimits?.bounds"
+          :unknown-message="restrictions ? 'not allowed for your account; remove before saving' : undefined"
+          :entries="task.constraints"
+          :schemas="constraintSchemas"
+          :busy="listBusy === 'constraints'"
+          :active="task.active"
+          testid="portal-constraints"
+          @save="saveList('constraints', $event)"
+        />
+        <TypedListForm
+          v-if="meritSchemas && restrictionsAsked"
+          title="Merits"
+          :prefix="MERIT_PREFIX"
+          :bounds="meritLimits"
+          :unknown-message="restrictions ? 'not allowed for your account; remove before saving' : undefined"
+          :entries="task.merits"
+          :schemas="meritSchemas"
+          :busy="listBusy === 'merits'"
+          :active="task.active"
+          testid="portal-merits"
+          @save="saveList('merits', $event)"
+        />
+        <div v-if="listNotice" class="alert mb-3 small" :class="`alert-${listNotice.tone}`" role="status" data-testid="portal-list-notice">
+          {{ listNotice.text }}
+        </div>
+
+        <MeritPlot
+          :body="bodyOfTask(task)"
+          :get-api="() => portalAdapterOf(domain)"
+          hint="This is the saved task; save a change to see it here."
+          testid="portal-merit-plot"
+        />
+
+        <TaskScriptForm
+          v-if="scriptTree"
+          :script="task.script"
+          :tree="scriptTree"
+          :module-refs="moduleRefs"
+          :validate="checkScript"
+          :busy="scriptBusy"
+          :active="task.active"
+          testid="portal-script"
+          @save="saveScript"
+          @edit="estimateFor"
+        />
+        <div v-if="scriptNotice" class="alert mb-3 small" :class="`alert-${scriptNotice.tone}`" role="status" data-testid="portal-script-notice">
+          {{ scriptNotice.text }}
+        </div>
+
+        <TaskObservations :key="task.id" :task="task.id" :get-api="() => portalAdapterOf(domain)" testid="portal-observations" />
 
         <div class="mb-3">
           <button v-if="!copying" type="button" class="btn btn-outline-secondary" style="min-height: 44px" data-testid="portal-copy" @click="startCopy">
@@ -362,10 +559,14 @@ const targetLine = computed(() => {
           <dd>{{ task.project }}</dd>
           <dt class="text-muted">Target</dt>
           <dd>{{ targetLine }}</dd>
-          <dt class="text-muted">Constraints</dt>
-          <dd>{{ task.constraints.length ? task.constraints.map((c) => c.class.split('.').pop()).join(', ') : 'none' }}</dd>
-          <dt class="text-muted">Merits</dt>
-          <dd class="mb-0">{{ task.merits.length ? task.merits.map((m) => m.class.split('.').pop()).join(', ') : 'none' }}</dd>
+          <template v-if="!constraintSchemas">
+            <dt class="text-muted">Constraints</dt>
+            <dd>{{ task.constraints.length ? task.constraints.map((c) => c.class.split('.').pop()).join(', ') : 'none' }}</dd>
+          </template>
+          <template v-if="!meritSchemas">
+            <dt class="text-muted">Merits</dt>
+            <dd class="mb-0">{{ task.merits.length ? task.merits.map((m) => m.class.split('.').pop()).join(', ') : 'none' }}</dd>
+          </template>
         </dl>
       </template>
     </div>

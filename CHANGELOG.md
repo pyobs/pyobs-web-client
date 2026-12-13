@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-13
+
+### Added
+
+- Portal tasks, full editor: constraints, merits and the script are editable (forms made from the portal's schemas,
+  YAML view, server-side check of the script). Saving lists the changes and sends them only after a confirmation.
+- Target classes and dynamic targets, an estimated duration, and a "New task" page with a project selector.
+- Schedule and History of a task, with cancel for a pending observation and a link to the archive.
+- Visibility plot (night and year), merit plot, SDO Sun image with the target marker, and a sky image (CDS
+  hips2fits, DSS2) with a reticle. The sky image sends the target's position to CDS.
+- Restricted users: the rules of the portal's restrictions are followed.
+
+### Fixed
+
+- Hub: after "Change" on the login server, it no longer says "None of your sites has admin screens" below the
+  sign-in card.
+- Portal: a date/time stored without seconds is a date/time field, not raw JSON.
+- Portal: after removing a target, the task page no longer shows the old target and its images.
+
 ## [0.23.0] - 2026-12-10
 
 ### Changed

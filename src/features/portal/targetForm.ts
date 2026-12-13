@@ -13,6 +13,20 @@ export function shortClass(klass: string): string {
   return klass.split('.').pop() ?? klass
 }
 
+export const TARGET_PREFIX = 'pyobs.robotic.scheduler.targets.'
+
+// The class of a picker the way the portal's own editor writes it.
+export const pickerClassOf = (type: string): string => `${TARGET_PREFIX}picker.${type.toLowerCase()}.${type}`
+
+// `SiderealTarget` as "Sidereal".
+export const targetTypeLabel = (name: string): string => name.replace(/Target$/, '').replace(/([A-Z])/g, ' $1').trim()
+
+// A target of a class that has no values yet: every field is still to be filled in.
+export const blankTarget = (type: string): PortalObject => ({ class: `${TARGET_PREFIX}${type}`, name: '' })
+
+// A class whose target holds a picker (the DynamicTarget).
+export const hasPicker = (schema: Record<string, unknown> | undefined): boolean => isObject(schema?.properties) && 'picker' in schema.properties
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -148,15 +162,16 @@ export function targetErrors(klass: string, fields: TargetField[], draft: Target
 
 // The whole target to send, or null if nothing changed. The portal replaces the target, so fields the form doesn't know
 // stay as they were read, and a field left alone keeps its exact value (not re-read from text).
-export function changedTarget(target: PortalObject, fields: TargetField[], draft: TargetDraft): PortalObject | null {
+// `all`: a target that is new, every field is sent, also one that is still blank (which `targetErrors` stops).
+export function changedTarget(target: PortalObject, fields: TargetField[], draft: TargetDraft, all = false): PortalObject | null {
   const original = targetDraftOf(target, fields)
   const next: PortalObject = { ...target }
   let changed = false
   for (const f of fields) {
     const text = draft[f.key] ?? ''
-    if (text === original[f.key]) continue
+    if (text === original[f.key] && !all) continue
     const value = f.kind === 'text' ? text.trim() : isAngle(target.class, f.key) ? parseAngle(text, f.key) : numberOf(text)
-    if (value === null || value === target[f.key]) continue
+    if (value === null || (value === target[f.key] && !all)) continue
     next[f.key] = value
     changed = true
   }
