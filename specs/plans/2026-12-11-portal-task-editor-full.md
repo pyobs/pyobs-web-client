@@ -170,6 +170,15 @@ write down the shapes in this plan. No field is built from memory or from the JS
     the New task page for solar targets. The image loaded in the browser pane. No CSP is set in the repo.
   - Unverified in 7c: the image inside the Capacitor app (a CSP or ATS rule could block `sdo.gsfc.nasa.gov`; none is
     set in the repo); the polar conversion against a real `HeliocentricPolarTarget` (maths copied from the portal).
+  - **7d done:** `sky.ts` (address of a CDS `hips2fits` image: DSS2 colour like the portal, centred on the target,
+    north up, east left, five fields of view from 3' to 1 degree, 15' by default; refuses positions off the sky),
+    `SkyImage.vue` (closed until opened so the position goes to CDS only when asked; waits 500 ms for typing to settle;
+    reticle on the centre; failure message; says on the card that the position is sent to CDS). Instead of Aladin Lite:
+    no remote script in the WebView with the Keycloak token, but also no pan, zoom or survey choice. Checked that
+    `hips2fits` answers a plain GET with a JPEG and `access-control-allow-origin: *`. Shown on the task page and the
+    New task page for targets with RA and Dec. Simbad name lookup not done (optional).
+  - Unverified in 7d: the image inside the Capacitor app (as 7c); `hips2fits` availability and rate limits under real
+    use (CDS gives no guarantee). **Step 7 is done once Tim has reviewed 7d.**
 - [ ] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
   IAG50's portals, including a user who is not a superuser and, if a site has `RESTRICTIONS_ENABLED`, a restricted
   user. Every step's writes tried once on a copy (inactive duplicate). These were still unchecked in the 2026-12-10

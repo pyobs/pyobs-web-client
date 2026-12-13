@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import SkyImage from '@/components/portal/SkyImage.vue'
 import SunImage from '@/components/portal/SunImage.vue'
 import MeritPlot from '@/components/portal/MeritPlot.vue'
 import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
@@ -223,6 +224,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           @draft="target = $event"
         />
+        <SkyImage v-if="position" :ra="position.ra" :dec="position.dec" testid="new-sky" />
         <SunImage v-if="sun" :offset="sun" testid="new-sun" />
         <VisibilityPlot
           v-if="position"

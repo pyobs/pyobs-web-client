@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import SkyImage from '@/components/portal/SkyImage.vue'
 import SunImage from '@/components/portal/SunImage.vue'
 import MeritPlot from '@/components/portal/MeritPlot.vue'
 import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
@@ -455,6 +456,7 @@ const targetLine = computed(() => {
           {{ targetNotice.text }}
         </div>
 
+        <SkyImage v-if="position" :ra="position.ra" :dec="position.dec" testid="portal-sky" />
         <SunImage v-if="sun" :offset="sun" testid="portal-sun" />
         <VisibilityPlot
           v-if="position"
