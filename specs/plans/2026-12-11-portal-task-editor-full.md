@@ -163,6 +163,13 @@ write down the shapes in this plan. No field is built from memory or from the JS
     per-call `timeoutMs`.
   - Unverified in 7b: a real portal's `merit_plot/` answer and speed (read from `merit_plot.py`, not run); whether the
     portal accepts the placeholder id `new` for a draft.
+  - **7c done:** `solar.ts` (portal's maths: tx/ty of a `HelioprojectiveTarget`, `mu`/`psi` of a
+    `HeliocentricPolarTarget` converted like pyobs-core; 960 arcsec radius is 450 px of the 1024 px image; the seven
+    SDO channels), `SunImage.vue` (closed until opened so nothing is fetched from NASA unasked; the image only, no
+    remote script; marker follows the draft; says when the target is outside the image). Shown on the task page and
+    the New task page for solar targets. The image loaded in the browser pane. No CSP is set in the repo.
+  - Unverified in 7c: the image inside the Capacitor app (a CSP or ATS rule could block `sdo.gsfc.nasa.gov`; none is
+    set in the repo); the polar conversion against a real `HeliocentricPolarTarget` (maths copied from the portal).
 - [ ] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
   IAG50's portals, including a user who is not a superuser and, if a site has `RESTRICTIONS_ENABLED`, a restricted
   user. Every step's writes tried once on a copy (inactive duplicate). These were still unchecked in the 2026-12-10

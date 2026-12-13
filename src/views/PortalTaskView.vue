@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import SunImage from '@/components/portal/SunImage.vue'
 import MeritPlot from '@/components/portal/MeritPlot.vue'
 import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
 import TaskObservations from '@/components/portal/TaskObservations.vue'
@@ -34,6 +35,7 @@ import {
 } from '@/features/portal/taskForm'
 import { shortClass } from '@/features/portal/targetForm'
 import { bodyOfTask } from '@/features/portal/meritPlot'
+import { solarOffsetOf } from '@/features/portal/solar'
 import { positionOf } from '@/features/portal/visibility'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
@@ -361,6 +363,7 @@ async function save(): Promise<void> {
 
 // Where the target is, for the visibility plot.
 const position = computed(() => positionOf(task.value?.target))
+const sun = computed(() => solarOffsetOf(task.value?.target))
 const short = (klass: string) => klass.split('.').pop() ?? klass
 const targetLine = computed(() => {
   const t = task.value?.target
@@ -452,6 +455,7 @@ const targetLine = computed(() => {
           {{ targetNotice.text }}
         </div>
 
+        <SunImage v-if="sun" :offset="sun" testid="portal-sun" />
         <VisibilityPlot
           v-if="position"
           :ra="position.ra"

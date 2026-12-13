@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
+import SunImage from '@/components/portal/SunImage.vue'
 import MeritPlot from '@/components/portal/MeritPlot.vue'
 import VisibilityPlot from '@/components/portal/VisibilityPlot.vue'
 import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
@@ -22,6 +23,7 @@ import {
 } from '@/features/portal/newTask'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { shortClass } from '@/features/portal/targetForm'
+import { solarOffsetOf } from '@/features/portal/solar'
 import { positionOf } from '@/features/portal/visibility'
 import { CODE_MAX, NAME_MAX } from '@/features/portal/taskForm'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
@@ -144,6 +146,7 @@ async function create(): Promise<void> {
 
 // Where the target is, for the visibility plot.
 const position = computed(() => positionOf(target.value))
+const sun = computed(() => solarOffsetOf(target.value))
 const noScripts = computed(() => !loading.value && !error.value && !scriptTree.value)
 </script>
 
@@ -220,6 +223,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           @draft="target = $event"
         />
+        <SunImage v-if="sun" :offset="sun" testid="new-sun" />
         <VisibilityPlot
           v-if="position"
           :ra="position.ra"
