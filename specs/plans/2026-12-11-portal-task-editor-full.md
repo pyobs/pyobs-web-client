@@ -179,10 +179,24 @@ write down the shapes in this plan. No field is built from memory or from the JS
     New task page for targets with RA and Dec. Simbad name lookup not done (optional).
   - Unverified in 7d: the image inside the Capacitor app (as 7c); `hips2fits` availability and rate limits under real
     use (CDS gives no guarantee).
-- [ ] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
+- [x] **8. Stability checks** (the definition of "stable" for the ADR). Real-device runs against MONET South's and
   IAG50's portals, including a user who is not a superuser and, if a site has `RESTRICTIONS_ENABLED`, a restricted
   user. Every step's writes tried once on a copy (inactive duplicate). These were still unchecked in the 2026-12-10
   plan.
+  - **Done 2026-12-13** on Tim's Motorola edge 50 neo (debug app `org.pyobs.app.dev`, signed in as `thusser`):
+    hub, task list, task page, real `observability/` and `merit_plot/` answers, CDS sky image inside the Capacitor
+    app, History and the archive link (opens the phone's browser), IAG50 list and task pages. Writes tried once on
+    an inactive duplicate on MONET South: duplicate, name/priority/duration, target (edit, replace, remove),
+    constraints, script, all persisted after reload.
+  - **Found and fixed:** date/time without seconds shown as raw JSON (`5369799`); the portal answers
+    `PATCH {target: null}` with the removed target, so `patchTarget` now hands back the task without it (`2ebdabd`).
+  - **Left open, not checked:** a non-superuser and a restricted account (only `thusser` was available; no site known
+    with `RESTRICTIONS_ENABLED`); cancel and its 409 wording (no pending observation); the Sun image (no solar
+    target); the History "check" button; the stale-target fix on the real portal; IAG50's script card shows "3
+    field(s) need attention" (cause not looked at; on MONET South the same message came from module names the portal
+    does not list). Android status bar overlaps the page top when scrolled (app-wide, older than this plan).
+  - The test task `zz-step8` on MONET South (project `exoplanets`, inactive) has to be deleted in the portal; the
+    app cannot delete.
 - [ ] **9. Move to the shared package in pyobs-portal.** Only after Tim's go-ahead, as in ADR 0005: package folder
   in pyobs-portal, Node stage in its Dockerfile, bundle on the task page, session + CSRF adapter, web client
   switches to the npm package, `frontend-tests/` rewritten, vanilla JS removed. Gets its own plan in pyobs-portal.
