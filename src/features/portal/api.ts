@@ -4,6 +4,7 @@ import type { ModuleRefs } from './schemaForm'
 import { parseRestrictions, type Restrictions } from './restrictions'
 import { parseMeritPlot, type MeritPlot } from './meritPlot'
 import { parseVisibility, type Visibility } from './visibility'
+import type { Site } from './night'
 import { parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
 import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
 
@@ -342,6 +343,56 @@ export function listObservations(
   if (options.page && options.page > 1) params.page = String(options.page)
   if (options.endAfter) params.end_after = options.endAfter
   return request(api, 'observations/', parseObservationPage, { params })
+}
+
+// All pages of a list, one after the other. The limit is only there to end at all.
+async function allPages<T>(read: (page: number) => Promise<TaskResult<{ items: T[]; more: boolean }>>): Promise<TaskResult<T[]>> {
+  const items: T[] = []
+  for (let page = 1; page <= 50; page++) {
+    const result = await read(page)
+    if (!result.ok) return result
+    items.push(...result.value.items)
+    if (!result.value.more) break
+  }
+  return { ok: true, value: items }
+}
+
+// The observations of all tasks between two times (ms), only in the given states.
+export function listObservationsBetween(api: PortalAdapter, states: string[], from: number, to: number): Promise<TaskResult<Observation[]>> {
+  const params = { state: states.join(','), end_after: new Date(from).toISOString(), start_before: new Date(to).toISOString() }
+  const parse = (raw: unknown) => {
+    const page = parseObservationPage(raw)
+    return page && { items: page.observations, more: page.hasNext }
+  }
+  return allPages((page) => request(api, 'observations/', parse, { params: page > 1 ? { ...params, page: String(page) } : params }))
+}
+
+// Name and project of every task, inactive ones too: they are in the history. Slow, the portal sends whole tasks.
+export type TaskName = { id: string; name: string; project: string }
+export function fetchTaskNames(api: PortalAdapter): Promise<TaskResult<TaskName[]>> {
+  const parse = (raw: unknown) => {
+    if (!isObject(raw) || !Array.isArray(raw.results)) return null
+    const items = (raw.results as unknown[]).flatMap((t): TaskName[] =>
+      isObject(t) && typeof t.id === 'string' && typeof t.project === 'string'
+        ? [{ id: t.id, name: typeof t.name === 'string' && t.name ? t.name : t.id, project: t.project }]
+        : [],
+    )
+    return { items, more: typeof raw.next === 'string' && raw.next !== '' }
+  }
+  return allPages((page) =>
+    request(api, 'tasks/', parse, { params: page > 1 ? { all: 'true', page: String(page) } : { all: 'true' }, timeoutMs: TASK_NAMES_TIMEOUT_MS }),
+  )
+}
+const TASK_NAMES_TIMEOUT_MS = 30_000
+
+// Where the telescope is, null in the value if the portal doesn't know.
+export function fetchSite(api: PortalAdapter): Promise<TaskResult<{ site: Site }>> {
+  return request(api, 'site/', (raw) => {
+    if (!isObject(raw)) return null
+    const { latitude, longitude } = raw
+    const known = typeof latitude === 'number' && typeof longitude === 'number' && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+    return { site: known ? { latitude, longitude } : null }
+  })
 }
 
 // Cancels a pending observation. The portal answers 409 (a `server` error with status 409) when it is no longer pending.

@@ -352,6 +352,15 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 - Keycloak-only sites (portal without XMPP, e.g. observers) must work too.
 - Playwright fixtures for all three: XMPP only, Keycloak only, both.
 
+## Schedule of a night
+
+`/portal/<site>/schedule`, app only: the portal dashboard's timeline, with time running down. Read-only, one night of one
+site. Details in `specs/plans/2026-12-24-portal-schedule-in-app.md`.
+
+- Observations are always asked for by state. A night has over a thousand canceled ones, each new plan cancels the last.
+- The scale is not even: short observations get one text line, long free time in daylight is folded.
+- "Tonight" moves on at sunrise like the portal's, with a hint while something of the last night still runs.
+
 ## Portal task editor
 
 - Today `taskeditor.js`, `schemaform.js`, `scriptbuilder.js`, about 2,800 lines of plain JS. All

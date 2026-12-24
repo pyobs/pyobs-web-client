@@ -132,6 +132,10 @@ function openTasks(): void {
   void router.push(`/portal/${encodeURIComponent(props.card.domain)}`)
 }
 
+function openSchedule(): void {
+  void router.push(`/portal/${encodeURIComponent(props.card.domain)}/schedule`)
+}
+
 // Connects with the site's most recently used XMPP login (the first one); the login screen takes the
 // saved password or asks for it.
 function connect(): void {
@@ -217,6 +221,15 @@ const message = computed(() => {
       <span class="text-muted small flex-grow-1">
         <template v-if="age && !message">updated {{ age }}</template>
       </span>
+      <button
+        v-if="card.hasPortal.value"
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        data-testid="hub-schedule"
+        @click.stop="openSchedule"
+      >
+        Schedule
+      </button>
       <button
         v-if="card.hasPortal.value"
         type="button"

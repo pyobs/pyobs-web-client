@@ -117,6 +117,13 @@ const router = createRouter({
       component: () => import('@/views/PortalTasksView.vue'),
       meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
+    // The schedule of a night (specs/plans/2026-12-24-portal-schedule-in-app.md).
+    {
+      path: '/portal/:domain/schedule',
+      name: 'portal-schedule',
+      component: () => import('@/views/PortalScheduleView.vue'),
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
     {
       path: '/portal/:domain/tasks/new',
       name: 'portal-new-task',
