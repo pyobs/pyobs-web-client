@@ -22,7 +22,8 @@ export type ModuleRow = {
   restartError: string
 }
 export type ActionResult = { success: boolean; output: string }
-export type LogPage = { lines: string[] }
+// `unreachable`: hosts whose lines are missing in a merged log, or whose search failed.
+export type LogPage = { lines: string[]; unreachable: { name: string; error: string }[] }
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -99,7 +100,8 @@ export function parseActionResult(raw: unknown): ActionResult | null {
 
 export function parseLogs(raw: unknown): LogPage | null {
   if (!isObject(raw) || !Array.isArray(raw.lines) || !raw.lines.every((l) => typeof l === 'string')) return null
-  return { lines: raw.lines as string[] }
+  const hosts = Array.isArray(raw.unreachable_hosts) ? raw.unreachable_hosts.filter(isObject) : []
+  return { lines: raw.lines as string[], unreachable: hosts.map((h) => ({ name: str(h.name), error: str(h.error) })) }
 }
 
 // `api` is the service's API root from pyobs.json, e.g. https://admin.example/api/
@@ -118,6 +120,7 @@ export const paths = {
   action: (module: string, action: 'start' | 'stop' | 'restart') =>
     `modules/${encodeURIComponent(module)}/${action}/`,
   logs: (module: string) => `modules/${encodeURIComponent(module)}/logs/`,
+  allLogs: 'logs/',
 }
 
 // The public part, no token: asks whether this is a web-admin the app can talk to.

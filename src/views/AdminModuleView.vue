@@ -7,6 +7,7 @@ import { useConfirmArm } from '@/composables/useConfirmArm'
 import { useAdmin } from '@/features/admin/useAdmin'
 import { formatUptime, statusColor } from '@/features/admin/format'
 import { mergeOlder, olderThan } from '@/features/admin/logLine'
+import { keepPosition } from '@/features/admin/logPanel'
 import { useFullLogLines } from '@/features/admin/useFullLogLines'
 
 // One module of a site's web-admin: status, start/stop/restart, logs.
@@ -74,7 +75,7 @@ async function loadLogs(older = false): Promise<void> {
   if (older) {
     const merged = mergeOlder(lines.value, result.lines)
     noMore.value = merged.end
-    lines.value = merged.lines
+    await keepPosition(panel.value, () => (lines.value = merged.lines))
     return
   }
   noMore.value = false
@@ -208,7 +209,7 @@ watch(
         <div
           ref="panel"
           class="rounded p-2"
-          style="background: #0b0c0e; max-height: 55vh; overflow: auto; font-family: monospace; font-size: 0.72rem"
+          style="background: #0b0c0e; max-height: 55vh; overflow: auto; overflow-anchor: none; font-family: monospace; font-size: 0.72rem"
         >
           <button
             v-if="lines.length > 0 && !noMore"

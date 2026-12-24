@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Admin, all logs: the logs of all modules on all hosts of a site in one list, with text and level filter, a choice of
+  modules and auto-refresh. "Logs" button on the module list. Needs web-admin 2.11.0.
+
 ### Changed
 
 - Admin, module logs: short lines. On a phone only time and message, with the day where it changes and a letter for
@@ -16,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Admin, module logs: "Load older lines" no longer repeats the oldest line, and says when there are no older ones.
+  The view stays at the line being read.
 
 ## [0.24.0] - 2026-12-13
 

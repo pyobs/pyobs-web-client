@@ -46,7 +46,11 @@ describe('contract validation', () => {
   it('checks actions and logs', () => {
     expect(api.parseActionResult({ success: true, output: 'ok' })).toEqual({ success: true, output: 'ok' })
     expect(api.parseActionResult({ output: 'ok' })).toBeNull()
-    expect(api.parseLogs({ lines: ['a'] })).toEqual({ lines: ['a'] })
+    expect(api.parseLogs({ lines: ['a'] })).toEqual({ lines: ['a'], unreachable: [] })
+    expect(api.parseLogs({ lines: [], unreachable_hosts: [{ name: 'cam', error: 'down' }, 7] })).toEqual({
+      lines: [],
+      unreachable: [{ name: 'cam', error: 'down' }],
+    })
     expect(api.parseLogs({ lines: [1] })).toBeNull()
   })
 
