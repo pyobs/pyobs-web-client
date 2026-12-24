@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   modules and auto-refresh. "Logs" button on the module list. Needs web-admin 2.11.0.
 - Portal, schedule: the observations of a night as a timeline that runs down, with twilight, the present time and other
   nights. A tap shows the details and leads to the task. "Schedule" button on the site card and the task list.
+- Webcams of a site on one screen, with refresh interval and button. A tap shows an image large, with zoom. The cameras
+  come from the site's `pyobs.json` (`webcam` services). "Webcams" on the site card and in the menu.
 
 ### Changed
 

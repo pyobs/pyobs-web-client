@@ -9,6 +9,7 @@ import { forgetLoginData } from '@/composables/useLoginCleanup'
 import { removeLinkedApps } from '@/composables/useLinkedApps'
 import { removeLogSelection } from '@/features/admin/logSelection'
 import { dropSiteCard } from '@/features/hub/useHub'
+import { removeWebcamChoice } from '@/features/webcams/webcams'
 
 // A saved site: its label, what its site file says (read-only) and removing it, with the XMPP logins
 // that belong to it (specs/design/xmpp-login-and-sites.md).
@@ -45,6 +46,7 @@ function remove() {
   removeLinkedApps(props.domain)
   dropSiteCard(props.domain)
   removeLogSelection(props.domain)
+  removeWebcamChoice(props.domain)
   for (const jid of gone) void forgetLoginData(jid)
   emit('back')
 }

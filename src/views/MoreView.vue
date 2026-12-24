@@ -6,6 +6,7 @@ import { useLinkedApps } from '@/composables/useLinkedApps'
 import AccountSection from '@/components/AccountSection.vue'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
 import { useHubEntry } from '@/features/hub/useHubSites'
+import { useWebcamEntry } from '@/features/webcams/useWebcamEntry'
 
 const { linkedApps } = useLinkedApps()
 // Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
@@ -24,6 +25,7 @@ const router = useRouter()
 const { jid, disconnect } = useXmpp()
 const { activeDomain: adminDomain } = useAdminEntry()
 const { visible: hubVisible } = useHubEntry()
+const { webcamDomain } = useWebcamEntry()
 
 function navigate(to: string) {
   router.push(to)
@@ -63,6 +65,11 @@ function handleLogout() {
       <a v-if="adminDomain" class="more-row" @click="navigate(`/admin/${adminDomain}`)">
         <i class="bi bi-hdd-network"></i>
         <span class="flex-grow-1">Admin</span>
+        <i class="bi bi-chevron-right text-secondary" style="font-size:0.8rem"></i>
+      </a>
+      <a v-if="webcamDomain" class="more-row" @click="navigate(`/webcams/${webcamDomain}`)">
+        <i class="bi bi-camera-video"></i>
+        <span class="flex-grow-1">Webcams</span>
         <i class="bi bi-chevron-right text-secondary" style="font-size:0.8rem"></i>
       </a>
       <a class="more-row" @click="navigate('/settings')">
