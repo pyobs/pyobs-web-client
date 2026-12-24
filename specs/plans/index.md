@@ -96,3 +96,5 @@ Implementation plans, checklist-style.
   the app (schema form, constraints and merits, scripts, restricted users, all targets, schedule), then the move
   to a shared package in pyobs-portal (ADR 0005). Replaces the 2026-12-10 reduced scope. **not started**, waiting
   for Tim's go-ahead per step
+- [2026-12-24-all-logs-in-app.md](2026-12-24-all-logs-in-app.md): web-admin's All Logs (all modules, all hosts) in the
+  app, and short log lines for phones, also on the module screen. Needs web-admin 2.11.0. **in progress** (C1, short lines, implemented)

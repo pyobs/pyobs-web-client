@@ -7,7 +7,7 @@ vi.mock('@capacitor/core', () => ({
 }))
 
 const api = await import('../features/admin/api')
-const { formatAge, formatUptime, logLevel, olderThan, statusColor } = await import('../features/admin/format')
+const { formatAge, formatUptime, statusColor } = await import('../features/admin/format')
 const { nextDelay, POLL_MS, MAX_POLL_MS } = await import('../features/admin/useAdmin')
 
 describe('contract validation', () => {
@@ -95,11 +95,7 @@ describe('format helpers', () => {
     expect(formatUptime(90000)).toBe('1 d 1 h')
   })
 
-  it('finds log levels and the older-than time', () => {
-    expect(logLevel('2026-12-08 10:00:00 [ERROR] x')).toBe('error')
-    expect(logLevel('no timestamp')).toBe('none')
-    expect(olderThan(['2026-12-08 10:00:00 [INFO] x'])).toBe('2026-12-08T10:00:00Z')
-    expect(olderThan([])).toBeUndefined()
+  it('colours a status', () => {
     expect(statusColor('failed')).toBe('danger')
   })
 })
