@@ -3,6 +3,8 @@
 
 export type Observation = {
   id: number
+  // The code of its task.
+  task: string
   start: number
   end: number
   state: string
@@ -39,6 +41,10 @@ export function safeUrl(value: unknown): string | null {
   }
 }
 
+// What the schedule of a night shows. Always asked for by state: a night has over a thousand canceled ones, each new
+// plan cancels the one before.
+export const NIGHT_STATES = ['completed', 'in_progress', 'pending', 'failed', 'aborted']
+
 export function parseObservation(raw: unknown): Observation | null {
   if (!isObject(raw)) return null
   const { id, start, end, state, target, priority } = raw
@@ -48,6 +54,7 @@ export function parseObservation(raw: unknown): Observation | null {
   if (!Number.isFinite(s) || !Number.isFinite(e)) return null
   return {
     id,
+    task: typeof raw.task === 'string' ? raw.task : '',
     start: s,
     end: e,
     state,

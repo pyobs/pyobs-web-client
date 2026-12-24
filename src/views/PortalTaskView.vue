@@ -37,6 +37,7 @@ import {
 import { shortClass } from '@/features/portal/targetForm'
 import { bodyOfTask } from '@/features/portal/meritPlot'
 import { solarOffsetOf } from '@/features/portal/solar'
+import { isDate } from '@/features/portal/night'
 import { positionOf } from '@/features/portal/visibility'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
@@ -48,6 +49,13 @@ const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
 const code = computed(() => String(route.params.task))
+// Opened from the schedule: back to the night it was in.
+const back = computed(() => {
+  const list = `/portal/${encodeURIComponent(domain.value)}`
+  const from = route.query.schedule
+  if (from === undefined) return list
+  return isDate(from) ? `${list}/schedule?night=${from}` : `${list}/schedule`
+})
 
 const task = ref<PortalTask | null>(null)
 const loading = ref(true)
@@ -383,7 +391,7 @@ const targetLine = computed(() => {
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <RouterLink :to="`/portal/${encodeURIComponent(domain)}`" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">
+        <RouterLink :to="back" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">
           Back
         </RouterLink>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ task?.name || code }}</h1>

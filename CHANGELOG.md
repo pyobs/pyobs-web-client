@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Admin, all logs: the logs of all modules on all hosts of a site in one list, with text and level filter, a choice of
   modules and auto-refresh. "Logs" button on the module list. Needs web-admin 2.11.0.
+- Portal, schedule: the observations of a night as a timeline that runs down, with twilight, the present time and other
+  nights. A tap shows the details and leads to the task. "Schedule" button on the site card and the task list.
 
 ### Changed
 
