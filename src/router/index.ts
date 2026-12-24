@@ -99,6 +99,12 @@ const router = createRouter({
       meta: { needs: ['keycloak'], standalone: true },
     },
     {
+      path: '/admin/:domain/logs',
+      name: 'admin-logs',
+      component: () => import('@/views/AdminLogsView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
+    {
       path: '/admin/:domain/:host/:module',
       name: 'admin-module',
       component: () => import('@/views/AdminModuleView.vue'),

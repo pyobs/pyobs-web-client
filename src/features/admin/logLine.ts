@@ -49,6 +49,18 @@ export function parseLogLine(raw: string): LogLine {
   }
 }
 
+// The level filter. A line without a time (part of a traceback) goes with the one before it, a level the app
+// doesn't know is shown.
+export function linesFromLevel(lines: string[], from: LogLevel | ''): string[] {
+  if (!from) return lines
+  let keep = true
+  return lines.filter((raw) => {
+    const { time, level } = parseLogLine(raw)
+    if (time) keep = level === 'none' || LEVELS.indexOf(level) >= LEVELS.indexOf(from)
+    return keep
+  })
+}
+
 // ── Rows of the panel
 
 export type LogRow =

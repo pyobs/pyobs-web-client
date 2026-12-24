@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { logRows, mergeOlder, mergeRefresh, olderThan, parseLogLine, refreshSince } from '../features/admin/logLine'
+import { linesFromLevel, logRows, mergeOlder, mergeRefresh, olderThan, parseLogLine, refreshSince } from '../features/admin/logLine'
 
 const at = (time: string, text = 'x') => `2026-12-24 ${time} [INFO] (camera) a.py:1 ${text}`
 
@@ -62,6 +62,15 @@ describe('parseLogLine', () => {
   it('shows what it does not know as it is', () => {
     expect(parseLogLine('  File "a.py", line 1')).toMatchObject({ time: '', level: 'none', message: '  File "a.py", line 1' })
     expect(parseLogLine('2026-12-24 14:02:11 [NOTICE] x')).toMatchObject({ level: 'none', message: 'x' })
+  })
+})
+
+describe('linesFromLevel', () => {
+  const lines = ['2026-12-24 10:00:00 [INFO] a', ' of a', '2026-12-24 10:00:01 [ERROR] b', ' of b', '2026-12-24 10:00:02 [NOTICE] c']
+
+  it('keeps a traceback with its error, and levels it does not know', () => {
+    expect(linesFromLevel(lines, 'warning')).toEqual(lines.slice(2))
+    expect(linesFromLevel(lines, '')).toEqual(lines)
   })
 })
 

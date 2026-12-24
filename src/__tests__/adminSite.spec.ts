@@ -14,7 +14,7 @@ vi.mock('@/features/admin/api', async (original) => ({
   fetchAppInfo,
 }))
 
-const { checkAdmin, isAdminAvailable, adminApi, resetAdminChecks, RECHECK_MS } = await import('../features/admin/useAdminSite')
+const { checkAdmin, hasAdminFeature, isAdminAvailable, adminApi, resetAdminChecks, RECHECK_MS } = await import('../features/admin/useAdminSite')
 
 const DOMAIN = 'iag50srv.astro.physik.uni-goettingen.de'
 const API = `https://admin.${DOMAIN}/api/`
@@ -32,6 +32,15 @@ describe('admin capability detection', () => {
     await checkAdmin(DOMAIN)
     expect(isAdminAvailable(DOMAIN)).toBe(true)
     expect(adminApi(DOMAIN)).toBe(API)
+  })
+
+  it('knows what the server can do', async () => {
+    sites[DOMAIN] = { site: { services: [{ type: 'admin', url: API, api: API }] } }
+    expect(hasAdminFeature(DOMAIN, 'all_logs')).toBe(false)
+    fetchAppInfo.mockResolvedValue({ apiVersion: 1, bearer: true, features: ['logs', 'all_logs'] })
+    await checkAdmin(DOMAIN)
+    expect(hasAdminFeature(DOMAIN, 'all_logs')).toBe(true)
+    expect(hasAdminFeature(DOMAIN, 'state')).toBe(false)
   })
 
   it('is not available without an admin service or api, and asks nobody', async () => {

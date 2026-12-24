@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import { useSites } from '@/composables/useSites'
 import { useAdmin } from '@/features/admin/useAdmin'
+import { hasAdminFeature } from '@/features/admin/useAdminSite'
 import { formatAge, statusColor } from '@/features/admin/format'
 
 // The modules of a site's web-admin, all its hosts. Needs a Keycloak login, not XMPP.
@@ -45,6 +46,13 @@ function open(host: string, module: string): void {
       <div class="d-flex align-items-center gap-2 mb-3">
         <RouterLink to="/" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">Back</RouterLink>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Admin · {{ siteName }}</h1>
+        <RouterLink
+          v-if="hasAdminFeature(domain, 'all_logs')"
+          :to="`/admin/${encodeURIComponent(domain)}/logs`"
+          class="btn btn-outline-secondary btn-sm"
+          style="min-height: 36px"
+          >Logs</RouterLink
+        >
         <button
           type="button"
           class="btn btn-outline-secondary btn-sm"

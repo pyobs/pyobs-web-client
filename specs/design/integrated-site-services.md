@@ -16,7 +16,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 
 - One codebase (this repo) for the web app and the phone app, with web-admin and portal features in
   it.
-- On the phone, from web-admin: module status, start/stop/restart, logs. Config editing, ACL, git,
+- On the phone, from web-admin: module status, start/stop/restart, logs (per module and all merged, see
+  `../plans/2026-12-24-all-logs-in-app.md`). Config editing, ACL, git,
   packages and XMPP users stay desktop-only in web-admin's own UI.
 - From the portal: tasks, observations, and the task editor.
 - Logging into the portal or web-admin must not require an XMPP login. Both logins can be combined.
