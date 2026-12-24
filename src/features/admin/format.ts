@@ -57,27 +57,3 @@ export function statusColor(status: string): 'success' | 'warning' | 'secondary'
   if (status === 'stopped') return 'secondary'
   return 'danger'
 }
-
-export type LogLevel = 'debug' | 'info' | 'warning' | 'error' | 'critical' | 'none'
-
-// Log lines look like `2026-12-08 10:00:00 [INFO] message`.
-export function logLevel(line: string): LogLevel {
-  const match = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:[.,]\d+)? \[(\w+)\]/.exec(line)
-  const level = match?.[1]?.toLowerCase()
-  switch (level) {
-    case 'debug':
-    case 'info':
-    case 'warning':
-    case 'error':
-    case 'critical':
-      return level
-    default:
-      return 'none'
-  }
-}
-
-// The `before` parameter for "older lines": the first line's own time (the server logs in UTC).
-export function olderThan(lines: string[]): string | undefined {
-  const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})/.exec(lines[0] ?? '')
-  return match ? `${match[1]}T${match[2]}Z` : undefined
-}

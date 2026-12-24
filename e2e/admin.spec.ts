@@ -169,3 +169,61 @@ test('no admin entry for a site without an admin service', async ({ page }) => {
   await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
   await expect(page.getByTitle('Admin')).toHaveCount(0)
 })
+
+const LOG_LINES = [
+  '2026-12-23 23:59:58 [INFO] (telescope) telescope.py:88 Tracking started.',
+  '2026-12-24 14:02:11 [DEBUG] (telescope) telescope.py:112 Reading encoders.',
+  '2026-12-24 14:02:12 [INFO] (telescope) fits.py:412 Writing image to /cache/pyobs-20261224-0042-' + 'x'.repeat(300) + '.fits',
+  '2026-12-24 14:02:14 [WARNING] (telescope) guiding.py:51 Tracking error 1.8 arcsec',
+  '2026-12-24 14:02:15 [ERROR] (telescope) module.py:301 Move failed\nTraceback (most recent call last):\n  File "/opt/pyobs/telescope.py", line 12, in move\n    await self._slew()\nTimeoutError: no answer',
+]
+
+async function mockLogs(page: Page) {
+  await page.route(`${API}modules/telescope/logs/**`, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    // web-admin's `before` includes its second.
+    const older = new URL(route.request().url()).searchParams.has('before')
+    return route.fulfill({ headers: CORS, json: { lines: older ? LOG_LINES.slice(0, 1) : LOG_LINES } })
+  })
+}
+
+test('log lines are short on a phone and open with a tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await seed(page)
+  await mockBackend(page)
+  await mockLogs(page)
+  await page.goto(`/admin/${DOMAIN}/iag50srv/telescope`)
+
+  await expect(page.getByText('24 Dec 2026, UTC')).toBeVisible({ timeout: 15000 })
+  const warning = page.getByTestId('log-line').filter({ hasText: 'Tracking error' })
+  await expect(warning).toContainText('14:02:14')
+  await expect(warning).toContainText('W')
+  await expect(page.getByText('guiding.py:51')).toHaveCount(0)
+
+  // A long path makes neither the page nor the log wider, and takes three lines at most.
+  const long = page.getByTestId('log-line').filter({ hasText: 'Writing image' })
+  expect((await long.boundingBox())!.height).toBeLessThan(65)
+  expect(await long.evaluate((el) => el.parentElement!.scrollWidth <= el.parentElement!.clientWidth)).toBe(true)
+
+  await warning.click()
+  await expect(page.getByTestId('log-opened')).toContainText('[WARNING] (telescope) guiding.py:51')
+  await warning.click()
+  await expect(page.getByTestId('log-opened')).toHaveCount(0)
+
+  await page.getByLabel('Full lines').check()
+  await expect(page.getByText('guiding.py:51')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Full lines')).toBeChecked({ timeout: 15000 })
+})
+
+test('older lines do not repeat the oldest one', async ({ page }) => {
+  await seed(page)
+  await mockBackend(page)
+  await mockLogs(page)
+  await page.goto(`/admin/${DOMAIN}/iag50srv/telescope`)
+  await page.getByRole('button', { name: 'Load older lines' }).click({ timeout: 15000 })
+  await expect(page.getByText('No older lines available.')).toBeVisible()
+  await expect(page.getByText('Tracking started.')).toHaveCount(1)
+  // The desktop has room for the source.
+  await expect(page.getByText('guiding.py:51')).toBeVisible()
+})

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Admin, module logs: short lines. On a phone only time and message, with the day where it changes and a letter for
+  warnings and errors; a tap shows the original line. "Full lines" (was "Wrap") shows all original lines and is
+  remembered.
+
+### Fixed
+
+- Admin, module logs: "Load older lines" no longer repeats the oldest line, and says when there are no older ones.
+
 ## [0.24.0] - 2026-12-13
 
 ### Added
