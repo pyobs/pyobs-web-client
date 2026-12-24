@@ -90,7 +90,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
     "services": [
       { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
-      { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" }
+      { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
+      { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 }
     ]
   }
   ```
@@ -351,6 +352,12 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
   just hides its features.
 - Keycloak-only sites (portal without XMPP, e.g. observers) must work too.
 - Playwright fixtures for all three: XMPP only, Keycloak only, both.
+
+## Webcams
+
+`/webcams/<site>`, app and web, no login: one image per `webcam` service of the site file, there can be several. `name` and
+`interval` (seconds, how often a new image is worth asking for, default 30) are optional. The images are public addresses
+that give one image per request; no token is ever sent to them. Details in `specs/plans/2026-12-24-webcams-in-app.md`.
 
 ## Schedule of a night
 

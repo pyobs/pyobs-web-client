@@ -110,6 +110,13 @@ const router = createRouter({
       component: () => import('@/views/AdminModuleView.vue'),
       meta: { needs: ['keycloak'], standalone: true },
     },
+    // The webcams of a site (specs/plans/2026-12-24-webcams-in-app.md): public, no login.
+    {
+      path: '/webcams/:domain',
+      name: 'webcams',
+      component: () => import('@/views/WebcamsView.vue'),
+      meta: { standalone: true },
+    },
     // The portal's tasks (specs/plans/2026-12-10-portal-task-editor-mobile.md): a Keycloak login, app only.
     {
       path: '/portal/:domain',

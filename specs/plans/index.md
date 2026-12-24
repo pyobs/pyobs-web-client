@@ -100,3 +100,5 @@ Implementation plans, checklist-style.
   app, and short log lines for phones, also on the module screen. Needs web-admin 2.11.0. **implemented**, not released
 - [2026-12-24-portal-schedule-in-app.md](2026-12-24-portal-schedule-in-app.md): the schedule of a night from the portal's
   dashboard in the app, as a timeline running down. App only, no portal change. **implemented**, not released
+- [2026-12-24-webcams-in-app.md](2026-12-24-webcams-in-app.md): the webcams of a site on one screen, with refresh
+  interval and button. Cameras come from the site file. App and web. **implemented**, not released
