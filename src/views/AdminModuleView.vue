@@ -2,9 +2,13 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
+import LogLines from '@/components/admin/LogLines.vue'
 import { useConfirmArm } from '@/composables/useConfirmArm'
 import { useAdmin } from '@/features/admin/useAdmin'
-import { formatUptime, logLevel, olderThan, statusColor } from '@/features/admin/format'
+import { formatUptime, statusColor } from '@/features/admin/format'
+import { mergeOlder, olderThan } from '@/features/admin/logLine'
+import { keepPosition } from '@/features/admin/logPanel'
+import { useFullLogLines } from '@/features/admin/useFullLogLines'
 
 // One module of a site's web-admin: status, start/stop/restart, logs.
 const route = useRoute()
@@ -52,7 +56,7 @@ function tap(action: 'stop' | 'restart'): void {
 // ── Logs
 const lines = ref<string[]>([])
 const filter = ref('')
-const wrap = ref(false)
+const fullLines = useFullLogLines()
 const logError = ref('')
 const loadingLogs = ref(false)
 const noMore = ref(false)
@@ -69,8 +73,9 @@ async function loadLogs(older = false): Promise<void> {
     return
   }
   if (older) {
-    noMore.value = result.lines.length === 0
-    lines.value = [...result.lines, ...lines.value]
+    const merged = mergeOlder(lines.value, result.lines)
+    noMore.value = merged.end
+    await keepPosition(panel.value, () => (lines.value = merged.lines))
     return
   }
   noMore.value = false
@@ -87,15 +92,6 @@ watch(
   },
   { immediate: true },
 )
-
-const LEVEL_CLASS: Record<string, string> = {
-  debug: 'text-secondary',
-  info: 'text-light',
-  warning: 'text-warning',
-  error: 'text-danger',
-  critical: 'text-danger fw-bold',
-  none: 'text-light',
-}
 </script>
 
 <template>
@@ -193,8 +189,8 @@ const LEVEL_CLASS: Record<string, string> = {
         <div class="d-flex align-items-center gap-2 mt-3 mb-2">
           <h2 class="h6 mb-0 flex-grow-1">Logs</h2>
           <div class="form-check form-switch mb-0">
-            <input id="wrap" v-model="wrap" class="form-check-input" type="checkbox" />
-            <label class="form-check-label small text-muted" for="wrap">Wrap</label>
+            <input id="full-lines" v-model="fullLines" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small text-muted" for="full-lines">Full lines</label>
           </div>
         </div>
         <form class="d-flex gap-2 mb-2" @submit.prevent="loadLogs()">
@@ -213,7 +209,7 @@ const LEVEL_CLASS: Record<string, string> = {
         <div
           ref="panel"
           class="rounded p-2"
-          style="background: #0b0c0e; max-height: 55vh; overflow: auto; font-family: monospace; font-size: 0.72rem"
+          style="background: #0b0c0e; max-height: 55vh; overflow: auto; overflow-anchor: none; font-family: monospace; font-size: 0.72rem"
         >
           <button
             v-if="lines.length > 0 && !noMore"
@@ -224,14 +220,8 @@ const LEVEL_CLASS: Record<string, string> = {
           >
             Load older lines
           </button>
-          <div
-            v-for="(line, index) in lines"
-            :key="index"
-            :class="LEVEL_CLASS[logLevel(line)]"
-            :style="wrap ? 'white-space: pre-wrap; word-break: break-word' : 'white-space: pre'"
-          >
-            {{ line }}
-          </div>
+          <div v-else-if="lines.length > 0" class="text-muted mb-2">No older lines available.</div>
+          <LogLines :lines="lines" :full="fullLines" />
           <div v-if="lines.length === 0 && !loadingLogs" class="text-muted">No lines.</div>
           <div v-if="loadingLogs" class="text-muted">Loading…</div>
         </div>

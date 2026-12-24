@@ -98,6 +98,20 @@ describe('parseSiteInfo', () => {
     expect(result.warnings).toHaveLength(1)
   })
 
+  it('reads several webcams with name and interval, and drops what does not fit', () => {
+    const cam = { type: 'webcam', name: 'Inside', url: 'https://site.example/webcams/inside', interval: 30 }
+    const services = [
+      cam,
+      { ...cam, name: 5, interval: '30' },
+      { ...cam, interval: 0 },
+      { ...cam, url: 'https://elsewhere.example/cam' },
+      { ...cam, url: 'http://site.example/cam' },
+    ]
+    const result = parse({ ...file, services })
+    expect(result.site?.services).toEqual([cam, { type: 'webcam', url: cam.url }, { type: 'webcam', url: cam.url, name: 'Inside' }])
+    expect(result.warnings).toHaveLength(2)
+  })
+
   it('drops services that are not https on this domain', () => {
     const result = parse({
       ...file,

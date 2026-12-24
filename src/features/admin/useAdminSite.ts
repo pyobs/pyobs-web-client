@@ -12,6 +12,7 @@ import { API_VERSION, fetchAppInfo } from '@/features/admin/api'
 type Availability = 'checking' | 'available' | 'unavailable'
 
 const state = ref<Record<string, Availability>>({})
+const features = ref<Record<string, string[]>>({})
 const apis = new Map<string, string>()
 const checks = new Map<string, Promise<void>>()
 // A site that didn't answer (offline, restarting) is asked again after a while.
@@ -42,7 +43,10 @@ export function checkAdmin(domain: string, options: { force?: boolean } = {}): P
       const api = siteAdminApi(key)
       const info = api ? await fetchAppInfo(api) : null
       const ok = api !== null && info !== null && info.apiVersion === API_VERSION && info.bearer
-      if (ok) apis.set(key, api)
+      if (ok) {
+        apis.set(key, api)
+        features.value = { ...features.value, [key]: info.features }
+      }
       checkedAt.set(key, Date.now())
       state.value = { ...state.value, [key]: ok ? 'available' : 'unavailable' }
     })
@@ -53,6 +57,7 @@ export function checkAdmin(domain: string, options: { force?: boolean } = {}): P
 // For tests and for a new site file.
 export function resetAdminChecks(): void {
   state.value = {}
+  features.value = {}
   apis.clear()
   checks.clear()
   checkedAt.clear()
@@ -60,6 +65,11 @@ export function resetAdminChecks(): void {
 
 export function adminApi(domain: string): string | null {
   return apis.get(domain.toLowerCase()) ?? null
+}
+
+// What the site's web-admin says it can do, e.g. `all_logs` (web-admin >= 2.11.0).
+export function hasAdminFeature(domain: string, feature: string): boolean {
+  return features.value[domain.toLowerCase()]?.includes(feature) ?? false
 }
 
 export function isAdminAvailable(domain: string): boolean {

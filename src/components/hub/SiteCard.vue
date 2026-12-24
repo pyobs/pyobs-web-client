@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useSiteList } from '@/composables/useSiteList'
 import { formatAge } from '@/features/admin/format'
 import { isRunning } from '@/features/hub/portalApi'
+import { hasWebcams } from '@/features/webcams/useWebcamEntry'
 import { roofStatus, type RoofStatus } from '@/features/hub/roofApi'
 import type { SiteCard } from '@/features/hub/useHub'
 import type { SiteInfo } from '@/utils/siteInfo'
@@ -132,6 +133,15 @@ function openTasks(): void {
   void router.push(`/portal/${encodeURIComponent(props.card.domain)}`)
 }
 
+function openSchedule(): void {
+  void router.push(`/portal/${encodeURIComponent(props.card.domain)}/schedule`)
+}
+
+const webcams = computed(() => hasWebcams(props.card.domain))
+function openWebcams(): void {
+  void router.push(`/webcams/${encodeURIComponent(props.card.domain)}`)
+}
+
 // Connects with the site's most recently used XMPP login (the first one); the login screen takes the
 // saved password or asks for it.
 function connect(): void {
@@ -213,10 +223,17 @@ const message = computed(() => {
       <i class="bi bi-house-door me-1 text-secondary"></i>{{ roof.text }}
     </p>
 
-    <div class="d-flex align-items-center gap-2 mt-auto pt-1">
-      <span class="text-muted small flex-grow-1">
-        <template v-if="age && !message">updated {{ age }}</template>
-      </span>
+    <div v-if="age && !message" class="text-muted small mt-auto pt-1">updated {{ age }}</div>
+    <div class="d-flex flex-wrap justify-content-end gap-2" :class="{ 'mt-auto pt-1': !age || message }">
+      <button
+        v-if="card.hasPortal.value"
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        data-testid="hub-schedule"
+        @click.stop="openSchedule"
+      >
+        Schedule
+      </button>
       <button
         v-if="card.hasPortal.value"
         type="button"
@@ -225,6 +242,9 @@ const message = computed(() => {
         @click.stop="openTasks"
       >
         Tasks
+      </button>
+      <button v-if="webcams" type="button" class="btn btn-outline-secondary btn-sm" data-testid="hub-webcams" @click.stop="openWebcams">
+        Webcams
       </button>
       <button v-if="canConnect" type="button" class="btn btn-outline-secondary btn-sm" @click.stop="connect">
         Connect

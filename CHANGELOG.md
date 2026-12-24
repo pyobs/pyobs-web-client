@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
+### Added
+
+- Admin, all logs: the logs of all modules on all hosts of a site in one list, with text and level filter, a choice of
+  modules and auto-refresh. "Logs" button on the module list. Needs web-admin 2.11.0.
+- Portal, schedule: the observations of a night as a timeline that runs down, with twilight, the present time and other
+  nights. A tap shows the details and leads to the task. "Schedule" button on the site card and the task list.
+- Webcams of a site on one screen, with refresh interval and button. A tap shows an image large, with zoom. The cameras
+  come from the site's `pyobs.json` (`webcam` services). "Webcams" on the site card and in the menu.
+
+### Changed
+
+- Admin, module logs: short lines. On a phone only time and message, with the day where it changes and a letter for
+  warnings and errors; a tap shows the original line. "Full lines" (was "Wrap") shows all original lines and is
+  remembered.
+
+### Fixed
+
+- Admin, module logs: "Load older lines" no longer repeats the oldest line, and says when there are no older ones.
+  The view stays at the line being read.
+
 ## [0.24.0] - 2026-12-13
 
 ### Added

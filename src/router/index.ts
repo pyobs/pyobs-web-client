@@ -99,16 +99,36 @@ const router = createRouter({
       meta: { needs: ['keycloak'], standalone: true },
     },
     {
+      path: '/admin/:domain/logs',
+      name: 'admin-logs',
+      component: () => import('@/views/AdminLogsView.vue'),
+      meta: { needs: ['keycloak'], standalone: true },
+    },
+    {
       path: '/admin/:domain/:host/:module',
       name: 'admin-module',
       component: () => import('@/views/AdminModuleView.vue'),
       meta: { needs: ['keycloak'], standalone: true },
+    },
+    // The webcams of a site (specs/plans/2026-12-24-webcams-in-app.md): public, no login.
+    {
+      path: '/webcams/:domain',
+      name: 'webcams',
+      component: () => import('@/views/WebcamsView.vue'),
+      meta: { standalone: true },
     },
     // The portal's tasks (specs/plans/2026-12-10-portal-task-editor-mobile.md): a Keycloak login, app only.
     {
       path: '/portal/:domain',
       name: 'portal-tasks',
       component: () => import('@/views/PortalTasksView.vue'),
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
+    // The schedule of a night (specs/plans/2026-12-24-portal-schedule-in-app.md).
+    {
+      path: '/portal/:domain/schedule',
+      name: 'portal-schedule',
+      component: () => import('@/views/PortalScheduleView.vue'),
       meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
     {

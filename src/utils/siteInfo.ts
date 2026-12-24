@@ -10,7 +10,8 @@ import { isLocalDomain, localStackPort } from '@/utils/localStack'
 // to be on the site's own domain or below it. Its `keycloak` block only proposes a login server, which
 // the user has to confirm; where tokens go is never decided here (utils/loginServer.ts).
 
-export type SiteService = { type: string; url: string; api?: string; schema?: string }
+// `name` and `interval` (seconds) are for webcams, a site can have several.
+export type SiteService = { type: string; url: string; api?: string; schema?: string; name?: string; interval?: number }
 
 export type SiteLocation = { latitude: number; longitude: number; timezone: string }
 
@@ -118,7 +119,11 @@ export function parseSiteInfo(
     }
     const api = onDomain(entry.api, 'https:', host)
     const schema = onDomain(entry.schema, 'https:', host)
-    site.services.push({ type, url, ...(api ? { api } : {}), ...(schema ? { schema } : {}) })
+    const label = text(entry.name)
+    const interval = typeof entry.interval === 'number' && Number.isFinite(entry.interval) && entry.interval > 0 ? entry.interval : undefined
+    site.services.push({
+      type, url, ...(api ? { api } : {}), ...(schema ? { schema } : {}), ...(label ? { name: label } : {}), ...(interval ? { interval } : {}),
+    })
   }
 
   return { site, warnings }

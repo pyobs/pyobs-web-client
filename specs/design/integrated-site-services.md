@@ -16,7 +16,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 
 - One codebase (this repo) for the web app and the phone app, with web-admin and portal features in
   it.
-- On the phone, from web-admin: module status, start/stop/restart, logs. Config editing, ACL, git,
+- On the phone, from web-admin: module status, start/stop/restart, logs (per module and all merged, see
+  `../plans/2026-12-24-all-logs-in-app.md`). Config editing, ACL, git,
   packages and XMPP users stay desktop-only in web-admin's own UI.
 - From the portal: tasks, observations, and the task editor.
 - Logging into the portal or web-admin must not require an XMPP login. Both logins can be combined.
@@ -89,7 +90,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
     "services": [
       { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
-      { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" }
+      { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
+      { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 }
     ]
   }
   ```
@@ -350,6 +352,21 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
   just hides its features.
 - Keycloak-only sites (portal without XMPP, e.g. observers) must work too.
 - Playwright fixtures for all three: XMPP only, Keycloak only, both.
+
+## Webcams
+
+`/webcams/<site>`, app and web, no login: one image per `webcam` service of the site file, there can be several. `name` and
+`interval` (seconds, how often a new image is worth asking for, default 30) are optional. The images are public addresses
+that give one image per request; no token is ever sent to them. Details in `specs/plans/2026-12-24-webcams-in-app.md`.
+
+## Schedule of a night
+
+`/portal/<site>/schedule`, app only: the portal dashboard's timeline, with time running down. Read-only, one night of one
+site. Details in `specs/plans/2026-12-24-portal-schedule-in-app.md`.
+
+- Observations are always asked for by state. A night has over a thousand canceled ones, each new plan cancels the last.
+- The scale is not even: short observations get one text line, long free time in daylight is folded.
+- "Tonight" moves on at sunrise like the portal's, with a hint while something of the last night still runs.
 
 ## Portal task editor
 

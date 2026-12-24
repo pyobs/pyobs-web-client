@@ -56,25 +56,61 @@ const TARGET_SCHEMAS = {
   DynamicTarget: { properties: { name: { type: 'string', title: 'Name' }, picker: { $ref: '#/$defs/Picker' } } },
 }
 
+// What the portal has around now for the schedule: M31 running, focus runs before and after, one in the night before.
+const scheduleStates: string[] = []
+// Further completed focus runs: [minutes from now, minutes long].
+const extraRows: [number, number][] = []
+function scheduleRows(now: number) {
+  const row = (id: number, task: string, state: string, from: number, minutes: number) => ({
+    id, task, state, start: new Date(now + from * 60_000).toISOString(), end: new Date(now + (from + minutes) * 60_000).toISOString(),
+    target: { name: task }, priority: 1.5, archive_url: null,
+  })
+  return [
+    row(90, 'M33', 'completed', -24 * 60, 30),
+    ...[-90, -72, -54, -36].map((m, i) => row(10 + i, 'FOCUS', 'completed', m, 2.4)),
+    row(20, 'M33', 'failed', -30, 5),
+    row(1, 'M31', 'in_progress', -10, 40),
+    ...[31, 49, 67].map((m, i) => row(30 + i, 'FOCUS', 'pending', m, 3.4)),
+    row(40, 'M33', 'pending', 75, 60),
+    ...extraRows.map(([m, d], i) => row(200 + i, 'FOCUS', 'completed', m, d)),
+  ]
+}
+
 // The bodies of the PATCH requests the portal mock received.
 const patches: Record<string, unknown>[] = []
 const posts: Record<string, unknown>[] = []
 const created = new Set<string>()
 
-async function mockPortal(page: Page, status = 200) {
+async function mockPortal(page: Page, status = 200, now = Date.now()) {
   patches.length = 0
   posts.length = 0
   created.clear()
-  const now = Date.now()
+  scheduleStates.length = 0
+  extraRows.length = 0
   const obs = (id: number, task: string, state: string, start: number, end: number) => ({ id, task, state, start: new Date(start).toISOString(), end: new Date(end).toISOString() })
   await page.route(`${IAG_PORTAL}**`, (route: Route) => {
     const request = route.request()
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
     if (status !== 200) return route.fulfill({ status, headers: CORS, json: { detail: 'no' } })
     const url = new URL(request.url())
+    if (url.pathname.endsWith('/site/')) return route.fulfill({ headers: CORS, json: { latitude: 51.56, longitude: 9.94, elevation: 200 } })
+    if (url.pathname.endsWith('/me/')) return route.fulfill({ headers: CORS, json: { username: 'tim', is_superuser: true } })
+    if (request.method() === 'GET' && url.pathname.endsWith('/api/projects/')) {
+      return route.fulfill({ headers: CORS, json: { count: 1, next: null, results: [{ code: 'galaxies', name: 'Galaxies', users: ['tim'], public: false }] } })
+    }
     if (url.pathname.endsWith('/observations/')) {
       const state = url.searchParams.get('state')
+      // The schedule asks for a time range, in the states it shows.
+      if (url.searchParams.has('start_before') && state?.includes('completed')) {
+        scheduleStates.push(state)
+        const from = Date.parse(url.searchParams.get('end_after')!)
+        const to = Date.parse(url.searchParams.get('start_before')!)
+        const all = scheduleRows(now).filter((o) => Date.parse(o.end) >= from && Date.parse(o.start) <= to)
+        return route.fulfill({ headers: CORS, json: { count: all.length, next: null, results: all } })
+      }
       // An old observation the portal never closed comes first, as it orders by start: the hub must skip it.
+      const rest = url.searchParams.has('start_before') && state === 'pending,in_progress'
+      if (rest) return route.fulfill({ headers: CORS, json: { count: 1, next: null, results: [scheduleRows(now).find((o) => o.id === 1)] } })
       const stuck = obs(2, 'STALE', 'in_progress', now - 150 * 86_400_000, now - 150 * 86_400_000 + 600_000)
       const results = state === 'in_progress' ? [stuck, obs(1, 'M31', 'in_progress', now - 600_000, now + 600_000)] : []
       return route.fulfill({ headers: CORS, json: { count: results.length, results } })
@@ -116,6 +152,9 @@ async function mockPortal(page: Page, status = 200) {
     return route.fulfill({ status: 404, headers: CORS, json: {} })
   })
 }
+
+// The portal with its observations around a given time, on top of the one of `mockSites`.
+const mockPortalAt = (page: Page, now: number) => mockPortal(page, 200, now)
 
 // The weather API needs no login: the requests are collected so the test can check that no token went along.
 const weatherAuth: (string | undefined)[] = []
@@ -543,4 +582,111 @@ test('a copy without a readable answer is looked up before anything is said', as
   await page.getByLabel('New code').fill('LOST')
   await page.getByTestId('portal-copy-save').click()
   await expect(page.getByTestId('portal-copy-notice')).toContainText('was not created')
+})
+
+// 24 December, 01:22 UTC, in the middle of a night. The clock runs on from there.
+const SCHEDULE_NOW = new Date('2026-12-24T01:22:00Z')
+
+test('the schedule opens at the present, and a tap leads to the task and back', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.clock.install({ time: SCHEDULE_NOW })
+  await seed(page)
+  await mockSites(page)
+  await mockPortalAt(page, SCHEDULE_NOW.getTime())
+  await page.goto('/hub')
+  await card(page, IAG).getByTestId('hub-schedule').click()
+  await expect(page.getByTestId('schedule-night')).toContainText('Tonight, 23 Dec 2026')
+  await expect(page.getByTestId('schedule-now')).toBeInViewport()
+  const running = page.getByTestId('schedule-obs-1')
+  await expect(running).toContainText('Andromeda')
+  await expect(running).toContainText('running')
+  await expect(page.getByTestId('schedule-obs-20')).toContainText('failed')
+  // canceled ones are never asked for
+  expect(scheduleStates.length).toBeGreaterThan(0)
+  expect(scheduleStates.every((s) => !s.includes('canceled'))).toBe(true)
+  // nothing sticks out sideways
+  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+
+  await running.click()
+  const panel = page.getByTestId('schedule-panel')
+  await expect(panel).toContainText('01:12 to 01:52 UTC, 40 min')
+  await expect(panel).toContainText('M31 · Galaxies')
+  await expect(running).toBeInViewport()
+  await panel.getByRole('button', { name: 'Previous observation' }).click()
+  await expect(panel).toContainText('Triangulum')
+  await panel.getByRole('button', { name: 'Next observation' }).click()
+  await panel.getByTestId('schedule-open-task').click()
+  await expect(page.getByTestId('portal-task')).toContainText('galaxies')
+  await page.getByRole('link', { name: 'Back' }).click()
+  await expect(page.getByTestId('schedule-now')).toBeVisible()
+})
+
+test('the schedule shows another night, keeps it when coming back, and returns to tonight', async ({ page }) => {
+  await page.clock.install({ time: SCHEDULE_NOW })
+  await seed(page)
+  await mockSites(page)
+  await mockPortalAt(page, SCHEDULE_NOW.getTime())
+  await page.goto(`/portal/${IAG}/schedule`)
+  await expect(page.getByTestId('schedule-obs-1')).toBeVisible()
+  await page.getByRole('button', { name: 'Previous night' }).click()
+  await expect(page.getByTestId('schedule-night')).toContainText('Night of 22 Dec 2026')
+  await expect(page).toHaveURL(/night=2026-12-22/)
+  await expect(page.getByTestId('schedule-now')).toHaveCount(0)
+  await page.getByTestId('schedule-obs-90').click()
+  await page.getByTestId('schedule-open-task').click()
+  // the schedule has a Back of its own
+  await expect(page).toHaveURL(/tasks\/M33/)
+  await expect(page.getByTestId('schedule-night')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back' }).click()
+  await expect(page.getByTestId('schedule-night')).toContainText('Night of 22 Dec 2026')
+  await page.getByRole('button', { name: 'Previous night' }).click()
+  await expect(page.getByTestId('schedule-empty')).toBeVisible()
+  await page.getByTestId('schedule-tonight').click()
+  await expect(page.getByTestId('schedule-obs-1')).toBeVisible()
+  await expect(page).toHaveURL(/schedule$/)
+})
+
+test('a refresh of the schedule does not move what is being read', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 })
+  await page.clock.install({ time: SCHEDULE_NOW })
+  await seed(page)
+  await mockSites(page)
+  await mockPortalAt(page, SCHEDULE_NOW.getTime())
+  await page.goto(`/portal/${IAG}/schedule`)
+  const last = page.getByTestId('schedule-obs-40')
+  await expect(last).toBeAttached()
+  await last.scrollIntoViewIfNeeded()
+  await page.getByTestId('schedule-timeline').evaluate((el) => (el.scrollTop += 200))
+  await expect(page.getByTestId('schedule-to-now')).toBeVisible()
+  const before = (await last.boundingBox())!.y
+  // more focus runs above: the scale stretches there
+  extraRows.push([-20, 2], [-17, 2], [-14, 2])
+  const asked = scheduleStates.length
+  await page.clock.runFor(31_000)
+  await expect.poll(() => scheduleStates.length).toBeGreaterThan(asked)
+  await expect(page.getByTestId('schedule-obs-202')).toBeAttached()
+  expect(Math.abs((await last.boundingBox())!.y - before)).toBeLessThan(2)
+  await page.getByTestId('schedule-to-now').click()
+  await expect(page.getByTestId('schedule-now')).toBeInViewport()
+})
+
+test('after sunrise the schedule names what still runs from last night', async ({ page }) => {
+  const morning = new Date('2026-12-24T09:00:00Z')
+  await page.clock.install({ time: morning })
+  await seed(page)
+  await mockSites(page)
+  await mockPortalAt(page, morning.getTime())
+  await page.goto(`/portal/${IAG}/schedule`)
+  await expect(page.getByTestId('schedule-night')).toContainText('Tonight, 24 Dec 2026')
+  await expect(page.getByTestId('schedule-rest')).toHaveText('Still running from last night: Andromeda')
+  await page.getByTestId('schedule-rest').click()
+  await expect(page.getByTestId('schedule-night')).toContainText('Night of 23 Dec 2026')
+  await expect(page.getByTestId('schedule-now')).toBeInViewport()
+})
+
+test('the schedule of a portal that says 401 shows no access', async ({ page }) => {
+  await seed(page)
+  await mockSites(page, { portalStatus: 401 })
+  await page.goto(`/portal/${IAG}/schedule`)
+  await expect(page.getByTestId('schedule-error')).toHaveText('Your account has no access to the portal at IAG50.')
 })
