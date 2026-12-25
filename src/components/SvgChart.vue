@@ -38,6 +38,10 @@ function point(event: PointerEvent): void {
   const px = Math.min(left + w, Math.max(left, event.clientX - rect.left))
   at.value = layout.value.xAt(px)
 }
+// A finger "leaves" as soon as it is lifted: the values stay then, until the next tap or until the page scrolls (cancel).
+function leave(event: PointerEvent): void {
+  if (event.pointerType === 'mouse') at.value = null
+}
 const legend = computed(() => props.spec.series.filter((s) => s.drawn !== false))
 </script>
 
@@ -53,7 +57,8 @@ const legend = computed(() => props.spec.series.filter((s) => s.drawn !== false)
         style="display: block; touch-action: pan-y; user-select: none"
         @pointerdown="point"
         @pointermove="point"
-        @pointerleave="at = null"
+        @pointerleave="leave"
+        @pointercancel="at = null"
       >
         <defs>
           <clipPath :id="`${testid}-clip`"><rect :x="layout.plot.left" :y="layout.plot.top" :width="layout.plot.width" :height="layout.plot.height" /></clipPath>

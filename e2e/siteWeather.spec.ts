@@ -175,6 +175,23 @@ test('desktop: charts beside the values; a site without a weather service', asyn
   await expect(page.getByTestId('weather-none')).toHaveText('MONET South has no weather service.')
 })
 
+test.describe('touch', () => {
+  test.use({ hasTouch: true })
+  test('values stay after a tap on a chart, and go when the finger scrolls the page', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await mockSite(page)
+    await page.goto(`/site-weather/${SITE}`)
+    const svg = chart(page, 'Wind speed').locator('svg')
+    const readout = page.getByTestId('weather-chart-windspeed-readout')
+    await chart(page, 'Wind speed').scrollIntoViewIfNeeded()
+    await svg.tap({ position: { x: 150, y: 80 } })
+    await expect(readout).toContainText(/\d\d:\d\d UT.*km\/h/)
+    // what the browser sends when it takes the touch for scrolling
+    await svg.dispatchEvent('pointercancel', { pointerType: 'touch' })
+    await expect(readout).toHaveText('Tap the chart to read values.')
+  })
+})
+
 for (const real of process.env.SHOTS ? ['north', 'south', 'iag'] : []) {
   test(`screenshots ${real}`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 3600 })
