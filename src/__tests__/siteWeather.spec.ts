@@ -68,8 +68,10 @@ describe('verdictOf', () => {
     expect(verdictOf(current(true, { wind: [true, 3] }), [], null, v(true))).toEqual({ kind: 'good', title: 'Good', reasons: [], since: at })
     expect(verdictOf(current(true, { wind: [true, 3] }), [], null, v(false)).since).toBeNull()
   })
-  it('bad because the sun is up', () => {
-    expect(verdictOf(current(false, { sunalt: [false, 12], wind: [true, 3] }), [row('sunalt', 'o', 12, false, SUN)], null, v(false))).toMatchObject({ kind: 'bad', reasons: ['Sun is up'] })
+  it('bad because of the sun: too high at night telescopes, too low at a solar one', () => {
+    const solar = [row('sunalt', 'o', -59.7, false, [l('danger', 15, null)])]
+    expect(verdictOf(current(false, { sunalt: [false, -59.7], wind: [true, 3] }), solar, null, null)).toMatchObject({ kind: 'bad', reasons: ['Sun at \u221260°'] })
+    expect(verdictOf(current(false, { sunalt: [false, 12], wind: [true, 3] }), [row('sunalt', 'o', 12, false, SUN)], null, v(false))).toMatchObject({ kind: 'bad', reasons: ['Sun at 12°'] })
   })
   it('no data at all is not bad weather, and names the station', () => {
     expect(verdictOf(current(false, { wind: [false, null], sunalt: [true, -30] }), [row('wind', 'a', null, false, WIND)], null, null)).toEqual({ kind: 'noData', title: 'No data', reasons: ['No data, counts as bad: WIND (Station a)'], since: null })

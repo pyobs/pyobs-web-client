@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-25
+
 ### Added
 
 - Weather of a site on one page, from its pyobs-weather: good or bad and why, current values with their limits (a tap
