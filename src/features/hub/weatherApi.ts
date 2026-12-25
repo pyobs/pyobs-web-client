@@ -10,6 +10,8 @@ export type WeatherReading = {
   good: boolean | null
   // The sensor types that are not good, e.g. "wind".
   bad: string[]
+  // They are bad only because they have no value (apart from the sun, which has nothing to do with the weather).
+  noData?: true
   // When the weather station last reported (ms), null if the answer has no time.
   time: number | null
 }
@@ -23,14 +25,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export function parseWeather(raw: unknown): WeatherReading | null {
   if (!isObject(raw) || !isObject(raw.sensors) || typeof raw.good !== 'boolean') return null
   const verdicts = Object.entries(raw.sensors).flatMap(([code, s]) =>
-    isObject(s) && typeof s.good === 'boolean' ? [{ code, good: s.good }] : [],
+    isObject(s) && typeof s.good === 'boolean' ? [{ code, good: s.good, empty: s.value === null }] : [],
   )
   const bad = verdicts.filter((v) => !v.good).map((v) => v.code)
+  const counting = verdicts.filter((v) => !v.good && v.code !== 'sunalt')
   const ms = typeof raw.time === 'string' ? Date.parse(raw.time) : NaN
   return {
     // `good` stays true when no sensor has a verdict, which says nothing.
     good: verdicts.length === 0 ? null : raw.good && bad.length === 0,
     bad,
+    ...(counting.length > 0 && counting.every((v) => v.empty) ? { noData: true as const } : {}),
     time: Number.isFinite(ms) ? ms : null,
   }
 }

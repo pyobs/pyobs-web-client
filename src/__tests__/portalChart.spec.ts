@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { airmass, airmassTicks, hourTicks, layoutChart, linePath, monthTicks, nearestIndex, readoutAt, scale, type ChartSpec } from '../features/portal/chart'
+import { airmass, airmassTicks, hourTicks, layoutChart, linePath, monthTicks, nearestIndex, readoutAt, scale, type ChartSpec } from '../utils/chart'
 import { nightSpec, parseVisibility, yearSpec } from '../features/portal/visibility'
 
 describe('scales and paths', () => {

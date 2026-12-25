@@ -33,6 +33,7 @@ import {
   type PortalError,
   type PortalObservation,
 } from '@/features/hub/portalApi'
+import { weatherApiOf } from '@/features/weather/api'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 import { useHubSites } from '@/features/hub/useHubSites'
 
@@ -128,12 +129,7 @@ export function createSiteCard(domain: string) {
   }
   const hasPortal = computed(() => portalApiRoot() !== null)
   // The weather API is public: only the site file's own domain is accepted for it (siteInfo), no token goes there.
-  // Without an `api` in the site file it is `<url>api/`, where pyobs-weather has it (the widgets use the same).
-  const weatherApiRoot = (): string | null => {
-    const service = services().find((s) => s.type === 'weather')
-    if (!service) return null
-    return service.api ?? `${service.url.replace(/\/+$/, '')}/api/`
-  }
+  const weatherApiRoot = (): string | null => weatherApiOf(useSites().getSite(key).site)
   const hasWeather = computed(() => weatherApiRoot() !== null)
 
   function setHosts(list: AdminHost[]): void {

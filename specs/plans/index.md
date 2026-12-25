@@ -97,8 +97,11 @@ Implementation plans, checklist-style.
   to a shared package in pyobs-portal (ADR 0005). Replaces the 2026-12-10 reduced scope. **not started**, waiting
   for Tim's go-ahead per step
 - [2026-12-24-all-logs-in-app.md](2026-12-24-all-logs-in-app.md): web-admin's All Logs (all modules, all hosts) in the
-  app, and short log lines for phones, also on the module screen. Needs web-admin 2.11.0. **implemented**, not released
+  app, and short log lines for phones, also on the module screen. Needs web-admin 2.11.0. **implemented**, released in 0.25.0
 - [2026-12-24-portal-schedule-in-app.md](2026-12-24-portal-schedule-in-app.md): the schedule of a night from the portal's
-  dashboard in the app, as a timeline running down. App only, no portal change. **implemented**, not released
+  dashboard in the app, as a timeline running down. App only, no portal change. **implemented**, released in 0.25.0
 - [2026-12-24-webcams-in-app.md](2026-12-24-webcams-in-app.md): the webcams of a site on one screen, with refresh
-  interval and button. Cameras come from the site file. App and web. **implemented**, not released
+  interval and button. Cameras come from the site file. App and web. **implemented**, released in 0.25.0
+- [2026-12-25-site-weather-in-app.md](2026-12-25-site-weather-in-app.md): current and recent weather of a site from
+  pyobs-weather: verdict with reasons, values with limits, charts of up to 24 hours. App and web, no change to
+  pyobs-weather. **implemented**, not released

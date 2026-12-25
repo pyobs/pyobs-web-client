@@ -9,6 +9,7 @@ import { forgetLoginData } from '@/composables/useLoginCleanup'
 import { removeLinkedApps } from '@/composables/useLinkedApps'
 import { removeLogSelection } from '@/features/admin/logSelection'
 import { dropSiteCard } from '@/features/hub/useHub'
+import { removeWeatherPeriod } from '@/features/weather/weather'
 import { removeWebcamChoice } from '@/features/webcams/webcams'
 
 // A saved site: its label, what its site file says (read-only) and removing it, with the XMPP logins
@@ -47,6 +48,7 @@ function remove() {
   dropSiteCard(props.domain)
   removeLogSelection(props.domain)
   removeWebcamChoice(props.domain)
+  removeWeatherPeriod(props.domain)
   for (const jid of gone) void forgetLoginData(jid)
   emit('back')
 }

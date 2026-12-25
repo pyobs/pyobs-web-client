@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, h, nextTick, ref, type App } from 'vue'
-import SvgChart from '../components/portal/SvgChart.vue'
+import SvgChart from '../components/SvgChart.vue'
 import VisibilityPlot from '../components/portal/VisibilityPlot.vue'
 import type { PortalAdapter, PortalRequest } from '../features/portal/adapter'
-import type { ChartSpec } from '../features/portal/chart'
+import type { ChartSpec } from '../utils/chart'
 import { positionOf } from '../features/portal/visibility'
 
 const night = {
@@ -112,7 +112,7 @@ describe('SvgChart', () => {
     marks: [],
     formatX: (x) => `t${x}`,
   }
-  it('reads the values at the place that is tapped, and nothing when the pointer leaves', async () => {
+  it('reads the values at the place that is tapped, keeps them after a tap, not when the mouse leaves', async () => {
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({ render: () => h(SvgChart, { spec, title: 'chart', testid: 'c' }) })
@@ -125,7 +125,11 @@ describe('SvgChart', () => {
     expect(host.querySelector('[data-testid="c-readout"]')!.textContent).toContain('t50')
     expect(host.querySelector('[data-testid="c-readout"]')!.textContent).toContain('20.0°')
     expect(host.querySelector('[data-testid="chart-cursor"]')).not.toBeNull()
-    svg.dispatchEvent(new MouseEvent('pointerleave'))
+    const leave = (pointerType: string) => svg.dispatchEvent(Object.assign(new MouseEvent('pointerleave'), { pointerType }))
+    leave('touch')
+    await nextTick()
+    expect(host.querySelector('[data-testid="chart-cursor"]')).not.toBeNull()
+    leave('mouse')
     await nextTick()
     expect(host.querySelector('[data-testid="chart-cursor"]')).toBeNull()
   })
