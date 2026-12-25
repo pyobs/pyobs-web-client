@@ -5,6 +5,8 @@ import { App } from '@capacitor/app'
 import WebcamImage from '@/components/webcams/WebcamImage.vue'
 import { useSites } from '@/composables/useSites'
 import { CHOICES, loadChoice, saveChoice, webcamsOf } from '@/features/webcams/webcams'
+import { leave } from '@/utils/navigateBack'
+import { siteHome } from '@/features/hub/siteNav'
 
 // The webcams of a site, from its site file. The images are public: no login, and no token goes to them.
 const route = useRoute()
@@ -54,17 +56,14 @@ function close(): void {
   if (hasBack()) router.back()
   else void router.replace({ query: {} })
 }
-function leave(): void {
-  if (hasBack()) router.back()
-  else void router.replace('/')
-}
+const goBack = (): void => leave(router, siteHome(domain))
 </script>
 
 <template>
   <div class="screen text-light">
     <div class="wide mx-auto">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="leave">Back</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goBack">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Webcams · {{ siteName }}</h1>
       </div>
       <template v-if="webcams.length">
@@ -102,7 +101,7 @@ function leave(): void {
 .screen {
   height: 100vh;
   overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
   background-color: #111316;
 }
 .wide {

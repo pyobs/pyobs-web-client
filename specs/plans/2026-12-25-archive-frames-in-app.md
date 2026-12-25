@@ -1,6 +1,6 @@
 # Archive frames in the app
 
-Status: **implemented** (2026-12-25), not released. For 0.27.0. The `pyobs.json` entries are not deployed yet.
+Status: **implemented** (2026-12-25), not released. For 0.27.0. The `pyobs.json` entry is deployed for MONET North.
 
 The frames of an observation from pyobs-archive, and the last 10 observations of a site. Read-only. No images in this step.
 
@@ -115,7 +115,7 @@ history of a task.
 - [x] Two views, routes, buttons in schedule, panel and task history.
 - [x] Browser tests with mocked answers: reduced and raw, none, no access, no answer, headers, no archive, token only to allowed hosts,
       360 px and desktop.
-- [ ] `pyobs.json` of the sites (after Tim's go-ahead).
+- [ ] `pyobs.json` of the sites: MONET North done (2026-12-25), MONET South and IAG 50cm open.
 - [x] Phone test with live data (MONET North, with the entry only in the memory of the dev app). CHANGELOG, `specs/design/integrated-site-services.md`.
 
 Later: thumbnails (the archive makes 200 px previews from the full file on every request; needs a size option and a cache in pyobs-archive),

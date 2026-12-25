@@ -10,6 +10,8 @@ import { formatAge } from '@/features/admin/format'
 import { weatherApiOf } from '@/features/weather/api'
 import { useSiteWeather } from '@/features/weather/useSiteWeather'
 import { PERIODS, dateText, decidingLimits, loadPeriod, savePeriod, typesOf, valueRows, verdictOf } from '@/features/weather/weather'
+import { leave } from '@/utils/navigateBack'
+import { siteHome } from '@/features/hub/siteNav'
 
 // Current and recent weather of a site from its pyobs-weather, a public API: no login, and no token goes there. (The
 // weather tab of a module, over XMPP, is WeatherView.vue.)
@@ -57,17 +59,14 @@ const rows = computed(() => valueRows(config.value, current.value, sensors.value
 const plots = computed(() => typesOf(config.value, sensors.value, 'plots').map((type) => ({ type, limits: decidingLimits(sensors.value, type.code) ?? [] })))
 const age = computed(() => (readAt.value === null ? '' : formatAge((now.value - readAt.value) / 1000)))
 
-function leave(): void {
-  if (window.history.state?.back != null) router.back()
-  else void router.replace('/')
-}
+const goBack = (): void => leave(router, siteHome(domain))
 </script>
 
 <template>
   <div class="screen text-light">
     <div class="wide mx-auto">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="leave">Back</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goBack">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Weather · {{ siteName }}</h1>
       </div>
       <p v-if="!api && looked" class="text-muted small" data-testid="weather-none">{{ siteName }} has no weather service.</p>
@@ -122,7 +121,7 @@ function leave(): void {
 .screen {
   height: 100vh;
   overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
   background-color: #111316;
 }
 .wide {

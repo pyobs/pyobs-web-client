@@ -5,6 +5,8 @@ import AccountSection from '@/components/AccountSection.vue'
 import { useSites } from '@/composables/useSites'
 import { listTasks, type PortalTask, type TaskError } from '@/features/portal/api'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
+import { leave } from '@/utils/navigateBack'
+import { siteHome } from '@/features/hub/siteNav'
 
 // The tasks the portal shows this user, by project, read-only. Needs a Keycloak login, not XMPP.
 const route = useRoute()
@@ -68,16 +70,16 @@ function open(task: PortalTask): void {
 <template>
   <div
     class="vh-100 overflow-auto text-light p-3"
-    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
+    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important; padding-bottom: calc(1rem + env(safe-area-inset-bottom) + var(--site-nav, 0px)) !important"
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <RouterLink to="/" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">Back</RouterLink>
+        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="leave(router, siteHome(domain))">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Tasks · {{ siteName }}</h1>
-        <RouterLink :to="`/portal/${encodeURIComponent(domain)}/schedule`" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" data-testid="portal-schedule-link">
+        <RouterLink :to="`/portal/${encodeURIComponent(domain)}/schedule`" replace class="btn btn-outline-secondary btn-sm" style="min-height: 36px" data-testid="portal-schedule-link">
           Schedule
         </RouterLink>
-        <RouterLink :to="`/portal/${encodeURIComponent(domain)}/tasks/new`" class="btn btn-outline-primary btn-sm" style="min-height: 36px" data-testid="portal-new-task">
+        <RouterLink :to="`/portal/${encodeURIComponent(domain)}/tasks/new`" class="btn btn-outline-primary btn-sm text-nowrap" style="min-height: 36px" data-testid="portal-new-task">
           <i class="bi bi-plus-lg me-1"></i>New
         </RouterLink>
         <button

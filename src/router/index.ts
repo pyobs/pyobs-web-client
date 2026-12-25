@@ -96,7 +96,7 @@ const router = createRouter({
       path: '/admin/:domain',
       name: 'admin',
       component: () => import('@/views/AdminListView.vue'),
-      meta: { needs: ['keycloak'], standalone: true },
+      meta: { siteTab: 'admin', needs: ['keycloak'], standalone: true },
     },
     {
       path: '/admin/:domain/logs',
@@ -115,7 +115,7 @@ const router = createRouter({
       path: '/webcams/:domain',
       name: 'webcams',
       component: () => import('@/views/WebcamsView.vue'),
-      meta: { standalone: true },
+      meta: { siteTab: 'webcams', standalone: true },
     },
     // The weather of a site from its pyobs-weather (specs/plans/2026-12-25-site-weather-in-app.md): public, no login.
     // `/weather/:jid?` above is a module's tab.
@@ -123,28 +123,28 @@ const router = createRouter({
       path: '/site-weather/:domain',
       name: 'site-weather',
       component: () => import('@/views/SiteWeatherView.vue'),
-      meta: { standalone: true },
+      meta: { siteTab: 'weather', standalone: true },
     },
     // The portal's tasks (specs/plans/2026-12-10-portal-task-editor-mobile.md): a Keycloak login, app only.
     {
       path: '/portal/:domain',
       name: 'portal-tasks',
       component: () => import('@/views/PortalTasksView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteTab: 'portal', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     // The schedule of a night (specs/plans/2026-12-24-portal-schedule-in-app.md).
     {
       path: '/portal/:domain/schedule',
       name: 'portal-schedule',
       component: () => import('@/views/PortalScheduleView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteTab: 'portal', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     // What was observed last, and its frames in the archive (specs/plans/2026-12-25-archive-frames-in-app.md).
     {
       path: '/portal/:domain/observations',
       name: 'portal-observations',
       component: () => import('@/views/LastObservationsView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteTab: 'archive', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     {
       path: '/portal/:domain/observations/:id(\\d+)/frames',
@@ -163,6 +163,13 @@ const router = createRouter({
       name: 'portal-task',
       component: () => import('@/views/PortalTaskView.vue'),
       meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
+    // One site: how it is, and the bar with its services (specs/plans/2026-12-25-site-overview.md). App only.
+    {
+      path: '/site/:domain',
+      name: 'site-overview',
+      component: () => import('@/views/SiteOverviewView.vue'),
+      meta: { siteTab: 'overview', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     // The start screen of a signed-in user without XMPP: one card per site. App only.
     {

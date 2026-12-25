@@ -11,6 +11,7 @@ import { useAdmin } from '@/features/admin/useAdmin'
 import { hasAdminFeature } from '@/features/admin/useAdminSite'
 import { useAllLogs } from '@/features/admin/useAllLogs'
 import { useFullLogLines } from '@/features/admin/useFullLogLines'
+import { goUp } from '@/utils/navigateBack'
 
 // The logs of all modules on all hosts of a site's web-admin, merged. Needs web-admin 2.11.0.
 const route = useRoute()
@@ -124,7 +125,7 @@ const failure = computed(() => {
     "
   >
     <div class="d-flex align-items-center gap-2 mb-2">
-      <RouterLink :to="base" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">Back</RouterLink>
+      <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="goUp($router, base)">Back</button>
       <h1 class="h6 mb-0 flex-grow-1 text-truncate">Logs · {{ siteName }}</h1>
     </div>
 
