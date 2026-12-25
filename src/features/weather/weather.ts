@@ -121,7 +121,11 @@ export function verdictOf(current: Current, sensors: StationSensor[], config: Co
     if (bad.length ? bad.every((r) => r.value === null) : s.value === null) {
       missing.push(name)
       bad.forEach((r) => silent.add(r.stationName))
-    } else measured.push(code === 'sunalt' ? 'Sun is up' : name)
+    } else {
+      // Too high for a night telescope, too low for a solar one: the altitude is right for both.
+      const sun = bad.find((r) => r.value !== null)?.value ?? s.value
+      measured.push(code === 'sunalt' && sun !== null ? `Sun at ${Math.round(sun)}°`.replace('-', '\u2212') : name)
+    }
   }
   const reasons: string[] = []
   if (measured.length) reasons.push(measured.join(', '))

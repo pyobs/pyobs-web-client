@@ -64,7 +64,7 @@ Route `/site-weather/:domain`, name `site-weather`, standalone, app and web, no 
  Rel humidity   [chart, limits shaded]
 ```
 
-- **Verdict:** Good, Bad with the reasons in words ("Wind speed", "Sun is up"), or No data. "Since" from the last change in
+- **Verdict:** Good, Bad with the reasons in words ("Wind speed", "Sun at 12°": the IAG VT is a solar telescope, there it is bad when the sun is low), or No data. "Since" from the last change in
   `goodweather/`, left out if older than what it returns.
 - **No data** is its own state, grey, never red: a sensor with a limit has no value. If that is the only reason for "bad", the page says
   "Bad: no data from Thies weather station". `stale` from the API reads "Not evaluated since ...".
@@ -121,5 +121,5 @@ One PR.
 
 1. **24 hours as the longest period?** 3 or 7 days work through the API, but are about 2 and 4.5 MB for all charts. Recommendation: 24 hours
    now, longer ones later with coarser steps from pyobs-weather.
-2. **Show the verdict "bad" during the day?** It is what pyobs-weather says and what stops the telescope. Recommendation: yes, but as "Bad: sun is
-   up", with the other sensors still coloured on their own.
+2. **Show the verdict "bad" during the day?** It is what pyobs-weather says and what stops the telescope. Recommendation: yes, but with the
+   sun's altitude as the reason, and with the other sensors still coloured on their own.
