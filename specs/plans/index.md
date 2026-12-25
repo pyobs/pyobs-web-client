@@ -106,6 +106,6 @@ Implementation plans, checklist-style.
   pyobs-weather: verdict with reasons, values with limits, charts of up to 24 hours. App and web, no change to
   pyobs-weather. **implemented**, released in 0.26.0
 - [2026-12-25-archive-frames-in-app.md](2026-12-25-archive-frames-in-app.md): frames of an observation from pyobs-archive and the last
-  10 observations of a site. **implemented**, not released
+  10 observations of a site. **implemented**, released in 0.27.0
 - [2026-12-25-site-overview.md](2026-12-25-site-overview.md): overview of a site with a bar of its services, cards without buttons.
-  **implemented**, not released
+  **implemented**, released in 0.27.0

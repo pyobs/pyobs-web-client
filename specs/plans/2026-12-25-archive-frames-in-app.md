@@ -1,6 +1,6 @@
 # Archive frames in the app
 
-Status: **implemented** (2026-12-25), not released. For 0.27.0. The `pyobs.json` entry is deployed for MONET North.
+Status: **implemented** (2026-12-25), released in 0.27.0. The `pyobs.json` entry is deployed for MONET North.
 
 The frames of an observation from pyobs-archive, and the last 10 observations of a site. Read-only. No images in this step.
 

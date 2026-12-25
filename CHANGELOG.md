@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-25
+
 ### Added
 
 - Portal, frames of an observation from the archive: reduced and raw, with FITS headers. "Frames" button in the schedule and

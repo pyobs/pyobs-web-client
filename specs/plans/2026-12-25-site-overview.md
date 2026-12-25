@@ -1,6 +1,6 @@
 # Site overview with a bar of services
 
-Status: **implemented** (2026-12-25), not released. For 0.27.0.
+Status: **implemented** (2026-12-25), released in 0.27.0.
 
 Tim, 2026-12-25: no buttons on the site cards, a tap opens an overview of the site, with a bar at the bottom that has an icon for
 every service.
