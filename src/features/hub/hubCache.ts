@@ -111,7 +111,7 @@ function parseWeather(value: unknown): WeatherCache | undefined {
   if (at === null || good === undefined || (value.time !== null && time === null) || !Array.isArray(value.bad)) {
     return undefined
   }
-  return { good, bad: value.bad.filter((c): c is string => typeof c === 'string'), time, at }
+  return { good, bad: value.bad.filter((c): c is string => typeof c === 'string'), ...(value.noData === true ? { noData: true as const } : {}), time, at }
 }
 
 function parseRoofCache(value: unknown): RoofCache[] | undefined {

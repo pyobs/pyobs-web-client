@@ -1,4 +1,4 @@
-import { hourTicks, type Band, type ChartSpec, type Series } from './chart'
+import { hourTicks, type Band, type ChartSpec, type Series } from '@/utils/chart'
 import type { PortalTask } from './api'
 import { utc } from './visibility'
 

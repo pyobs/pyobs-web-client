@@ -17,9 +17,13 @@ export type Series = {
   digits?: number
   // A value holds until the next one (pass or fail), instead of a slope between the points.
   step?: boolean
+  // Dots instead of a line, for a value that wraps around (a direction).
+  dots?: boolean
 }
 
 export type Band = { x0: number; x1: number; fill: string }
+// A range of values over the whole width (a limit). An open end reaches the edge of the chart.
+export type YBand = { y0: number | null; y1: number | null; fill: string }
 export type Mark = { x: number; color: string }
 
 export type ChartSpec = {
@@ -31,6 +35,7 @@ export type ChartSpec = {
   rightTicks?: Tick[]
   series: Series[]
   bands: Band[]
+  yBands?: YBand[]
   marks: Mark[]
   formatX: (x: number) => string
 }
@@ -42,8 +47,9 @@ export type Layout = {
   width: number
   height: number
   plot: { left: number; top: number; width: number; height: number }
-  lines: { name: string; color: string; dash: string | undefined; width: number; d: string }[]
+  lines: { name: string; color: string; dash: string | undefined; width: number; d: string; dots: boolean }[]
   bands: { x: number; width: number; fill: string }[]
+  yBands: { y: number; height: number; fill: string }[]
   marks: { x: number; color: string }[]
   xTicks: { px: number; label: string }[]
   yTicks: { py: number; label: string }[]
@@ -95,6 +101,11 @@ export function linePath(xs: number[], ys: (number | null)[], sx: (x: number) =>
   return parts.join(' ')
 }
 
+// Every point on its own: a line of no length, which a round line end turns into a dot.
+export function dotPath(xs: number[], ys: (number | null)[], sx: (x: number) => number, sy: (y: number) => number): string {
+  return xs.flatMap((x, i) => (typeof ys[i] === 'number' ? [`M${round(sx(x))},${round(sy(ys[i] as number))}h0`] : [])).join(' ')
+}
+
 export function layoutChart(spec: ChartSpec, width: number, height: number, margins: Margins = DEFAULT_MARGINS): Layout {
   const plot = { left: margins.left, top: margins.top, width: Math.max(1, width - margins.left - margins.right), height: Math.max(1, height - margins.top - margins.bottom) }
   const sx = scale(spec.xDomain, [plot.left, plot.left + plot.width])
@@ -109,12 +120,18 @@ export function layoutChart(spec: ChartSpec, width: number, height: number, marg
       .filter((s) => s.drawn !== false)
       .map((s) => {
         const pts = s.step ? stepPoints(s.x, s.y) : { xs: s.x, ys: s.y }
-        return { name: s.name, color: s.color, dash: s.dash, width: s.width ?? 2, d: linePath(pts.xs, pts.ys, sx, sy) }
+        return { name: s.name, color: s.color, dash: s.dash, width: s.width ?? 2, dots: s.dots === true, d: (s.dots ? dotPath : linePath)(pts.xs, pts.ys, sx, sy) }
       }),
     bands: spec.bands.map((b) => {
       const a = sx(Math.max(x0, Math.min(x1, b.x0)))
       const z = sx(Math.max(x0, Math.min(x1, b.x1)))
       return { x: round(Math.min(a, z)), width: round(Math.abs(z - a)), fill: b.fill }
+    }),
+    yBands: (spec.yBands ?? []).flatMap((b) => {
+      const [y0, y1] = spec.yDomain
+      const low = Math.max(y0, b.y0 ?? y0)
+      const high = Math.min(y1, b.y1 ?? y1)
+      return high > low ? [{ y: round(sy(high)), height: round(sy(low) - sy(high)), fill: b.fill }] : []
     }),
     marks: spec.marks.filter((m) => inside(m.x)).map((m) => ({ x: round(sx(m.x)), color: m.color })),
     xTicks: spec.xTicks.filter((t) => inside(t.v)).map((t) => ({ px: round(sx(t.v)), label: t.label })),

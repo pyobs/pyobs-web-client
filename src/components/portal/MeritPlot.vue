@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import SvgChart from '@/components/portal/SvgChart.vue'
+import SvgChart from '@/components/SvgChart.vue'
 import type { PortalAdapter } from '@/features/portal/adapter'
 import { fetchMeritPlot } from '@/features/portal/api'
 import { meritSpec, plotWarnings, type MeritPlot } from '@/features/portal/meritPlot'

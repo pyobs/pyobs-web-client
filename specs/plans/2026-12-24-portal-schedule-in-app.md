@@ -1,6 +1,6 @@
 # Plan: Schedule of a night in the app, time running down
 
-Status: **implemented** (2026-12-24), not released. Checked on an Android phone with MONET North's portal.
+Status: **implemented** (2026-12-24), released in 0.25.0. Checked on an Android phone with MONET North's portal.
 
 Repos: pyobs-web-client only. No change in pyobs-portal.
 

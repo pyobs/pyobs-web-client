@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import SvgChart from '@/components/portal/SvgChart.vue'
+import SvgChart from '@/components/SvgChart.vue'
 import type { PortalAdapter } from '@/features/portal/adapter'
 import { fetchVisibility } from '@/features/portal/api'
 import { nightSpec, yearSpec, type Visibility } from '@/features/portal/visibility'

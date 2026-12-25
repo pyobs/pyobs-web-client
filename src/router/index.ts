@@ -117,6 +117,14 @@ const router = createRouter({
       component: () => import('@/views/WebcamsView.vue'),
       meta: { standalone: true },
     },
+    // The weather of a site from its pyobs-weather (specs/plans/2026-12-25-site-weather-in-app.md): public, no login.
+    // `/weather/:jid?` above is a module's tab.
+    {
+      path: '/site-weather/:domain',
+      name: 'site-weather',
+      component: () => import('@/views/SiteWeatherView.vue'),
+      meta: { standalone: true },
+    },
     // The portal's tasks (specs/plans/2026-12-10-portal-task-editor-mobile.md): a Keycloak login, app only.
     {
       path: '/portal/:domain',
