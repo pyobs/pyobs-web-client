@@ -1,0 +1,58 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Router } from 'vue-router'
+import { siteNavEntries } from '../features/hub/siteNav'
+import { goUp, leave } from '../utils/navigateBack'
+import type { SiteInfo } from '../utils/siteInfo'
+
+const D = 'site.example'
+const service = (type: string, more: object = {}) => ({ type, url: `https://${type}.${D}/`, api: `https://${type}.${D}/api/`, ...more })
+const tabs = (services: object[], allowed: (url: string) => boolean = () => true) =>
+  siteNavEntries(D, { version: 1, services } as unknown as SiteInfo, allowed).map((e) => e.tab)
+
+describe('entries of the bar', () => {
+  const all = ['admin', 'webcam', 'weather', 'archive', 'portal'].map((t) => service(t, t === 'webcam' ? { name: 'Inside' } : {}))
+  it('one per service, in a fixed order', () => {
+    expect(tabs(all)).toEqual(['overview', 'portal', 'archive', 'weather', 'webcams', 'admin'])
+    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(6)
+    expect(tabs([])).toEqual(['overview'])
+    expect(siteNavEntries(D, undefined, () => true)).toHaveLength(1)
+  })
+  it('no archive without the portal, whose observations it shows', () => {
+    expect(tabs([service('archive')])).toEqual(['overview'])
+  })
+  it('public services stay when no token may go to the site, the others go', () => {
+    expect(tabs(all, () => false)).toEqual(['overview', 'weather', 'webcams'])
+    expect(tabs([service('admin', { api: undefined }), service('portal', { api: undefined })])).toEqual(['overview'])
+  })
+})
+
+describe('back', () => {
+  const router = { back: vi.fn(), replace: vi.fn() }
+  const from = (back: unknown) => {
+    router.back.mockClear()
+    router.replace.mockClear()
+    window.history.replaceState({ back }, '')
+    return router as unknown as Router
+  }
+  const went = () => (router.back.mock.calls.length ? 'back' : router.replace.mock.calls[0]?.[0])
+  afterEach(() => window.history.replaceState(null, ''))
+
+  it('from a detail page: back in the history only if that is its page', () => {
+    goUp(from('/portal/a/schedule?night=2026-12-22'), '/portal/a/schedule')
+    expect(went()).toBe('back')
+    goUp(from('/portal/a/tasks/M31'), '/portal/a')
+    expect(went()).toBe('/portal/a')
+    goUp(from(null), '/portal/a')
+    expect(went()).toBe('/portal/a')
+  })
+  it('from a service: to the overview or the page outside, not to another service or the sign-in', () => {
+    for (const back of ['/site/a', '/more', '/', '/hub']) {
+      leave(from(back), '/site/a')
+      expect(went(), back).toBe('back')
+    }
+    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/site/b', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
+      leave(from(back), '/site/a')
+      expect(went(), String(back)).toBe('/site/a')
+    }
+  })
+})

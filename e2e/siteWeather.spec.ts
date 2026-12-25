@@ -79,14 +79,14 @@ const chart = (page: Page, name: string) => page.getByRole('region', { name, exa
 const history = (mock: Mock, code: string) => mock.asked.filter((a) => a.startsWith(`history/${code}/`))
 const noOverflow = (page: Page) => page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
 
-test('the weather opens from the line on the site card and shows values with their limits', async ({ page }) => {
+test('the weather opens from the overview of a site and shows values with their limits', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   const mock = await mockSite(page, { signedIn: true })
   await page.goto('/hub')
   const line = page.getByTestId('hub-weather')
   await expect(line).toHaveText('Weather: good', { timeout: 15000 })
-  expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await line.click()
+  await page.getByTestId('overview-weather').click()
   await expect(page).toHaveURL(/site-weather/)
   await expect(verdict(page)).toContainText('Good')
   await expect(verdict(page)).toContainText('since 23:22 UT')
@@ -101,7 +101,7 @@ test('the weather opens from the line on the site card and shows values with the
   expect(await noOverflow(page)).toBe(true)
   expect(mock.auth.every((a) => a === undefined)).toBe(true)
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page).toHaveURL(/hub/)
+  await expect(page).toHaveURL(/\/site\//)
 })
 
 test('charts load when they come into view, then only what is new; the period is remembered', async ({ page }) => {

@@ -10,7 +10,7 @@ const layoutOf = (date: string, list: Observation[], now = NOW) => {
   return { night, line: layoutTimeline(list, night, skyBands(SITE, night), now) }
 }
 const obs = (id: number, start: string, minutes: number, state = 'pending'): Observation => ({
-  id, task: `T${id}`, start: Date.parse(start), end: Date.parse(start) + minutes * 60_000, state, target: '', priority: null, archiveUrl: null,
+  id, task: `T${id}`, start: Date.parse(start), end: Date.parse(start) + minutes * 60_000, state, target: '', priority: null, obsnum: null, archiveUrl: null,
 })
 
 describe.each([

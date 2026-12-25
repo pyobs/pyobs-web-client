@@ -5,7 +5,7 @@ import { parseRestrictions, type Restrictions } from './restrictions'
 import { parseMeritPlot, type MeritPlot } from './meritPlot'
 import { parseVisibility, type Visibility } from './visibility'
 import type { Site } from './night'
-import { parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
+import { byStart, OBSERVED_STATES, parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
 import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
@@ -121,7 +121,8 @@ export type TaskError =
   | { kind: 'server'; status: number }
 export type TaskResult<T> = { ok: true; value: T } | { ok: false; error: TaskError }
 
-async function request<T>(
+// Also for the archive (features/archive/api.ts), a Django REST service with the same login.
+export async function request<T>(
   api: PortalAdapter,
   path: string,
   parse: (raw: unknown) => T | null,
@@ -365,6 +366,22 @@ export function listObservationsBetween(api: PortalAdapter, states: string[], fr
     return page && { items: page.observations, more: page.hasNext }
   }
   return allPages((page) => request(api, 'observations/', parse, { params: page > 1 ? { ...params, page: String(page) } : params }))
+}
+
+export function fetchObservation(api: PortalAdapter, id: number): Promise<TaskResult<Observation>> {
+  return request(api, `observations/${id}/`, parseObservation)
+}
+
+// The newest observations that are over, newest first. The portal only lists from the oldest on, so it is asked for the last
+// days, and for more of them if that isn't enough.
+export const LAST_DAYS = [7, 60]
+export async function lastObservations(api: PortalAdapter, count: number, now: number): Promise<TaskResult<Observation[]>> {
+  let result: TaskResult<Observation[]> = { ok: true, value: [] }
+  for (const days of LAST_DAYS) {
+    result = await listObservationsBetween(api, OBSERVED_STATES, now - days * 86_400_000, now)
+    if (!result.ok || result.value.length >= count) break
+  }
+  return result.ok ? { ok: true, value: byStart(result.value, true).slice(0, count) } : result
 }
 
 // Name and project of every task, inactive ones too: they are in the history. Slow, the portal sends whole tasks.

@@ -1,6 +1,6 @@
 # Plan: Weather of a site in the app
 
-Status: **implemented** (2026-12-25), not released. Not checked on a phone yet.
+Status: **implemented** (2026-12-25), released in 0.26.0. Checked on a phone with live data (four sites).
 
 Repos: pyobs-web-client. No change to pyobs-weather.
 
@@ -108,7 +108,7 @@ One PR.
 - [x] Playwright with mocked answers: good, bad, no data, one endpoint failing, period, expand, chart loaded only when scrolled to, no
       token in the requests, no entry without a weather service, 360 px and desktop.
 - [x] CHANGELOG, `specs/design/integrated-site-services.md`, status of the three plans of 2026-12-24 (released in 0.25.0).
-- [ ] On a phone with MONET North, IAG50 (a sensor without data) and MONET South (as it is then).
+- [x] On a phone with MONET North, IAG50 (a sensor without data) and MONET South (as it is then).
 
 ## Risks
 

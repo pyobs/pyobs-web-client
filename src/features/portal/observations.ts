@@ -11,6 +11,8 @@ export type Observation = {
   // The name of the target at planning time, if there was one.
   target: string
   priority: number | null
+  // Night and number (`20261224-002`), also in the headers of its frames. Null for old ones.
+  obsnum: string | null
   // A link to the archive, only when the portal has one and it is a web address.
   archiveUrl: string | null
 }
@@ -45,6 +47,10 @@ export function safeUrl(value: unknown): string | null {
 // plan cancels the one before.
 export const NIGHT_STATES = ['completed', 'in_progress', 'pending', 'failed', 'aborted']
 
+// Only these can have frames in the archive (as in the portal's `api/archive.py`).
+export const OBSERVED_STATES = ['completed', 'aborted', 'failed']
+export const mayHaveFrames = (o: Observation): boolean => OBSERVED_STATES.includes(o.state)
+
 export function parseObservation(raw: unknown): Observation | null {
   if (!isObject(raw)) return null
   const { id, start, end, state, target, priority } = raw
@@ -60,6 +66,7 @@ export function parseObservation(raw: unknown): Observation | null {
     state,
     target: isObject(target) && typeof target.name === 'string' ? target.name : '',
     priority: typeof priority === 'number' && Number.isFinite(priority) ? priority : null,
+    obsnum: typeof raw.obsnum === 'string' && raw.obsnum ? raw.obsnum : null,
     archiveUrl: safeUrl(raw.archive_url),
   }
 }

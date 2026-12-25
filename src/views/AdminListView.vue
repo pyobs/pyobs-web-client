@@ -6,6 +6,8 @@ import { useSites } from '@/composables/useSites'
 import { useAdmin } from '@/features/admin/useAdmin'
 import { hasAdminFeature } from '@/features/admin/useAdminSite'
 import { formatAge, statusColor } from '@/features/admin/format'
+import { leave } from '@/utils/navigateBack'
+import { siteHome } from '@/features/hub/siteNav'
 
 // The modules of a site's web-admin, all its hosts. Needs a Keycloak login, not XMPP.
 const route = useRoute()
@@ -40,11 +42,11 @@ function open(host: string, module: string): void {
 <template>
   <div
     class="vh-100 overflow-auto text-light p-3"
-    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
+    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important; padding-bottom: calc(1rem + env(safe-area-inset-bottom) + var(--site-nav, 0px)) !important"
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <RouterLink to="/" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">Back</RouterLink>
+        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="leave(router, siteHome(domain))">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Admin · {{ siteName }}</h1>
         <RouterLink
           v-if="hasAdminFeature(domain, 'all_logs')"

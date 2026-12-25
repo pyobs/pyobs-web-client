@@ -28,6 +28,7 @@ import { solarOffsetOf } from '@/features/portal/solar'
 import { positionOf } from '@/features/portal/visibility'
 import { CODE_MAX, NAME_MAX } from '@/features/portal/taskForm'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
+import { goUp } from '@/utils/navigateBack'
 
 // A task from scratch: the same editors as the task page, kept as drafts, and one Create that sends them all. The task
 // starts inactive (switch it on from its own page once it was looked at).
@@ -112,7 +113,8 @@ const busy = ref(false)
 const notice = ref<{ tone: 'warning' | 'danger'; text: string } | null>(null)
 const FIELDS = ['id', 'name', 'project', 'priority', 'duration']
 
-const open = (id: string) => router.push({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } })
+// Replaces the form: "Back" from the new task must not lead to it.
+const open = (id: string) => router.replace({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } })
 
 async function create(): Promise<void> {
   const sent = body.value
@@ -155,7 +157,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
   <div class="vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <RouterLink :to="`/portal/${encodeURIComponent(domain)}`" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">Back</RouterLink>
+        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">New task</h1>
       </div>
 
