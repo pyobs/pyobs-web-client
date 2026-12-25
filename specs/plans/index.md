@@ -104,4 +104,6 @@ Implementation plans, checklist-style.
   interval and button. Cameras come from the site file. App and web. **implemented**, released in 0.25.0
 - [2026-12-25-site-weather-in-app.md](2026-12-25-site-weather-in-app.md): current and recent weather of a site from
   pyobs-weather: verdict with reasons, values with limits, charts of up to 24 hours. App and web, no change to
-  pyobs-weather. **implemented**, not released
+  pyobs-weather. **implemented**, released in 0.26.0
+- [2026-12-25-archive-frames-in-app.md](2026-12-25-archive-frames-in-app.md): frames of an observation from pyobs-archive and the last
+  10 observations of a site. **implemented**, not released

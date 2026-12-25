@@ -41,6 +41,7 @@ import { isDate } from '@/features/portal/night'
 import { positionOf } from '@/features/portal/visibility'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
+import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
 
@@ -48,6 +49,7 @@ import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalE
 const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
+const { hasArchive } = useArchive(String(route.params.domain))
 const code = computed(() => String(route.params.task))
 // Opened from the schedule: back to the night it was in.
 const back = computed(() => {
@@ -529,7 +531,7 @@ const targetLine = computed(() => {
           {{ scriptNotice.text }}
         </div>
 
-        <TaskObservations :key="task.id" :task="task.id" :get-api="() => portalAdapterOf(domain)" testid="portal-observations" />
+        <TaskObservations :key="task.id" :task="task.id" :get-api="() => portalAdapterOf(domain)" testid="portal-observations" :has-archive="hasArchive" @frames="(o) => router.push(`/portal/${encodeURIComponent(domain)}/observations/${o.id}/frames`)" />
 
         <div class="mb-3">
           <button v-if="!copying" type="button" class="btn btn-outline-secondary" style="min-height: 44px" data-testid="portal-copy" @click="startCopy">

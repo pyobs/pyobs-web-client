@@ -4,8 +4,8 @@ import { stateLabel, stateTone, type Observation } from '@/features/portal/obser
 import { clock, isRunning, lengthText } from '@/features/portal/timeline'
 
 // Everything about one observation of the schedule, below the timeline.
-const props = defineProps<{ obs: Observation; name: string; project: string; now: number; hasPrevious: boolean; hasNext: boolean }>()
-defineEmits<{ previous: []; next: []; close: []; task: [] }>()
+const props = defineProps<{ obs: Observation; name: string; project: string; now: number; hasPrevious: boolean; hasNext: boolean; hasFrames: boolean }>()
+defineEmits<{ previous: []; next: []; close: []; task: []; frames: [] }>()
 const running = computed(() => isRunning(props.obs, props.now))
 </script>
 
@@ -28,6 +28,7 @@ const running = computed(() => isRunning(props.obs, props.now))
     </div>
     <div class="d-flex align-items-center gap-3">
       <button v-if="obs.task" type="button" class="btn btn-outline-primary" style="min-height: 44px" data-testid="schedule-open-task" @click="$emit('task')">Open task</button>
+      <button v-if="hasFrames" type="button" class="btn btn-outline-primary" style="min-height: 44px" data-testid="schedule-frames" @click="$emit('frames')">Frames</button>
       <a v-if="obs.archiveUrl" :href="obs.archiveUrl" target="_blank" rel="noopener noreferrer" class="small">Open in archive</a>
     </div>
   </section>

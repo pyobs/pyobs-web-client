@@ -139,6 +139,19 @@ const router = createRouter({
       component: () => import('@/views/PortalScheduleView.vue'),
       meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
+    // What was observed last, and its frames in the archive (specs/plans/2026-12-25-archive-frames-in-app.md).
+    {
+      path: '/portal/:domain/observations',
+      name: 'portal-observations',
+      component: () => import('@/views/LastObservationsView.vue'),
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
+    {
+      path: '/portal/:domain/observations/:id(\\d+)/frames',
+      name: 'observation-frames',
+      component: () => import('@/views/ObservationFramesView.vue'),
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
     {
       path: '/portal/:domain/tasks/new',
       name: 'portal-new-task',

@@ -9,9 +9,12 @@ import { isLocalDomain, localStackPort } from '@/utils/localStack'
 // The file decides where the app sends passwords, so: HTTPS and WSS only, and every service URL has
 // to be on the site's own domain or below it. Its `keycloak` block only proposes a login server, which
 // the user has to confirm; where tokens go is never decided here (utils/loginServer.ts).
+// One exception: an `archive` is often shared by several sites, so it may be on any https address. It is only asked if the
+// login server lists its domain (features/archive/api.ts).
 
-// `name` and `interval` (seconds) are for webcams, a site can have several.
-export type SiteService = { type: string; url: string; api?: string; schema?: string; name?: string; interval?: number }
+// `name` and `interval` (seconds) are for webcams, a site can have several. `site` is for a shared archive: the SITEID in the
+// FITS headers of this site.
+export type SiteService = { type: string; url: string; api?: string; schema?: string; name?: string; interval?: number; site?: string }
 
 export type SiteLocation = { latitude: number; longitude: number; timezone: string }
 
@@ -72,6 +75,15 @@ function onDomain(value: unknown, protocol: 'https:' | 'wss:', domain: string): 
   }
 }
 
+function anyHttps(value: unknown): string | undefined {
+  const raw = text(value)
+  try {
+    return raw && new URL(raw).protocol === 'https:' ? raw : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function parseSiteInfo(
   raw: unknown,
   domain: string,
@@ -112,17 +124,19 @@ export function parseSiteInfo(
     if (!isObject(entry)) continue
     const type = text(entry.type)
     if (!type) continue
-    const url = onDomain(entry.url, 'https:', host)
+    const address = (value: unknown) => onDomain(value, 'https:', host) ?? (type === 'archive' ? anyHttps(value) : undefined)
+    const url = address(entry.url)
     if (!url) {
       warnings.push(`Ignored the service "${type}": not an https URL on this domain.`)
       continue
     }
-    const api = onDomain(entry.api, 'https:', host)
+    const api = address(entry.api)
     const schema = onDomain(entry.schema, 'https:', host)
     const label = text(entry.name)
+    const siteId = type === 'archive' ? text(entry.site) : undefined
     const interval = typeof entry.interval === 'number' && Number.isFinite(entry.interval) && entry.interval > 0 ? entry.interval : undefined
     site.services.push({
-      type, url, ...(api ? { api } : {}), ...(schema ? { schema } : {}), ...(label ? { name: label } : {}), ...(interval ? { interval } : {}),
+      type, url, ...(api ? { api } : {}), ...(schema ? { schema } : {}), ...(label ? { name: label } : {}), ...(interval ? { interval } : {}), ...(siteId ? { site: siteId } : {}),
     })
   }
 

@@ -84,7 +84,7 @@ const DONE: Row[] = [
 
 const observations = (rows: Row[]): Observation[] =>
   rows.map(([task, start, minutes, state], i) => ({
-    id: i + 1, task, start: Date.parse(start), end: Date.parse(start) + Math.round(minutes * 60_000), state, target: '', priority: null, archiveUrl: null,
+    id: i + 1, task, start: Date.parse(start), end: Date.parse(start) + Math.round(minutes * 60_000), state, target: '', priority: null, obsnum: null, archiveUrl: null,
   }))
 
 export const SITE = { latitude: 30.6715, longitude: -104.0217 }

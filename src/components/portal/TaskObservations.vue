@@ -10,6 +10,7 @@ import {
   formatUtc,
   framesText,
   lastPage,
+  mayHaveFrames,
   stateLabel,
   stateTone,
   type Observation,
@@ -17,7 +18,8 @@ import {
 
 // What the telescope will do for a task (the schedule: pending and running observations, a pending one can be
 // canceled) and what it did (the history, newest first). Knows nothing of the app: it asks `getApi` for the adapter.
-const props = defineProps<{ task: string; getApi: () => Promise<PortalAdapter | null>; testid: string }>()
+const props = defineProps<{ task: string; getApi: () => Promise<PortalAdapter | null>; testid: string; hasArchive?: boolean }>()
+defineEmits<{ frames: [obs: Observation] }>()
 
 type Which = 'schedule' | 'history'
 const tab = ref<Which>('schedule')
@@ -145,6 +147,16 @@ async function check(obs: Observation): Promise<void> {
         </button>
       </div>
       <div class="small text-muted">{{ formatUtc(obs.start) }} to {{ formatUtc(obs.end) }}</div>
+      <button
+        v-if="hasArchive && mayHaveFrames(obs)"
+        type="button"
+        class="btn btn-outline-primary btn-sm my-1"
+        style="min-height: 44px"
+        :data-testid="`${testid}-frames`"
+        @click="$emit('frames', obs)"
+      >
+        Frames
+      </button>
       <div v-if="obs.archiveUrl" class="small">
         <a :href="obs.archiveUrl" target="_blank" rel="noopener noreferrer">Open in archive</a>
         <span v-if="frames[obs.id]" class="ms-2 text-muted">{{ frames[obs.id] }}</span>
