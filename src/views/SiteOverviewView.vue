@@ -1,0 +1,183 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AccountSection from '@/components/AccountSection.vue'
+import { useKeycloak } from '@/composables/useKeycloak'
+import { portalAdapterOf } from '@/composables/usePortalAdapter'
+import { useSiteList } from '@/composables/useSiteList'
+import { useSites } from '@/composables/useSites'
+import { formatAge } from '@/features/admin/format'
+import { hasOverview, siteNavEntries } from '@/features/hub/siteNav'
+import { useSiteStatus } from '@/features/hub/siteStatus'
+import { useSiteCard } from '@/features/hub/useHub'
+import { fetchTask, lastObservations } from '@/features/portal/api'
+import { stateLabel, type Observation } from '@/features/portal/observations'
+import { leave } from '@/utils/navigateBack'
+
+// One site: how it is now, each line leading to the page with more. The services are in the bar below (SiteNav.vue).
+const route = useRoute()
+const router = useRouter()
+const domain = String(route.params.domain).toLowerCase()
+const { getSite, refreshStale } = useSites()
+const { status: login } = useKeycloak()
+const site = computed(() => getSite(domain).site)
+const known = computed(() => hasOverview(domain))
+const card = useSiteCard(domain)
+
+const now = ref(Date.now())
+const status = useSiteStatus({
+  card,
+  get site() {
+    return site.value
+  },
+  get now() {
+    return now.value
+  },
+})
+const { name, counts, error, stale, age, unreadable, failedModules, place, observationLine, weatherLine, roofLines, message } = status
+
+const looked = ref(false)
+let tick: ReturnType<typeof setInterval> | undefined
+let gone = false
+onMounted(() => {
+  tick = setInterval(() => (now.value = Date.now()), 5000)
+  void refreshStale(domain).then(() => {
+    if (gone) return
+    looked.value = true
+    void loadLast()
+  })
+  card.acquire()
+})
+onUnmounted(() => {
+  gone = true
+  clearInterval(tick)
+  card.release()
+})
+
+// What was observed last. Without an answer the line is left out: the one above already says so.
+const last = ref<{ obs: Observation; name: string } | null>(null)
+async function loadLast(): Promise<void> {
+  const api = await portalAdapterOf(domain)
+  if (!api) return
+  const result = await lastObservations(api, 1, Date.now())
+  const obs = result.ok ? result.value[0] : undefined
+  if (!obs) return
+  const task = obs.task ? await fetchTask(api, obs.task) : null
+  last.value = { obs, name: (task?.ok && task.value.name) || obs.task || `Observation ${obs.id}` }
+}
+function refresh(): void {
+  void card.refresh()
+  void loadLast()
+}
+
+const needsSignIn = computed(() => login.value === 'signedOut' || error.value?.kind === 'signedOut')
+const paths = computed(() => new Map(siteNavEntries(domain, site.value).map((e) => [e.tab, e.path])))
+const observations = `/portal/${encodeURIComponent(domain)}/observations`
+
+// Connects with the site's most recently used XMPP login (the first one); the login screen takes the
+// saved password or asks for it.
+const xmppLogin = computed(() => useSiteList().loginsOf(domain)[0])
+const connect = () => void router.push({ name: 'login', query: { connect: xmppLogin.value?.jid } })
+</script>
+
+<template>
+  <div class="screen text-light">
+    <div class="mx-auto" style="max-width: 720px">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="leave(router, '/hub')">Back</button>
+        <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
+        <span v-if="place" class="small text-nowrap" :title="place.phase">
+          <i class="bi me-1" :class="place.icon"></i>{{ place.time }} <span class="text-muted">{{ place.phase }}</span>
+        </span>
+        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="card.refreshing.value" @click="refresh"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+
+      <div v-if="needsSignIn" class="mb-3">
+        <p class="text-muted small">Your login has ended. Sign in again to see this site.</p>
+        <AccountSection :return-to="route.fullPath" />
+      </div>
+      <p v-else-if="!known && looked" class="text-muted small" data-testid="overview-unknown">This site has no overview in this app.</p>
+
+      <div v-if="known" class="pyobs-card py-0">
+        <RouterLink v-if="paths.has('portal')" :to="paths.get('portal')!" class="line" data-testid="overview-observation">
+          <i class="bi bi-binoculars text-secondary"></i>
+          <span class="what" :class="{ 'text-warning': observationLine?.tone === 'warning' }">{{ observationLine?.text ?? 'Schedule' }}</span>
+          <i class="bi bi-chevron-right text-secondary"></i>
+        </RouterLink>
+        <RouterLink v-if="last && paths.has('portal')" :to="observations" class="line" data-testid="overview-last">
+          <i class="bi bi-clock-history text-secondary"></i>
+          <span class="what">Last: {{ last.name }}, {{ stateLabel(last.obs.state) }} <span class="text-muted">{{ formatAge((now - last.obs.end) / 1000) }}</span></span>
+          <i class="bi bi-chevron-right text-secondary"></i>
+        </RouterLink>
+        <RouterLink v-if="paths.has('weather')" :to="paths.get('weather')!" class="line" data-testid="overview-weather">
+          <i class="bi bi-cloud-sun text-secondary"></i>
+          <span class="what" :class="{ 'text-success': weatherLine?.tone === 'good', 'text-danger': weatherLine?.tone === 'bad' }">{{ weatherLine?.text ?? 'Weather' }}</span>
+          <i class="bi bi-chevron-right text-secondary"></i>
+        </RouterLink>
+        <div v-for="roof in roofLines" :key="roof.key" class="line" data-testid="overview-roof">
+          <i class="bi bi-house-door text-secondary"></i>
+          <span class="what" :class="roof.tone">{{ roof.text }}</span>
+        </div>
+        <RouterLink v-if="paths.has('admin')" :to="paths.get('admin')!" class="line" data-testid="overview-modules">
+          <i class="bi bi-hdd-stack text-secondary"></i>
+          <span class="what">
+            <span v-if="counts" class="d-flex flex-wrap column-gap-2" :class="{ 'opacity-50': stale }">
+              <span v-if="counts.problems" class="text-danger">{{ counts.problems }} failed</span>
+              <span class="text-success">{{ counts.running }} running</span>
+              <span class="text-secondary">{{ counts.stopped }} stopped</span>
+            </span>
+            <span v-else-if="!message">Modules</span>
+            <span v-for="m in failedModules" :key="m.key" class="d-block small text-danger">
+              <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }} <span class="text-muted">({{ m.status }})</span>
+            </span>
+            <span v-if="message" class="d-block small" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
+              {{ message }}<template v-if="counts && age"> Last data {{ age }}.</template>
+            </span>
+            <span v-for="host in unreadable" :key="host.name" class="d-block small text-warning">
+              {{ host.label }}: no answer<template v-if="host.at"> (last data {{ formatAge((now - host.at) / 1000) }})</template>
+            </span>
+            <span v-if="age && !message" class="d-block small text-muted">updated {{ age }}</span>
+          </span>
+          <i class="bi bi-chevron-right text-secondary"></i>
+        </RouterLink>
+      </div>
+
+      <button v-if="known && xmppLogin" type="button" class="btn btn-outline-secondary w-100 mt-3 target" data-testid="overview-connect" @click="connect">Connect to modules</button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.screen {
+  height: 100vh;
+  overflow: auto;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
+  background-color: #111316;
+}
+.target {
+  min-height: 44px;
+}
+.icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+.line + .line {
+  border-top: 1px solid #2d3035;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+</style>

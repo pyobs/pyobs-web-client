@@ -1,0 +1,50 @@
+import { computed } from 'vue'
+import { useSites } from '@/composables/useSites'
+import { hubSites } from '@/features/hub/useHubSites'
+import { weatherApiOf } from '@/features/weather/api'
+import { webcamsOf } from '@/features/webcams/webcams'
+import { overviewPath } from '@/utils/navigateBack'
+import type { SiteInfo } from '@/utils/siteInfo'
+import { mayReceiveToken } from '@/utils/tokenDestinations'
+
+// The bar at the bottom of a site's pages: the overview and one entry per service in the site file.
+export type SiteTab = 'overview' | 'portal' | 'archive' | 'weather' | 'webcams' | 'admin'
+export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string }
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    // The page is the main page of a service, with the bar.
+    siteTab?: SiteTab
+  }
+}
+
+export function siteNavEntries(domain: string, site: SiteInfo | undefined, allowed: (url: string) => boolean = mayReceiveToken): SiteNavEntry[] {
+  const d = encodeURIComponent(domain)
+  // These get the login token.
+  const has = (type: string, address: 'api' | 'any' = 'api'): boolean =>
+    site?.services.some((s) => {
+      const url = address === 'any' ? (s.api ?? s.url) : s.api
+      return s.type === type && url !== undefined && allowed(url)
+    }) ?? false
+  const portal = has('portal')
+  const all: (SiteNavEntry & { shown: boolean })[] = [
+    { tab: 'overview', label: 'Overview', icon: 'bi-speedometer2', path: overviewPath(domain), shown: true },
+    { tab: 'portal', label: 'Portal', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
+    // The observations whose frames it shows come from the portal.
+    { tab: 'archive', label: 'Archive', icon: 'bi-images', path: `/portal/${d}/observations`, shown: portal && has('archive', 'any') },
+    { tab: 'weather', label: 'Weather', icon: 'bi-cloud-sun', path: `/site-weather/${d}`, shown: weatherApiOf(site) !== null },
+    { tab: 'webcams', label: 'Webcams', icon: 'bi-camera-video', path: `/webcams/${d}`, shown: webcamsOf(site).length > 0 },
+    { tab: 'admin', label: 'Admin', icon: 'bi-hdd-stack', path: `/admin/${d}`, shown: has('admin') },
+  ]
+  return all.filter((e) => e.shown).map(({ shown: _shown, ...entry }) => entry)
+}
+
+// Whether the site has an overview: it is on the hub (app only).
+export const hasOverview = (domain: string): boolean => hubSites().includes(domain.toLowerCase())
+
+// Where "Back" leads from the main page of a service that was opened directly.
+export const siteHome = (domain: string): string => (hasOverview(domain) ? overviewPath(domain) : '/')
+
+export function useSiteNav(domain: () => string) {
+  return computed(() => (domain() && hasOverview(domain()) ? siteNavEntries(domain(), useSites().getSite(domain()).site) : []))
+}

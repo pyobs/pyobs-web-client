@@ -8,6 +8,8 @@ import { useSites } from '@/composables/useSites'
 import { fetchTask, lastObservations, LAST_DAYS, type TaskError } from '@/features/portal/api'
 import { formatUtc, mayHaveFrames, stateLabel, stateTone, type Observation } from '@/features/portal/observations'
 import { lengthText } from '@/features/portal/timeline'
+import { leave } from '@/utils/navigateBack'
+import { siteHome } from '@/features/hub/siteNav'
 
 // What the telescope of a site observed last. A tap leads to the frames, or to the task if the site has no archive.
 const COUNT = 10
@@ -47,17 +49,14 @@ onMounted(() => void load())
 const nameOf = (o: Observation): string => names.value.get(o.task) ?? (o.task || `Observation ${o.id}`)
 const target = (o: Observation): string | null =>
   hasArchive.value && mayHaveFrames(o) ? `${base}/observations/${o.id}/frames` : o.task ? `${base}/tasks/${encodeURIComponent(o.task)}` : null
-function leave(): void {
-  if (window.history.state?.back != null) router.back()
-  else void router.replace(`${base}/schedule`)
-}
+const goBack = (): void => leave(router, siteHome(domain))
 </script>
 
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="leave">Back</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goBack">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Last observations · {{ siteName }}</h1>
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
       </div>
@@ -96,7 +95,7 @@ function leave(): void {
 .screen {
   height: 100vh;
   overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
   background-color: #111316;
 }
 .target {

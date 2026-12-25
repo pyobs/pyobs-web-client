@@ -70,11 +70,11 @@ const noOverflow = (page: Page) => page.evaluate('document.documentElement.scrol
 const shot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })))
 const FRAMES = `/portal/${SITE}/observations/12/frames`
 
-test('from the schedule to the last observations, the frames and their headers', async ({ page }) => {
+test('from the bar to the last observations, the frames and their headers', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   const mock = await mockSite(page)
   await page.goto(`/portal/${SITE}/schedule`)
-  await page.getByTestId('schedule-last').click({ timeout: 15000 })
+  await page.getByTestId('site-nav-archive').click({ timeout: 15000 })
   const rows = page.getByTestId('last-observation')
   await expect(rows).toHaveCount(10)
   await expect(rows.first()).toContainText('M51 monitoring')
@@ -110,7 +110,7 @@ test('from the schedule to the last observations, the frames and their headers',
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(rows).toHaveCount(10)
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page).toHaveURL(/schedule/)
+  await expect(page).toHaveURL(/\/site\//)
 })
 
 test('from an observation in the schedule', async ({ page }) => {

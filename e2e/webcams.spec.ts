@@ -56,18 +56,14 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
 }
 
-test('the webcams open from the site card and refresh by interval and button', async ({ page }) => {
+test('the webcams open from the bar and refresh by interval and button', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   const mock = await mockSite(page, { signedIn: true })
   await page.goto('/hub')
-  const button = page.getByTestId('hub-webcams')
+  await page.getByTestId(`hub-card-${SITE}`).click({ timeout: 15000 })
+  const button = page.getByTestId('site-nav-webcams')
   await expect(button).toBeVisible({ timeout: 15000 })
   await shot(page, 'card')
-  const edge = await page.getByTestId(`hub-card-${SITE}`).boundingBox()
-  for (const b of await page.getByTestId(`hub-card-${SITE}`).getByRole('button').all()) {
-    const box = (await b.boundingBox())!
-    expect(box.x + box.width).toBeLessThanOrEqual(edge!.x + edge!.width)
-  }
   await button.click()
   await expect(imageOf(page, 'Inside')).toBeVisible()
   await expect(imageOf(page, 'All sky')).toBeVisible()
@@ -123,6 +119,7 @@ test('an image opens large, zooms, keeps the zoom on a refresh, and back closes 
   await cam(page, 'All sky').getByTestId('webcam-box').click()
   const close = page.getByRole('button', { name: 'Close' })
   await expect(close).toBeVisible()
+  await expect(page.getByTestId('site-nav')).toHaveCount(0)
   const host = cam(page, 'All sky').getByTestId('webcam-host')
   await expect(host).toHaveAttribute('style', /scale\(1\)/)
   await cam(page, 'All sky').getByTestId('webcam-box').dblclick({ position: { x: 100, y: 400 } })
@@ -159,11 +156,12 @@ test('on a desktop the webcams are side by side', async ({ page }) => {
   expect(b.y + b.height).toBeLessThanOrEqual(800)
 })
 
-test('a site without webcams has no button', async ({ page }) => {
+test('a site without webcams has no entry in the bar', async ({ page }) => {
   await mockSite(page, { webcams: false, signedIn: true })
   await page.goto('/hub')
-  await expect(page.getByTestId('hub-tasks')).toBeVisible({ timeout: 15000 })
-  await expect(page.getByTestId('hub-webcams')).toHaveCount(0)
+  await page.getByTestId(`hub-card-${SITE}`).click({ timeout: 15000 })
+  await expect(page.getByTestId('site-nav-portal')).toBeVisible()
+  await expect(page.getByTestId('site-nav-webcams')).toHaveCount(0)
   await page.goto(`/webcams/${SITE}`)
   await expect(page.getByTestId('webcam-none')).toHaveText('MONET North has no webcams.')
 })

@@ -14,6 +14,8 @@ import { isDate, nightLabel } from '@/features/portal/night'
 import { mayHaveFrames, type Observation } from '@/features/portal/observations'
 import { isShown, projectColor } from '@/features/portal/timeline'
 import { createSchedule } from '@/features/portal/useSchedule'
+import { leave } from '@/utils/navigateBack'
+import { siteHome } from '@/features/hub/siteNav'
 
 // What the telescope of a site does in one night, as the portal knows it. Read-only. Needs a Keycloak login, not XMPP.
 const route = useRoute()
@@ -100,10 +102,9 @@ const problem = computed(() => {
     <div class="w-100 mx-auto d-flex flex-column flex-grow-1" style="max-width: 720px; min-height: 0">
       <header class="px-2 pb-2">
         <div class="d-flex align-items-center gap-2 mb-2">
-          <RouterLink to="/" class="btn btn-outline-secondary btn-sm d-flex align-items-center" style="min-height: 44px">Back</RouterLink>
+          <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 44px" @click="leave(router, siteHome(domain))">Back</button>
           <h1 class="h6 mb-0 flex-grow-1 text-truncate">Schedule · {{ siteName }}</h1>
-          <RouterLink :to="base" class="btn btn-outline-secondary btn-sm d-flex align-items-center" style="min-height: 44px">Tasks</RouterLink>
-          <RouterLink :to="`${base}/observations`" class="btn btn-outline-secondary icon d-flex align-items-center justify-content-center" aria-label="Last observations" title="Last observations" data-testid="schedule-last"><i class="bi bi-clock-history"></i></RouterLink>
+          <RouterLink :to="base" replace class="btn btn-outline-secondary btn-sm d-flex align-items-center" style="min-height: 44px">Tasks</RouterLink>
           <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="schedule.reload()"><i class="bi bi-arrow-clockwise"></i></button>
         </div>
         <div v-if="night" class="d-flex align-items-center gap-2">
@@ -165,7 +166,7 @@ const problem = computed(() => {
   height: 100vh;
   height: 100dvh;
   padding-top: calc(0.5rem + env(safe-area-inset-top));
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--site-nav, 0px));
   background-color: #111316;
 }
 .icon {

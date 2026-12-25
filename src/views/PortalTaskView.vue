@@ -41,6 +41,7 @@ import { isDate } from '@/features/portal/night'
 import { positionOf } from '@/features/portal/visibility'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
+import { goUp } from '@/utils/navigateBack'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
@@ -393,9 +394,7 @@ const targetLine = computed(() => {
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <RouterLink :to="back" class="btn btn-outline-secondary btn-sm" style="min-height: 36px">
-          Back
-        </RouterLink>
+        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="goUp(router, back)">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ task?.name || code }}</h1>
       </div>
 

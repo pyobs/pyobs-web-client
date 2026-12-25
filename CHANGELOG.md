@@ -11,7 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Portal, frames of an observation from the archive: reduced and raw, with FITS headers. "Frames" button in the schedule and
   in the history of a task. Needs an `archive` service in the site's `pyobs.json`.
-- Portal, the last 10 observations of a site. Opens from the schedule.
+- Portal, the last 10 observations of a site.
+- Overview of a site: observation now or next, last observation, weather, roof and modules, each leading to its page. A bar at
+  the bottom has an icon for every service of the site: portal, archive, weather, webcams, admin.
+
+### Changed
+
+- Site cards have no buttons any more, a tap opens the overview (before: the admin page). "Connect" is on the overview.
+- "Back" on the pages of a site leads to its overview, and no longer adds a step for Android's back.
 
 ## [0.26.0] - 2026-12-25
 

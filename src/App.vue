@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
+import SiteNav from '@/components/hub/SiteNav.vue'
 import LoginView from '@/views/LoginView.vue'
 import { useXmpp } from '@/composables/useXmpp'
 import { usePushNotifications } from '@/composables/usePushNotifications'
 import { useAppLifecycle } from '@/composables/useAppLifecycle'
 import { useExitGuard } from '@/composables/useExitGuard'
+import { useSiteNav } from '@/features/hub/siteNav'
 import { useKeyboardAvoidance } from '@/composables/useKeyboardAvoidance'
 
 const { status } = useXmpp()
 const route = useRoute()
+
+// The bar of a site's services, on their main pages. A large webcam has the whole screen.
+const siteEntries = useSiteNav(() => (route.meta.siteTab && !route.query.cam ? String(route.params.domain) : ''))
+// Last observations without an archive in the site file belong to the portal.
+const siteTab = computed(() => (siteEntries.value.some((e) => e.tab === route.meta.siteTab) ? route.meta.siteTab! : 'portal'))
 
 // A no-op on the web (see usePushNotifications.ts) — safe to call
 // unconditionally regardless of login state.
@@ -23,7 +30,10 @@ useKeyboardAvoidance()
 
 <template>
   <!-- Pages that work without XMPP -->
-  <RouterView v-if="route.meta.standalone" />
+  <div v-if="route.meta.standalone" :style="{ '--site-nav': siteEntries.length ? '57px' : '0px' }">
+    <RouterView />
+    <SiteNav v-if="siteEntries.length" :entries="siteEntries" :active="siteTab" />
+  </div>
 
   <!-- Full-screen spinner while (re)connecting — prevents login-screen flash on reload -->
   <div
