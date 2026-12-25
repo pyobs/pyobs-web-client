@@ -62,3 +62,13 @@ describe('fetchWeather', () => {
     expect(await api.fetchWeather(API)).toEqual({ ok: false, error })
   })
 })
+
+describe('parseWeather without data', () => {
+  const sensors = (extra: Record<string, unknown>) => ({ wind: { good: false, value: null }, ...extra })
+  it('tells missing values from bad weather, whatever the sun does', () => {
+    expect(api.parseWeather(body({ good: false, sensors: sensors({}) }))?.noData).toBe(true)
+    expect(api.parseWeather(body({ good: false, sensors: sensors({ sunalt: { good: false, value: 20 } }) }))?.noData).toBe(true)
+    expect(api.parseWeather(body({ good: false, sensors: sensors({ rain: { good: false, value: 1 } }) }))?.noData).toBeUndefined()
+    expect(api.parseWeather(body({ good: false, sensors: { sunalt: { good: false, value: 20 } } }))?.noData).toBeUndefined()
+  })
+})

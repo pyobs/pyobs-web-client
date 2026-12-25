@@ -9,6 +9,7 @@ import { useLinkedApps } from '@/composables/useLinkedApps'
 import { widgetsForModule } from '@/moduleWidgets'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
 import { useHubEntry } from '@/features/hub/useHubSites'
+import { useWeatherEntry } from '@/features/weather/useWeatherEntry'
 import { useWebcamEntry } from '@/features/webcams/useWebcamEntry'
 
 const router = useRouter()
@@ -20,6 +21,7 @@ const { linkedApps } = useLinkedApps()
 const { activeDomain: adminDomain } = useAdminEntry()
 const { visible: hubVisible } = useHubEntry()
 const { webcamDomain } = useWebcamEntry()
+const { weatherDomain } = useWeatherEntry()
 // Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
 // section.
 const brokenLinkIcons = ref<Record<number, boolean>>({})
@@ -230,6 +232,15 @@ const serverLabel = computed(() => {
         >
           <i class="bi bi-hdd-network" style="font-size:0.8rem"></i>
           Admin
+        </a>
+
+        <a
+          v-if="weatherDomain"
+          class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"
+          @click="navigate(`/site-weather/${weatherDomain}`)"
+        >
+          <i class="bi bi-cloud-sun" style="font-size:0.8rem"></i>
+          Weather
         </a>
 
         <a

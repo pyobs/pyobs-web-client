@@ -1,6 +1,6 @@
 # Plan: All Logs in the app, with short lines on a phone
 
-Status: S (merged), C1 (merged) and C2 implemented (2026-12-24), nothing released. Not checked on a real phone or with
+Status: S (merged), C1 (merged) and C2 implemented (2026-12-24), released in 0.25.0. Not checked on a real phone or with
 a real web-admin.
 
 Repos: pyobs-web-admin (small change, first), pyobs-web-client.

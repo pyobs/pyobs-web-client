@@ -1,4 +1,4 @@
-import { airmassTicks, hourTicks, monthName, monthTicks, type ChartSpec, type Tick } from './chart'
+import { airmassTicks, hourTicks, monthName, monthTicks, type ChartSpec, type Tick } from '@/utils/chart'
 
 // The visibility of a position (`observability/?ra=&dec=`, degrees): elevation of the target and the moon through the
 // next night, and the elevation in the middle of the dark time through the year. Parsing and the chart specs.

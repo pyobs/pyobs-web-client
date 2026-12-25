@@ -353,6 +353,17 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 - Keycloak-only sites (portal without XMPP, e.g. observers) must work too.
 - Playwright fixtures for all three: XMPP only, Keycloak only, both.
 
+## Weather
+
+`/site-weather/<site>`, app and web, no login: verdict with reasons, values with limits, charts of up to 24 hours, from the
+pyobs-weather API of the `weather` service. Not to be confused with a module's weather tab (`WeatherView.vue`, over XMPP).
+Details in `specs/plans/2026-12-25-site-weather-in-app.md`.
+
+- A sensor without a value is "no data", whatever verdict the API has for it: pyobs-weather counts some of them as bad and
+  some as good.
+- Limits come from the stations in `sensors/`, not from `areas` in `history/` (those are the average's).
+- The limit of a `Switch` evaluator (sun altitude) is not shown: pyobs-weather 2.5.0 reports its bad range the wrong way round.
+
 ## Webcams
 
 `/webcams/<site>`, app and web, no login: one image per `webcam` service of the site file, there can be several. `name` and

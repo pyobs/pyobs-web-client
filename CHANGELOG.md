@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Weather of a site on one page, from its pyobs-weather: good or bad and why, current values with their limits (a tap
+  shows the stations), and charts of the last 3, 12 or 24 hours. Opens from the weather line on the site card and from
+  the menu.
+
+### Changed
+
+- Site card: "Weather: no data" when the weather only counts as bad because the stations send nothing.
+
 ## [0.25.0] - 2026-12-24
 
 ### Added

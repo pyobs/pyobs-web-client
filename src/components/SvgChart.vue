@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { layoutChart, readoutAt, type ChartSpec } from '@/features/portal/chart'
+import { DEFAULT_MARGINS, layoutChart, readoutAt, type ChartSpec, type Margins } from '@/utils/chart'
 
 // A line chart as SVG at the width it has. Tap or drag on it to read the values at that point. All the arithmetic is in
-// `features/portal/chart.ts`; this only draws it.
-const props = withDefaults(defineProps<{ spec: ChartSpec; title: string; height?: number; testid: string }>(), { height: 220 })
+// `utils/chart.ts`; this only draws it.
+const props = withDefaults(defineProps<{ spec: ChartSpec; title: string; height?: number; testid: string; margins?: Margins }>(), { height: 220, margins: () => DEFAULT_MARGINS })
 const emit = defineEmits<{ width: [width: number] }>()
 
 const box = ref<HTMLElement | null>(null)
 const svg = ref<SVGSVGElement | null>(null)
 const width = ref(320)
-const layout = computed(() => layoutChart(props.spec, width.value, props.height))
+const layout = computed(() => layoutChart(props.spec, width.value, props.height, props.margins))
 
 let observer: ResizeObserver | null = null
 function measure(): void {
@@ -59,6 +59,7 @@ const legend = computed(() => props.spec.series.filter((s) => s.drawn !== false)
           <clipPath :id="`${testid}-clip`"><rect :x="layout.plot.left" :y="layout.plot.top" :width="layout.plot.width" :height="layout.plot.height" /></clipPath>
         </defs>
         <rect v-for="(b, i) in layout.bands" :key="`b${i}`" :x="b.x" :y="layout.plot.top" :width="b.width" :height="layout.plot.height" :fill="b.fill" />
+        <rect v-for="(b, i) in layout.yBands" :key="`h${i}`" :x="layout.plot.left" :y="b.y" :width="layout.plot.width" :height="b.height" :fill="b.fill" data-testid="chart-limit" />
         <g stroke="rgba(255,255,255,0.1)" stroke-width="1">
           <line v-for="t in layout.yTicks" :key="`g${t.py}`" :x1="layout.plot.left" :x2="layout.plot.left + layout.plot.width" :y1="t.py" :y2="t.py" />
         </g>
@@ -68,7 +69,7 @@ const legend = computed(() => props.spec.series.filter((s) => s.drawn !== false)
           <text v-for="t in layout.xTicks" :key="`x${t.px}`" :x="t.px" :y="layout.plot.top + layout.plot.height + 14" text-anchor="middle">{{ t.label }}</text>
         </g>
         <line v-for="(m, i) in layout.marks" :key="`m${i}`" :x1="m.x" :x2="m.x" :y1="layout.plot.top" :y2="layout.plot.top + layout.plot.height" :stroke="m.color" stroke-dasharray="2 3" />
-        <path v-for="l in layout.lines" :key="l.name" :d="l.d" :clip-path="`url(#${testid}-clip)`" fill="none" :stroke="l.color" :stroke-width="l.width" :stroke-dasharray="l.dash" stroke-linejoin="round" />
+        <path v-for="l in layout.lines" :key="l.name" :d="l.d" :clip-path="`url(#${testid}-clip)`" fill="none" :stroke="l.color" :stroke-width="l.width" :stroke-dasharray="l.dash" :stroke-linecap="l.dots ? 'round' : undefined" stroke-linejoin="round" />
         <line
           v-if="readout"
           :x1="layout.px(readout.x)"
@@ -81,7 +82,7 @@ const legend = computed(() => props.spec.series.filter((s) => s.drawn !== false)
         />
       </svg>
     </div>
-    <div class="d-flex flex-wrap gap-3 small text-muted mt-1">
+    <div class="d-flex flex-wrap gap-3 row-gap-0 small text-muted mt-1">
       <span v-for="s in legend" :key="s.name"><span class="d-inline-block align-middle me-1" :style="{ width: '14px', height: '3px', background: s.color }"></span>{{ s.name }}</span>
     </div>
     <div class="small mt-1" style="min-height: 1.5em" role="status" :data-testid="`${testid}-readout`">

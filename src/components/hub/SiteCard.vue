@@ -96,6 +96,9 @@ const weatherLine = computed<{ text: string; tone: 'good' | 'bad' | 'muted' } | 
   } else if (w.good) {
     text = 'Weather: good'
     tone = 'good'
+  } else if (w.noData) {
+    text = 'Weather: no data'
+    tone = 'muted'
   } else {
     text = w.bad.length ? `Weather: bad (${w.bad.join(', ')})` : 'Weather: bad'
     tone = 'bad'
@@ -135,6 +138,10 @@ function openTasks(): void {
 
 function openSchedule(): void {
   void router.push(`/portal/${encodeURIComponent(props.card.domain)}/schedule`)
+}
+
+function openWeather(): void {
+  void router.push(`/site-weather/${encodeURIComponent(props.card.domain)}`)
 }
 
 const webcams = computed(() => hasWebcams(props.card.domain))
@@ -210,14 +217,16 @@ const message = computed(() => {
       <i class="bi bi-binoculars me-1 text-secondary"></i>{{ observationLine.text }}
     </p>
 
-    <p
+    <button
       v-if="weatherLine"
-      class="small mb-0"
+      type="button"
+      class="weather small"
       :class="{ 'text-success': weatherLine.tone === 'good', 'text-danger': weatherLine.tone === 'bad', 'text-light': weatherLine.tone === 'muted' }"
       data-testid="hub-weather"
+      @click.stop="openWeather"
     >
-      <i class="bi bi-cloud-sun me-1 text-secondary"></i>{{ weatherLine.text }}
-    </p>
+      <i class="bi bi-cloud-sun me-1 text-secondary"></i>{{ weatherLine.text }}<i class="bi bi-chevron-right ms-1 text-secondary"></i>
+    </button>
 
     <p v-for="roof in roofLines" :key="roof.key" class="small mb-0" :class="roof.tone" data-testid="hub-roof">
       <i class="bi bi-house-door me-1 text-secondary"></i>{{ roof.text }}
@@ -252,3 +261,15 @@ const message = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 44 px to tap, without pushing the lines above and below apart. */
+.weather {
+  min-height: 44px;
+  margin: -0.7rem 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+</style>

@@ -1,6 +1,6 @@
 # Plan: Webcams of a site in the app
 
-Status: **implemented** (2026-12-24), not released.
+Status: **implemented** (2026-12-24), released in 0.25.0.
 
 Repos: pyobs-web-client. Plus configuration on mn (site file, nginx), outside this repo.
 

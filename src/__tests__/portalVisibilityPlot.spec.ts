@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { createApp, h, nextTick, ref, type App } from 'vue'
-import SvgChart from '../components/portal/SvgChart.vue'
+import SvgChart from '../components/SvgChart.vue'
 import VisibilityPlot from '../components/portal/VisibilityPlot.vue'
 import type { PortalAdapter, PortalRequest } from '../features/portal/adapter'
-import type { ChartSpec } from '../features/portal/chart'
+import type { ChartSpec } from '../utils/chart'
 import { positionOf } from '../features/portal/visibility'
 
 const night = {
