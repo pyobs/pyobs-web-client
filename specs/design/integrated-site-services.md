@@ -91,7 +91,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
       { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
       { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
-      { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 }
+      { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 },
+      { "type": "archive", "url": "https://<archive>/", "api": "https://<archive>/", "site": "<SITEID>" }
     ]
   }
   ```
@@ -100,7 +101,9 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   public. `keycloak.audience`, `location` and `services[].api`/`schema` are optional. `location`
   (all three fields valid, the time zone an IANA name the browser knows) gives the hub card its local
   time and day/night; without it the card has no such row. All URLs have to be
-  `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored.
+  `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored. One exception: an
+  `archive` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
+  server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
   apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
 - **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,
@@ -352,6 +355,13 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
   just hides its features.
 - Keycloak-only sites (portal without XMPP, e.g. observers) must work too.
 - Playwright fixtures for all three: XMPP only, Keycloak only, both.
+
+## Archive
+
+`/portal/<site>/observations` (the last 10) and `/portal/<site>/observations/<id>/frames`, app only, Keycloak login. The
+observation comes from the portal, its frames from pyobs-archive by number, time (5 minutes around) and site: the number
+(`20261224-002`) counts per night and site, and the archive is shared. Read-only. Needs an audience mapper for the
+archive's client on `pyobs-app`. Details in `specs/plans/2026-12-25-archive-frames-in-app.md`.
 
 ## Weather
 

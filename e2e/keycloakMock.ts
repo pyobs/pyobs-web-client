@@ -10,7 +10,7 @@ const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base
 // What a site file says about its login.
 export const KEYCLOAK = { issuer: ISSUER, client_id: 'pyobs-app' }
 
-const TOKEN_DOMAINS = ['iag50srv.astro.physik.uni-goettingen.de', 'monet.saao.ac.za']
+const TOKEN_DOMAINS = ['iag50srv.astro.physik.uni-goettingen.de', 'monet.saao.ac.za', 'monet.uni-goettingen.de']
 
 export async function mockKeycloak(page: Page): Promise<void> {
   let nonce = ''

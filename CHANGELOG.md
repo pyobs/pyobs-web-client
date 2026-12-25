@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Portal, frames of an observation from the archive: reduced and raw, with FITS headers. "Frames" button in the schedule and
+  in the history of a task. Needs an `archive` service in the site's `pyobs.json`.
+- Portal, the last 10 observations of a site. Opens from the schedule.
+
 ## [0.26.0] - 2026-12-25
 
 ### Added

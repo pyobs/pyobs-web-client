@@ -6,11 +6,12 @@ import AccountSection from '@/components/AccountSection.vue'
 import NightTimeline from '@/components/portal/NightTimeline.vue'
 import ObservationPanel from '@/components/portal/ObservationPanel.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
+import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { useSites } from '@/composables/useSites'
 import { formatAge } from '@/features/admin/format'
 import { isDate, nightLabel } from '@/features/portal/night'
-import type { Observation } from '@/features/portal/observations'
+import { mayHaveFrames, type Observation } from '@/features/portal/observations'
 import { isShown, projectColor } from '@/features/portal/timeline'
 import { createSchedule } from '@/features/portal/useSchedule'
 
@@ -77,6 +78,7 @@ const restText = computed(() => {
 function openTask(o: Observation): void {
   void router.push({ path: `${base}/tasks/${encodeURIComponent(o.task)}`, query: { schedule: date.value ?? 'tonight' } })
 }
+const { hasArchive } = useArchive(domain)
 const problem = computed(() => {
   switch (error.value?.kind) {
     case 'noPortal':
@@ -101,6 +103,7 @@ const problem = computed(() => {
           <RouterLink to="/" class="btn btn-outline-secondary btn-sm d-flex align-items-center" style="min-height: 44px">Back</RouterLink>
           <h1 class="h6 mb-0 flex-grow-1 text-truncate">Schedule · {{ siteName }}</h1>
           <RouterLink :to="base" class="btn btn-outline-secondary btn-sm d-flex align-items-center" style="min-height: 44px">Tasks</RouterLink>
+          <RouterLink :to="`${base}/observations`" class="btn btn-outline-secondary icon d-flex align-items-center justify-content-center" aria-label="Last observations" title="Last observations" data-testid="schedule-last"><i class="bi bi-clock-history"></i></RouterLink>
           <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="schedule.reload()"><i class="bi bi-arrow-clockwise"></i></button>
         </div>
         <div v-if="night" class="d-flex align-items-center gap-2">
@@ -146,10 +149,12 @@ const problem = computed(() => {
         :now="now"
         :has-previous="index > 0"
         :has-next="index < shown.length - 1"
+        :has-frames="hasArchive && mayHaveFrames(current)"
         @previous="move(-1)"
         @next="move(1)"
         @close="selected = null"
         @task="openTask(current)"
+        @frames="router.push(`${base}/observations/${current.id}/frames`)"
       />
     </div>
   </div>
