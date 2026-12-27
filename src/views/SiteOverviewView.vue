@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
-import { useSiteList } from '@/composables/useSiteList'
+import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
 import { formatAge } from '@/features/admin/format'
 import { hasOverview, siteNavEntries } from '@/features/hub/siteNav'
@@ -12,6 +12,8 @@ import { useSiteStatus } from '@/features/hub/siteStatus'
 import { useSiteCard } from '@/features/hub/useHub'
 import { fetchTask, lastObservations } from '@/features/portal/api'
 import { stateLabel, type Observation } from '@/features/portal/observations'
+import { listNights } from '@/features/reduction/api'
+import { overviewLine, type Line } from '@/features/reduction/text'
 import { leave } from '@/utils/navigateBack'
 
 // One site: how it is now, each line leading to the page with more. The services are in the bar below (SiteNav.vue).
@@ -45,6 +47,7 @@ onMounted(() => {
     if (gone) return
     looked.value = true
     void loadLast()
+    void loadReduction()
   })
   card.acquire()
 })
@@ -65,19 +68,29 @@ async function loadLast(): Promise<void> {
   const task = obs.task ? await fetchTask(api, obs.task) : null
   last.value = { obs, name: (task?.ok && task.value.name) || obs.task || `Observation ${obs.id}` }
 }
+
+// The last night the pipeline reduced.
+const reduction = ref<Line | null>(null)
+async function loadReduction(): Promise<void> {
+  const pipeline = await pipelineOf(domain)
+  if (!pipeline) return
+  const result = await listNights(pipeline.api, pipeline.site, 0, 1)
+  if (result.ok) reduction.value = overviewLine(result.value.site, result.value.nights[0])
+  else if (result.error.kind === 'noAccess') reduction.value = { text: 'No access to the reduction for your account.', tone: 'warning' }
+  // A login that has ended is said above.
+  else if (result.error.kind !== 'signedOut') reduction.value = { text: 'Reduction: no answer', tone: 'muted' }
+}
+const REDUCTION_CLASS = { danger: 'text-danger', warning: 'text-warning', muted: 'text-muted', plain: '' }
+
 function refresh(): void {
   void card.refresh()
   void loadLast()
+  void loadReduction()
 }
 
 const needsSignIn = computed(() => login.value === 'signedOut' || error.value?.kind === 'signedOut')
 const paths = computed(() => new Map(siteNavEntries(domain, site.value).map((e) => [e.tab, e.path])))
 const observations = `/portal/${encodeURIComponent(domain)}/observations`
-
-// Connects with the site's most recently used XMPP login (the first one); the login screen takes the
-// saved password or asks for it.
-const xmppLogin = computed(() => useSiteList().loginsOf(domain)[0])
-const connect = () => void router.push({ name: 'login', query: { connect: xmppLogin.value?.jid } })
 </script>
 
 <template>
@@ -109,6 +122,11 @@ const connect = () => void router.push({ name: 'login', query: { connect: xmppLo
           <span class="what">Last: {{ last.name }}, {{ stateLabel(last.obs.state) }} <span class="text-muted">{{ formatAge((now - last.obs.end) / 1000) }}</span></span>
           <i class="bi bi-chevron-right text-secondary"></i>
         </RouterLink>
+        <RouterLink v-if="paths.has('reduction')" :to="paths.get('reduction')!" class="line" data-testid="overview-reduction">
+          <i class="bi bi-layers text-secondary"></i>
+          <span class="what" :class="reduction && REDUCTION_CLASS[reduction.tone]">{{ reduction?.text ?? 'Reduction' }}</span>
+          <i class="bi bi-chevron-right text-secondary"></i>
+        </RouterLink>
         <RouterLink v-if="paths.has('weather')" :to="paths.get('weather')!" class="line" data-testid="overview-weather">
           <i class="bi bi-cloud-sun text-secondary"></i>
           <span class="what" :class="{ 'text-success': weatherLine?.tone === 'good', 'text-danger': weatherLine?.tone === 'bad' }">{{ weatherLine?.text ?? 'Weather' }}</span>
@@ -126,7 +144,7 @@ const connect = () => void router.push({ name: 'login', query: { connect: xmppLo
               <span class="text-success">{{ counts.running }} running</span>
               <span class="text-secondary">{{ counts.stopped }} stopped</span>
             </span>
-            <span v-else-if="!message">Modules</span>
+            <span v-else-if="!message">Admin</span>
             <span v-for="m in failedModules" :key="m.key" class="d-block small text-danger">
               <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }} <span class="text-muted">({{ m.status }})</span>
             </span>
@@ -141,8 +159,6 @@ const connect = () => void router.push({ name: 'login', query: { connect: xmppLo
           <i class="bi bi-chevron-right text-secondary"></i>
         </RouterLink>
       </div>
-
-      <button v-if="known && xmppLogin" type="button" class="btn btn-outline-secondary w-100 mt-3 target" data-testid="overview-connect" @click="connect">Connect to modules</button>
     </div>
   </div>
 </template>

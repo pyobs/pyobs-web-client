@@ -115,7 +115,7 @@ function pickRecentLogin(recentJid: string) {
   goToPassword()
 }
 
-// Tapping a saved XMPP login in the Sites screen, or "Connect" on a hub card (`?connect=<jid>`): if a password was
+// Tapping a saved XMPP login in the Sites screen, or "Connect" on a site's Modules page (`?connect=<jid>`): if a password was
 // remembered for it, skip straight to a connect attempt — that's the whole
 // point of remembering it. Otherwise prefill the JID and stop at the
 // password step like any other manual login.
@@ -158,10 +158,21 @@ async function handleLogin() {
     loading.value = false
   }
 }
-// A hub card's "Connect" arrives here with the login to use; nothing is stored, and a saved password
-// connects at once.
+// "Connect" on a site's Modules page arrives here with the login to use; nothing is stored, and a saved
+// password connects at once. App.vue shows a spinner instead of this screen while connecting, so after a
+// failed attempt it is set up again: then stop at the password, or a wrong saved one would be tried forever.
 const wantedLogin = route.query.connect
-if (typeof wantedLogin === 'string' && wantedLogin) void onConnectFromConnections(wantedLogin)
+if (typeof wantedLogin === 'string' && wantedLogin) {
+  if (status.value === 'error') {
+    jid.value = wantedLogin
+    screen.value = 'login'
+    goToPassword()
+  } else void onConnectFromConnections(wantedLogin)
+}
+// "Add login" there: the form, for a login on that site.
+const wantedSite = route.query.site
+const jidExample = typeof wantedSite === 'string' && wantedSite ? `user@${wantedSite}` : 'user@xmpp.example.com'
+if (typeof wantedSite === 'string' && wantedSite) screen.value = 'login'
 </script>
 
 <template>
@@ -266,7 +277,7 @@ if (typeof wantedLogin === 'string' && wantedLogin) void onConnectFromConnection
               v-model="jid"
               type="text"
               class="form-control form-control-sm bg-dark border-secondary text-light"
-              placeholder="user@xmpp.example.com"
+              :placeholder="jidExample"
               autocomplete="username"
               :disabled="loading"
               @keydown.enter.prevent="goToPassword"

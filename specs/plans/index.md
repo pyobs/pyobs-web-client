@@ -109,3 +109,7 @@ Implementation plans, checklist-style.
   10 observations of a site. **implemented**, released in 0.27.0
 - [2026-12-25-site-overview.md](2026-12-25-site-overview.md): overview of a site with a bar of its services, cards without buttons.
   **implemented**, released in 0.27.0
+- [2026-12-27-reduction-in-app.md](2026-12-27-reduction-in-app.md): nights reduced by pyobs-pipeline (needs an API there first), and a bar that
+  scrolls sideways. **implemented**, released in 0.28.0
+- [2026-12-27-modules-page.md](2026-12-27-modules-page.md): connecting to a site's modules (XMPP) from the bar, and where disconnecting
+  leads. **implemented**, released in 0.28.0

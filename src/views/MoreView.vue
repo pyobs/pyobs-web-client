@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useXmpp } from '@/composables/useXmpp'
+import { xmppSignOut } from '@/composables/useXmppSignOut'
 import { useLinkedApps } from '@/composables/useLinkedApps'
 import AccountSection from '@/components/AccountSection.vue'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
@@ -23,7 +24,7 @@ const brokenLinkIcons = ref<Record<number, boolean>>({})
 // Sign-out lives here too — missed entirely in the first pass (and in the
 // mockup before it), since the compact shell has no sidebar to hold it.
 const router = useRouter()
-const { jid, disconnect } = useXmpp()
+const { jid } = useXmpp()
 const { activeDomain: adminDomain } = useAdminEntry()
 const { visible: hubVisible } = useHubEntry()
 const { webcamDomain } = useWebcamEntry()
@@ -31,16 +32,6 @@ const { weatherDomain } = useWeatherEntry()
 
 function navigate(to: string) {
   router.push(to)
-}
-
-function handleLogout() {
-  disconnect()
-  // replace, not push — same reasoning as LoginView.vue's post-login
-  // navigation and AppLayout.vue's own handleLogout: nothing authenticated
-  // should be a real back-target from Login once signed out (the router
-  // guard would just bounce back to it anyway), so it must become the new
-  // root, not sit behind Dashboard/etc.
-  router.replace({ name: 'login' })
 }
 </script>
 
@@ -109,11 +100,11 @@ function handleLogout() {
       type="button"
       class="more-row w-100 border-0 bg-transparent text-start rounded-3 mt-3"
       style="border:1px solid #2d3035 !important"
-      @click="handleLogout"
+      @click="xmppSignOut"
     >
       <i class="bi bi-box-arrow-left"></i>
       <span class="flex-grow-1 text-truncate">{{ jid }}</span>
-      <span class="text-muted" style="font-size:0.8rem">sign out</span>
+      <span class="text-muted" style="font-size:0.8rem">Disconnect</span>
     </button>
   </div>
 </template>

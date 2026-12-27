@@ -10,7 +10,8 @@ every service.
 - **Cards** only say how the site is. No buttons, and the weather line is no longer its own button. A tap opens the overview
   (before: the admin page).
 - **Overview** (`/site/:domain`, app only, Keycloak login): observation, last observation, weather, roof, modules. Each line with
-  a page of its own leads there. "Connect to modules" is a button here, not in the bar: it is no service and leads to the XMPP
+  a page of its own leads there. (Changed on 2026-12-27, see [2026-12-27-modules-page.md](2026-12-27-modules-page.md):)
+  "Connect to modules" is a button here, not in the bar: it is no service and leads to the XMPP
   part, which has its own bar.
 - **Bar:** Overview, Portal (schedule, with "Tasks" at the top), Archive (last observations), Weather, Webcams, Admin. Only what the
   site file names. Six is the limit at 360 px (60 px each), a seventh service needs a "More" entry.
