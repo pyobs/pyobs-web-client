@@ -1,23 +1,38 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/AppLayout.vue'
+import SiteDetailLayout from '@/components/hub/SiteDetailLayout.vue'
 import SiteNav from '@/components/hub/SiteNav.vue'
 import LoginView from '@/views/LoginView.vue'
 import { useXmpp } from '@/composables/useXmpp'
 import { usePushNotifications } from '@/composables/usePushNotifications'
 import { useAppLifecycle } from '@/composables/useAppLifecycle'
 import { useExitGuard } from '@/composables/useExitGuard'
-import { useSiteNav } from '@/features/hub/siteNav'
+import { pageOfSite } from '@/router/guard'
+import { modulesPath, shellSite, useSiteNav } from '@/features/hub/siteNav'
 import { useKeyboardAvoidance } from '@/composables/useKeyboardAvoidance'
 
 const { status } = useXmpp()
 const route = useRoute()
+const router = useRouter()
 
 // The bar of a site's services, on their main pages. A large webcam has the whole screen.
 const siteEntries = useSiteNav(() => (route.meta.siteTab && !route.query.cam ? String(route.params.domain) : ''))
 // Last observations without an archive in the site file belong to the portal.
 const siteTab = computed(() => (siteEntries.value.some((e) => e.tab === route.meta.siteTab) ? route.meta.siteTab! : 'portal'))
+
+// The connected site, if its modules are pages of the site. When the connection is lost for good, its Modules page says so.
+const site = computed(shellSite)
+watch(status, (now) => {
+  if (now === 'error' && site.value && route.meta.needs?.includes('xmpp')) void router.replace(modulesPath(site.value))
+})
+
+// Its pages can come up while the old start screen is open, e.g. when the site file arrives after connecting.
+watch([site, () => route.name], ([domain, name]) => {
+  const page = status.value === 'connected' || status.value === 'connecting' ? pageOfSite(name, domain) : undefined
+  if (page) void router.replace(page)
+})
 
 // A no-op on the web (see usePushNotifications.ts) — safe to call
 // unconditionally regardless of login state.
@@ -48,6 +63,7 @@ useKeyboardAvoidance()
   </div>
 
   <LoginView v-else-if="status !== 'connected'" />
+  <SiteDetailLayout v-else-if="site" :domain="site" />
   <AppLayout v-else />
 
   <!-- Guards against an accidental edge-swipe-back exiting the app from

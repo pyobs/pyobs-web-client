@@ -18,7 +18,16 @@ export type GuardRedirect =
   | { name: 'login' }
   | { name: 'dashboard' }
   | { name: 'hub' }
+  | { name: 'site-modules' | 'site-logs'; params: { domain: string } }
   | { name: 'account'; query: { returnTo: string } }
+
+// The start screen, menu and logs of the old XMPP part have their place in the pages of the connected site, if there are any.
+export function pageOfSite(name: unknown, site: string): GuardRedirect | undefined {
+  if (!site) return undefined
+  if (name === 'dashboard' || name === 'more') return { name: 'site-modules', params: { domain: site } }
+  if (name === 'logging') return { name: 'site-logs', params: { domain: site } }
+  return undefined
+}
 
 export function guardRoute(
   to: { name?: unknown; fullPath?: string; meta: { needs?: Need[]; appOnly?: boolean } },
@@ -26,6 +35,8 @@ export function guardRoute(
   keycloak: KeycloakStatus = 'signedOut',
   hubIsStart = false,
   isApp = false,
+  // The connected site, if its modules are pages of the site (siteNav.ts).
+  site = '',
 ): GuardRedirect | undefined {
   // An old bookmark in a browser: on to the start screen, without asking for a login first.
   if (to.meta.appOnly && !isApp) return { name: 'dashboard' }
@@ -39,6 +50,10 @@ export function guardRoute(
   // The start screen of someone who has signed in with Keycloak before, has a site with REST services
   // (`hubIsStart`) and no XMPP session: the hub, not the XMPP login. Everyone else sees no change.
   if (to.name === 'dashboard' && !met.xmpp && hubIsStart) return { name: 'hub' }
+  if (met.xmpp) {
+    const page = pageOfSite(to.name, site)
+    if (page) return page
+  }
   // XMPP first: its login is the start screen.
   if (needs.includes('xmpp') && !met.xmpp) return { name: 'login' }
   // The account screen brings the user back to where they wanted to go.

@@ -1,6 +1,6 @@
 # Modules and logs as pages of a site
 
-Status: step 1 **implemented** (2026-12-27), not released. Step 2 **proposed**, waiting for Tim's go-ahead.
+Status: **implemented** (2026-12-27), not released.
 
 Tim, 2026-12-27: the modules page behaves more or less like its own app. Make it more like a page in the global app. It has its own
 nav, but maybe its Logs can be combined with the app's own logs: use the XMPP logs there if admin is not available and XMPP is connected.
@@ -89,7 +89,7 @@ as before.
 - **While reconnecting**, `App.vue` replaces the whole screen with a spinner. On the Modules page the bar has to stay, so the card shows "Connecting…"
   there. The detail pages keep the full-screen spinner.
 - **Android's back:** the exit question is bound to `dashboard` and `hub`. Someone whose app starts on Modules has nothing behind it, so "Back" must lead to
-  the overview and then to the hub, which asks.
+  the overview and then to the hub, which asks. (Nothing to do: the app never starts there, since the stored session ends with it.)
 
 ### Risks
 
@@ -101,14 +101,25 @@ as before.
 
 ### Work
 
-- [ ] `inSiteShell()` with unit tests, including the web version and XMPP only.
-- [ ] `SiteDetailLayout.vue` (Back, title), used by `App.vue` for the four detail pages.
-- [ ] Module list as a component, used by `SiteModulesView.vue` and `DashboardView.vue`. Remove "Open controls".
-- [ ] Menu on the Modules page, module menu on the module page.
-- [ ] `guard.ts`, `LoginView.vue`, `useXmppSignOut.ts`, `useExitGuard.ts`, `navigateBack.ts`.
-- [ ] Heights of Shell and Events.
-- [ ] Browser tests: connect, open a module, back, disconnect, lost connection, old addresses. The old shell in the web version is unchanged.
-- [ ] Phone (390 x 844) and tablet, then a real phone with a real XMPP server.
+- [x] `inSiteShell()` with unit tests, including the web version and XMPP only.
+- [x] `SiteDetailLayout.vue` (Back, title), used by `App.vue` for the four detail pages.
+- [x] Module list as a component, used by `SiteModulesView.vue` and `DashboardView.vue`. Remove "Open controls".
+- [x] Menu on the Modules page, module menu on the module page.
+- [x] `guard.ts`, `LoginView.vue`, `useXmppSignOut.ts`, `useExitGuard.ts`, `navigateBack.ts`.
+- [x] Heights of Shell and Events.
+- [x] Browser tests: connect, open a module, back, disconnect, lost connection, old addresses. The old shell in the web version is unchanged.
+- [x] Phone and tablet size in the browser.
+- [x] A real phone with real XMPP servers (IAG 50cm, MONET North), for both steps. No module was operated.
+
+## Found on the way
+
+- A site file that arrives only after connecting brings the site shell while `/` is open: `App.vue` then leads to the Modules page.
+- The list of modules with their states was also subscribed to by the Dashboard on a desktop, which never showed it. Not any more.
+- With a saved password the login page connected a second time: it comes up for a moment once connected, before the app has left its
+  address. The server refused the second connection, and the first stayed open unused.
+- `connect()` left the connection it replaced open. It closes it now, also in the web version.
+- Browser tests that hang in the mocked login: Chrome drops everything it is loading when the computer's network changes
+  (`net::ERR_NETWORK_CHANGED` in the trace). Not a problem of the app.
 
 ## Not included
 

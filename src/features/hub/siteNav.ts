@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { domainOf, useSiteList } from '@/composables/useSiteList'
+import { useKeycloak } from '@/composables/useKeycloak'
 import { useSites } from '@/composables/useSites'
 import { useXmpp } from '@/composables/useXmpp'
 import { hubSites } from '@/features/hub/useHubSites'
@@ -57,6 +58,21 @@ export const hasOverview = (domain: string): boolean => hubSites().includes(doma
 
 // Where "Back" leads from the main page of a service that was opened directly.
 export const siteHome = (domain: string): string => (hasOverview(domain) ? overviewPath(domain) : '/')
+
+// Whether the modules of a site are pages of the site (its bar, pages with "Back") instead of the app's old XMPP part with a
+// navigation of its own (AppLayout.vue): like the hub as start screen, for someone who is or was signed in with Keycloak.
+// Everyone else, and the web version, keeps the old one. See specs/plans/2026-12-27-modules-in-site-shell.md.
+export function inSiteShell(domain: string): boolean {
+  const { status, hasLoggedInBefore } = useKeycloak()
+  return domain !== '' && hasOverview(domain) && (status.value === 'signedIn' || hasLoggedInBefore())
+}
+
+// The site of the current XMPP connection (or attempt), if its modules are pages of the site.
+export function shellSite(): string {
+  const jid = useXmpp().jid.value
+  const domain = jid ? domainOf(jid) : ''
+  return inSiteShell(domain) ? domain : ''
+}
 
 export function useSiteNav(domain: () => string) {
   const { status, jid } = useXmpp()

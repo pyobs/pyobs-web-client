@@ -19,8 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- App: the modules are pages of their site, no longer an app within the app. The Modules page shows them at once when connected, with the site's bar
+  below. Events, Shell, Settings, linked apps and "Disconnect" are in its menu. A module page has a menu to switch to another module. The
+  web version, and the app without a pyobs account, keep the navigation they had.
+- App: when the XMPP connection is lost for good, the Modules page says so instead of the login screen.
 - The XMPP logs look like the admin logs: short lines on a phone, filter for text and level, times in UTC. They have a buffer of their own (2000 lines), so
   other events no longer push them out, and "Clear" leaves the events alone.
+
+### Fixed
+
+- A new XMPP connection closes the one it replaces, which could stay on the server as a session that answers no module.
 
 ## [0.28.0] - 2026-12-27
 

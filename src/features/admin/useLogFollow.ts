@@ -1,4 +1,4 @@
-import { nextTick, ref, watch, type Ref } from 'vue'
+import { nextTick, onMounted, ref, watch, type Ref } from 'vue'
 import { isAtBottom, keepPosition, toBottom } from '@/features/admin/logPanel'
 
 // A log panel follows its end while that is in view. Otherwise it stays where it is, and `newLines` says that there is more.
@@ -6,6 +6,9 @@ import { isAtBottom, keepPosition, toBottom } from '@/features/admin/logPanel'
 export function useLogFollow(panel: Ref<HTMLElement | null>, visible: Ref<string[]>, level: Ref<string>, size: Ref<unknown>[]) {
   const newLines = ref(false)
   let movingBack = false
+
+  // The live logs have lines from the start.
+  onMounted(() => toBottom(panel.value))
 
   watch([visible, level], async ([now, nowLevel], [before, beforeLevel]) => {
     if (movingBack) return

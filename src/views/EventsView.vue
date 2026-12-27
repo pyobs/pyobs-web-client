@@ -121,9 +121,9 @@ async function send() {
 </script>
 
 <template>
-  <div class="d-flex flex-column" style="height: calc(100vh - 6rem)">
+  <div class="d-flex flex-column" style="height: var(--page-height, calc(100vh - 6rem))">
     <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
-      <h5 class="text-light fw-semibold mb-0">Events</h5>
+      <h5 class="text-light fw-semibold mb-0 page-title">Events</h5>
       <button class="btn btn-outline-secondary btn-sm ms-auto" @click="toggleSender">
         <i class="bi bi-send me-1"></i>Send event
       </button>

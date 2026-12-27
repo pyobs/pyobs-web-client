@@ -138,7 +138,7 @@ const brokenLinkIcons = ref<Record<number, boolean>>({})
 
 <template>
   <div>
-    <h5 class="text-light fw-semibold mb-4">Settings</h5>
+    <h5 class="text-light fw-semibold mb-4 page-title">Settings</h5>
 
     <AccountSection class="mb-4" />
 

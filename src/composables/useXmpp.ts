@@ -685,7 +685,10 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
     }
     const wsUrl = buildWsUrl(domain)
 
+    // Its callbacks are ignored from here on; left open, it would stay on the server as a session that answers nobody.
+    const replaced = connection
     connection = new Strophe.Connection(wsUrl)
+    replaced?.disconnect('replaced')
 
     connection.connect(userJid, password, (st: number) => {
       // Ignore callbacks from a superseded connection attempt.
