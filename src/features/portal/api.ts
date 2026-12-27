@@ -126,7 +126,7 @@ export async function request<T>(
   api: PortalAdapter,
   path: string,
   parse: (raw: unknown) => T | null,
-  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string>; timeoutMs?: number } = {},
+  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string>; timeoutMs?: number; image?: boolean } = {},
 ): Promise<TaskResult<T>> {
   const write = options.method === 'POST' || options.method === 'PATCH'
   let response

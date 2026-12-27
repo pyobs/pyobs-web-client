@@ -30,6 +30,8 @@ export const PAGE_SIZE = 100
 const FRAMES_TIMEOUT_MS = 20_000
 // The headers are read from the file itself.
 const HEADERS_TIMEOUT_MS = 30_000
+// The archive makes the picture when it is asked for.
+const PREVIEW_TIMEOUT_MS = 60_000
 
 // The archive in the site file, or null: none, or on a domain that may not get a login token.
 export const archiveIn = (site: Pick<SiteInfo, 'services'> | undefined, allowed?: (url: string) => boolean): SharedService | null =>
@@ -86,6 +88,20 @@ export function framesOf(obs: Pick<Observation, 'start' | 'end' | 'obsnum'>, sit
 export function listFrames(api: PortalAdapter, filter: Record<string, string>, level: Level, offset = 0): Promise<TaskResult<FramePage>> {
   const params = { ...filter, RLEVEL: level === 'raw' ? '0' : '1', sort: 'DATE_OBS', order: 'asc', offset: String(offset), limit: String(PAGE_SIZE) }
   return request(api, 'frames/', parseFramePage, { params, timeoutMs: FRAMES_TIMEOUT_MS })
+}
+
+// The newest raw frame of the sky at a site, or null. Raw, because a reduced one only exists after the pipeline has run.
+export async function newestFrame(api: PortalAdapter, site: string): Promise<TaskResult<Frame | null>> {
+  const params = { SITE: site, IMAGETYPE: 'object', RLEVEL: '0', sort: 'DATE_OBS', order: 'desc', limit: '1' }
+  const result = await request(api, 'frames/', parseFramePage, { params, timeoutMs: FRAMES_TIMEOUT_MS })
+  return result.ok ? { ok: true, value: result.value.frames[0] ?? null } : result
+}
+
+// The picture of a frame as a `data:` address. An archive that doesn't know `size` sends its small one (200 px).
+const PREVIEW_SIZE = 800
+export function fetchPreview(api: PortalAdapter, id: number): Promise<TaskResult<string>> {
+  const parse = (raw: unknown): string | null => (typeof raw === 'string' ? raw : null)
+  return request(api, `frames/${id}/preview/`, parse, { params: { size: String(PREVIEW_SIZE) }, timeoutMs: PREVIEW_TIMEOUT_MS, image: true })
 }
 
 export function fetchHeaders(api: PortalAdapter, id: number): Promise<TaskResult<Header[]>> {

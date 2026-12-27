@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Overview of a site: the latest image, from the site's archive (newest raw `object` frame), with object, filter, exposure time and age.
+  Looks for a new one every minute, a tap shows it large with zoom. Needs an `archive` service with a `site` in the site's `pyobs.json`.
+  Sharp only with a pyobs-archive that knows the `size` of a preview, older ones send 200 px.
+
 ## [0.28.0] - 2026-12-27
 
 ### Added
