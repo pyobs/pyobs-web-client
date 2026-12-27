@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { SiteNavEntry, SiteTab } from '@/features/hub/siteNav'
 
 // The bar at the bottom of a site's pages. Going from one service to another replaces the page, so that "Back" always
-// leads to the overview.
+// leads to the overview. With more services than fit, the bar scrolls sideways.
 const props = defineProps<{ entries: SiteNavEntry[]; active: SiteTab }>()
 const router = useRouter()
 
@@ -13,11 +14,25 @@ function open(entry: SiteNavEntry): void {
   else if (entry.tab === 'overview' && window.history.state?.back === entry.path) router.back()
   else void router.replace(entry.path)
 }
+
+// The active entry in the middle, as far as the bar can scroll.
+const bar = ref<HTMLElement | null>(null)
+function showActive(): void {
+  const entry = bar.value?.querySelector<HTMLElement>('.active')
+  if (bar.value && entry) bar.value.scrollLeft = entry.offsetLeft - (bar.value.clientWidth - entry.offsetWidth) / 2
+}
+onMounted(showActive)
+watch([() => props.active, () => props.entries.length], showActive, { flush: 'post' })
+
+// A mouse wheel only turns up and down.
+function onWheel(event: WheelEvent): void {
+  if (bar.value && !event.deltaX) bar.value.scrollLeft += event.deltaY
+}
 </script>
 
 <template>
   <nav class="site-nav" aria-label="Services" data-testid="site-nav">
-    <div class="entries">
+    <div ref="bar" class="entries" data-testid="site-nav-entries" @wheel.passive="onWheel">
       <button
         v-for="e in entries"
         :key="e.tab"
@@ -47,18 +62,26 @@ function open(entry: SiteNavEntry): void {
   border-top: 1px solid #2d3035;
 }
 .entries {
+  position: relative;
   display: flex;
   max-width: 560px;
   height: 56px;
   margin: 0 auto;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* An entry that is cut off shows that there is more. */
+  scrollbar-width: none;
+}
+.entries::-webkit-scrollbar {
+  display: none;
 }
 .entry {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 0 56px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 0;
+  min-width: 56px;
   padding: 0;
   border: 0;
   background: none;

@@ -157,7 +157,7 @@ export function syncWeatherWidgets(): Promise<void> {
   return syncWidgets()
 }
 
-const SERVICE_LABELS: Record<string, string> = { portal: 'Portal', admin: 'Web Admin', weather: 'Weather', archive: 'Archive' }
+const SERVICE_LABELS: Record<string, string> = { portal: 'Portal', admin: 'Web Admin', weather: 'Weather', archive: 'Archive', pipeline: 'Reduction' }
 
 function serviceLink({ type, url }: SiteService): LinkedApp {
   return {
