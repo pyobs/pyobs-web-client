@@ -1,68 +1,8 @@
-import { test, expect, type Page, type Route } from '@playwright/test'
-import { CORS, KEYCLOAK, mockKeycloak } from './keycloakMock'
-import { mockXmpp, online, type XmppMock } from './xmppMock'
+import { test, expect, type Page } from '@playwright/test'
+import { SITE, start } from './siteModulesMock'
 
 // The Modules page with both of its sources, web-admin and XMPP, and with each of them down
 // (specs/plans/2026-12-27-modules-and-admin.md). Everything is mocked.
-
-const SITE = 'north.monet.uni-goettingen.de'
-const JID = `tim@${SITE}`
-type Row = { name: string; status: string; comm_user: string | null; stats?: object | null; restarting?: boolean }
-type Admin = {
-  // How it answers: a status, or not at all (`down`: refuses, `hang`: silence).
-  state: number | 'down' | 'hang'
-  hangingHost: string
-  hosts: Record<string, Row[]>
-}
-const running = (name: string, more: Partial<Row> = {}): Row => ({ name, status: 'running', comm_user: name, stats: { uptime_seconds: 3700 }, ...more })
-
-async function start(page: Page, options: { admin?: Partial<Admin>; noAdmin?: boolean; app?: number; xmpp?: (x: XmppMock) => void } = {}) {
-  online.clear()
-  const admin: Admin = {
-    state: 200,
-    hangingHost: '',
-    hosts: {
-      mn1: [running('telescope', { comm_user: 'telescope-mn' }), running('camera'), running('lost'), running('eaf', { status: 'stopped', stats: null })],
-      mn2: [running('weather', { status: 'failed', stats: null }), running('_test', { comm_user: 'camera', status: 'stopped', stats: null })],
-    },
-    ...options.admin,
-  }
-  await mockKeycloak(page)
-  await page.route(`https://${SITE}/.well-known/pyobs.json`, (route) =>
-    route.fulfill({
-      headers: CORS,
-      json: {
-        version: 1, name: 'North', keycloak: KEYCLOAK, xmpp: { domain: SITE, websocket: `wss://${SITE}/ws` },
-        services: [{ type: options.noAdmin ? 'portal' : 'admin', url: `https://admin.${SITE}/`, api: `https://admin.${SITE}/api/` }],
-      },
-    }),
-  )
-  await page.route(`https://admin.${SITE}/**`, async (route: Route) => {
-    const url = new URL(route.request().url())
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
-    if (admin.state === 'hang') return
-    if (admin.state === 'down') return route.abort('connectionrefused')
-    const json = (body: object, status = 200) => route.fulfill({ status, headers: CORS, json: body })
-    if (url.pathname.endsWith('/app/')) return json({ api_version: options.app ?? 1, bearer: true, features: ['status'] })
-    if (admin.state !== 200) return json({ error: 'no' }, admin.state)
-    if (url.pathname.endsWith('/app/me/')) return json({ username: 'tim', hosts: Object.keys(admin.hosts).map((name) => ({ name, label: name })) })
-    const host = url.searchParams.get('host') ?? ''
-    if (url.pathname.endsWith('/statuses/')) return host === admin.hangingHost ? undefined : json({ modules: admin.hosts[host] })
-    return json({ lines: [] })
-  })
-  const xmpp = await mockXmpp(page, SITE, { 'telescope-mn': ['ITelescope'], camera: ['ICamera'], guest: ['IRoof'] })
-  options.xmpp?.(xmpp)
-  await page.addInitScript(([site, jid]) => {
-    localStorage.setItem('pyobs_keycloak_used', '1')
-    localStorage.setItem('pyobs_app_features', '1')
-    localStorage.setItem('pyobs_site_list', JSON.stringify([{ domain: site }]))
-    localStorage.setItem('pyobs_xmpp_logins', JSON.stringify([{ jid }]))
-    localStorage.setItem(`capacitor-storage_pw:${jid}`, JSON.stringify('right'))
-  }, [SITE, JID] as const)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`/xmpp/${SITE}`)
-  return { admin, xmpp }
-}
 
 const group = (page: Page, name: string) => page.getByTestId(`modules-${name}`)
 const row = (page: Page, name: string) => page.getByTestId('modules-list').getByRole('button').filter({ hasText: name })
@@ -93,13 +33,17 @@ test('one list: processes without a connection, then with what they do', async (
 
   // Controls if it is on XMPP, else the process. Back leads here.
   await row(page, 'telescope').click()
-  await expect(page).toHaveURL(new RegExp(`/module/telescope-mn(@|%40)`))
+  await expect(page).toHaveURL(new RegExp(`/xmpp/${SITE}/process/mn1/telescope$`))
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await row(page, 'weather').click()
-  await expect(page).toHaveURL(new RegExp(`/admin/${SITE}/mn2/weather$`))
+  await expect(page).toHaveURL(new RegExp(`/xmpp/${SITE}/process/mn2/weather$`))
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/xmpp/${SITE}$`))
 
+  // Those with a "_" are folded up.
+  await expect(row(page, '_test')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Deactivated (1)' }).click()
+  await expect(row(page, '_test')).toHaveCount(1)
   await page.getByRole('button', { name: 'mn2', exact: true }).click()
   await expect(row(page, 'telescope')).toHaveCount(0)
   await expect(row(page, 'weather')).toHaveCount(1)
@@ -146,7 +90,7 @@ test('web-admin goes down while the page is open, and comes back by itself', asy
   await expect(row(page, 'eaf')).toHaveClass(/stale/)
   await shot(page, 'list-admin-stale')
   await row(page, 'camera').click()
-  await expect(page).toHaveURL(/\/module\/camera/)
+  await expect(page).toHaveURL(/\/process\/mn1\/camera$/)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   admin.state = 200
   await expect(row(page, 'eaf')).not.toHaveClass(/stale/, { timeout: 45000 })
@@ -180,11 +124,11 @@ test('XMPP goes down while the page is open: the processes stay usable', async (
   xmpp.drop()
   await expect(card(page).getByRole('alert')).toBeVisible({ timeout: 10000 })
   await expect(page).toHaveURL(new RegExp(`/xmpp/${SITE}$`))
-  await expect(row(page, 'guest')).toBeDisabled()
+  await expect(row(page, 'guest')).toHaveClass(/stale/)
   await expect(group(page, 'attention').getByRole('button')).toHaveCount(1)
   await shot(page, 'list-xmpp-lost')
   await row(page, 'camera').click()
-  await expect(page).toHaveURL(new RegExp(`/admin/${SITE}/mn1/camera$`))
+  await expect(page).toHaveURL(/\/process\/mn1\/camera$/)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
 
   xmpp.accept()

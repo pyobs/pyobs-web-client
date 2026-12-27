@@ -18,7 +18,7 @@ export type GuardRedirect =
   | { name: 'login' }
   | { name: 'dashboard' }
   | { name: 'hub' }
-  | { name: 'site-modules' | 'site-logs'; params: { domain: string } }
+  | { name: 'site-modules' | 'site-logs' | 'site-process' | 'site-account'; params: Record<string, string> }
   | { name: 'account'; query: { returnTo: string } }
 
 // The start screen, menu and logs of the old XMPP part have their place in the pages of the connected site, if there are any.
@@ -26,6 +26,18 @@ export function pageOfSite(name: unknown, site: string): GuardRedirect | undefin
   if (!site) return undefined
   if (name === 'dashboard' || name === 'more') return { name: 'site-modules', params: { domain: site } }
   if (name === 'logging') return { name: 'site-logs', params: { domain: site } }
+  return undefined
+}
+
+// The pages of web-admin and of a module have their place there too, whatever is connected or down.
+export function shellRedirect(to: { name?: unknown; params: Record<string, unknown> }, inShell: (domain: string) => boolean): GuardRedirect | undefined {
+  const { domain, host, module, jid, tab } = Object.fromEntries(Object.entries(to.params).map(([k, v]) => [k, typeof v === 'string' ? v : '']))
+  if (to.name === 'admin' && inShell(domain!)) return { name: 'site-modules', params: { domain: domain! } }
+  if (to.name === 'admin-module' && inShell(domain!)) return { name: 'site-process', params: { domain: domain!, host: host!, module: module! } }
+  if (to.name === 'module' && jid?.includes('@')) {
+    const [user, site] = jid.split('/')[0]!.toLowerCase().split('@')
+    if (user && site && inShell(site)) return { name: 'site-account', params: { domain: site, user, ...(tab ? { tab } : {}) } }
+  }
   return undefined
 }
 

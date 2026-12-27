@@ -13,8 +13,8 @@ const tabs = (services: object[], allowed: (url: string) => boolean = () => true
 describe('entries of the bar', () => {
   const all = ['admin', 'webcam', 'weather', 'pipeline', 'archive', 'portal'].map((t) => service(t, { webcam: { name: 'Inside' }, pipeline: { site: 's' } }[t] ?? {}))
   it('one per service, in a fixed order', () => {
-    expect(tabs(all)).toEqual(['overview', 'xmpp', 'logs', 'portal', 'archive', 'reduction', 'weather', 'webcams', 'admin'])
-    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(9)
+    expect(tabs(all)).toEqual(['overview', 'xmpp', 'logs', 'portal', 'archive', 'reduction', 'weather', 'webcams'])
+    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(8)
     expect(tabs([])).toEqual(['overview'])
     expect(siteNavEntries(D, undefined, () => true)).toHaveLength(1)
   })

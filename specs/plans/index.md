@@ -118,4 +118,4 @@ Implementation plans, checklist-style.
   archive as fallback. **implemented**, released in 0.29.0
 - [2026-12-27-modules-in-site-shell.md](2026-12-27-modules-in-site-shell.md): modules as pages of a site instead of an app of their own, and one
   Logs page with XMPP logs where admin has none. **implemented**, released in 0.29.0
-- [2026-12-27-modules-and-admin.md](2026-12-27-modules-and-admin.md): one list and one page per module instead of Modules and Admin, in the app. Step 1 (list) **implemented**, not released, step 2 **proposed**
+- [2026-12-27-modules-and-admin.md](2026-12-27-modules-and-admin.md): one list and one page per module instead of Modules and Admin, in the app. **implemented**, not released

@@ -20,13 +20,15 @@ export type XmppSide = {
   connectedForS: number
 }
 
-export type Group = 'attention' | 'busy' | 'idle' | 'stopped'
+export type Group = 'attention' | 'busy' | 'idle' | 'stopped' | 'deactivated'
 export type MergedModule = {
   key: string
   name: string
   // Of web-admin, null for a module that is only on XMPP.
   // `stale`: its status is old, also if the module itself is on XMPP right now.
   process: { host: string; hostLabel: string; name: string; status: string; restarting: boolean; stale: boolean } | null
+  // Its XMPP account, if that is clear.
+  user: string | null
   // On XMPP right now.
   jid: string | null
   live: LiveState | null
@@ -60,11 +62,12 @@ function groupOf(row: ModuleRow | null, live: LiveState | null, stale: boolean):
   const process = row && !(stale && live) ? row : null
   if (process && !isDeactivated(process.name) && problemStatus(process)) return 'attention'
   if (live) return live.bucket === 'attention' ? 'attention' : live.bucket === 'running' ? 'busy' : 'idle'
-  if (process && (process.status === 'stopped' || isDeactivated(process.name)) && process.status !== 'running') return 'stopped'
+  if (process && isDeactivated(process.name) && process.status !== 'running') return 'deactivated'
+  if (process?.status === 'stopped') return 'stopped'
   return 'idle'
 }
 
-const ORDER: Record<Group, number> = { attention: 0, busy: 1, idle: 2, stopped: 3 }
+const ORDER: Record<Group, number> = { attention: 0, busy: 1, idle: 2, stopped: 3, deactivated: 4 }
 
 export function mergeModules(admin: AdminSide | null, xmpp: XmppSide | null): MergedModule[] {
   const processes: Process[] = (admin?.hosts ?? []).flatMap((host) => (admin!.modules[host.name] ?? []).map((row) => ({ host, row })))
@@ -94,6 +97,7 @@ export function mergeModules(admin: AdminSide | null, xmpp: XmppSide | null): Me
       key: `${host.name}/${row.name}`,
       name: row.name,
       process: { host: host.name, hostLabel: host.label, name: row.name, status: row.status, restarting: row.restarting, stale },
+      user: user ?? null,
       jid: live?.jid ?? null,
       live: live?.live ?? null,
       stale: stale && !live,
@@ -108,14 +112,13 @@ export function mergeModules(admin: AdminSide | null, xmpp: XmppSide | null): Me
     if (taken.has(user)) continue
     const live = xmpp!.stale ? null : m.live
     merged.push({
-      key: m.jid, name: m.name, process: null, jid: live ? m.jid : null, live, stale: live === null, unseen: false,
+      key: m.jid, name: m.name, process: null, user, jid: live ? m.jid : null, live, stale: live === null, unseen: false,
       group: groupOf(null, live, false),
     })
   }
   return merged.sort(
     (a, b) =>
       ORDER[a.group] - ORDER[b.group] ||
-      Number(isDeactivated(a.name)) - Number(isDeactivated(b.name)) ||
       a.name.localeCompare(b.name) ||
       a.key.localeCompare(b.key),
   )

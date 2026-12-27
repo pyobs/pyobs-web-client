@@ -21,6 +21,9 @@ export function goUp(router: Router, parent: string, also?: string): void {
   else void router.replace(parent)
 }
 
+// Whether the last page is one below `path`.
+export const cameFromBelow = (path: string): boolean => previous()?.startsWith(`${path}/`) ?? false
+
 // From the main page of a service: to where it was opened from (the overview, the menu of the XMPP part), else to `fallback`.
 export function leave(router: Router, fallback: string): void {
   const back = previous()

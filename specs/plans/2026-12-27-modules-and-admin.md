@@ -1,6 +1,6 @@
 # One page for modules and admin
 
-Status: step 1 **implemented** (2026-12-27), not released. Step 2 **proposed**, waiting for Tim's go-ahead.
+Status: **implemented** (2026-12-27), not released.
 
 Tim: integrate the module page and the admin page, they show the same list of modules.
 
@@ -164,19 +164,23 @@ A missing half never makes a module look faulty.
 
 ### Work
 
-- [ ] `SiteModuleView.vue`, with the widgets part of `ModulePageView.vue` and the process and log parts of `AdminModuleView.vue` as components. The old
+- [x] `SiteModuleView.vue`, with the widgets part of `ModulePageView.vue` and the process and log parts of `AdminModuleView.vue` as components. The old
   pages use the same components.
-- [ ] Routes, redirects, `guard.ts`, `navigateBack.ts`, `siteNav.ts`, links in the overview and the log panels.
-- [ ] Unit tests for the redirects, in the site shell and in the web version.
-- [ ] Browser tests: operate and restart one module, stop needs two taps, no admin access, old addresses, web version unchanged.
-- [ ] Browser tests for outages as in step 1: restart and logs with XMPP down, operating the module with web-admin down or hanging.
-- [ ] Phone and tablet, then a real phone. No process is stopped or restarted there without Tim's go-ahead.
+- [x] Routes, redirects, `guard.ts`, `navigateBack.ts`, `siteNav.ts`, links in the overview and the log panels.
+- [x] Unit tests for the redirects, in the site shell and in the web version.
+- [x] Browser tests: operate and restart one module, stop needs two taps, no admin access, old addresses, web version unchanged.
+- [x] Browser tests for outages as in step 1: restart and logs with XMPP down, operating the module with web-admin down or hanging.
+- [x] Phone and tablet, then a real phone. No process is stopped or restarted there without Tim's go-ahead.
 
 ## Found on the way
 
 - After a reconnect the app kept modules that had gone offline in the meantime. The list now starts empty with every connection.
 - A module on XMPP doesn't show its process state while that is old: "running" next to a live state would look current.
 - Without XMPP the group is called "Running", not "Idle": nobody knows whether the modules are idle.
+- When the admin login ends while somebody operates a module, the process is unknown, and with it the module of the address. The page remembers
+  its account, so the controls stay.
+- Opened by its process while web-admin is down (after a reload), the page can't know the module. It says so and doesn't call it "not seen".
+- Deactivated modules (`_…`) have a group of their own in the list, folded up. Before, "0 stopped" stood above a list of stopped ones.
 - Connecting by hand still covers the page with the spinner of the login, for 15 s at most.
 
 ## Not included

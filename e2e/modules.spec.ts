@@ -110,16 +110,15 @@ async function connected(page: Page) {
 test('a module and the other pages: "Back" leads to the modules, no second bar', async ({ page }) => {
   await connected(page)
   await list(page).getByText('dome').click()
-  await expect(page).toHaveURL(new RegExp(`/module/dome@${NORTH}/roof$`))
+  await expect(page).toHaveURL(new RegExp(`/xmpp/${NORTH}/account/dome$`))
   const choice = page.getByLabel('Module', { exact: true })
   await expect(choice.locator('option:checked')).toHaveText('dome')
-  // Not the one without a page of its own.
-  await expect(choice.locator('option')).toHaveText(['camera', 'dome'])
+  await expect(choice.locator('option')).toHaveText(['camera', 'dome', 'helper'])
   await expect(page.getByTestId('site-nav')).toHaveCount(0)
   await expect(page.getByText('Dashboard')).toHaveCount(0)
   await shot(page, 'module')
   await choice.selectOption('camera')
-  await expect(page).toHaveURL(new RegExp(`/module/camera@${NORTH}/camera$`))
+  await expect(page).toHaveURL(new RegExp(`/xmpp/${NORTH}/account/camera$`))
   await back(page)
   await onModules(page, NORTH)
 
@@ -163,11 +162,13 @@ test('a lost connection comes back, and if it does not, the Modules page says so
   await expect(page.getByTestId('site-nav')).toBeVisible()
 
   await list(page).getByText('dome').click()
-  await expect(page).toHaveURL(/\/module\//)
+  await expect(page).toHaveURL(/\/account\/dome$/)
   xmpp.refuse()
   xmpp.drop()
-  await onModules(page, NORTH)
+  // The page stays, says that a command may have been lost, and connects again.
   await expect(page.getByRole('alert')).toContainText('Connection failed', { timeout: 15000 })
+  await expect(page.getByText('The connection was lost. A command sent just before')).toBeVisible()
+  await expect(page).toHaveURL(/\/account\/dome$/)
   await expect(button(page, 'Connect')).toBeVisible()
 })
 
