@@ -1,9 +1,11 @@
 import { ref } from 'vue'
-import type { TaskError, TaskResult } from '@/features/portal/api'
 import { formatAge } from '@/features/admin/format'
+import { exposureText } from '@/features/archive/api'
+import type { TaskError, TaskResult } from '@/features/portal/api'
 
 // The latest image of a site: asks its source for the newest one every minute and loads the picture only if it is another one.
-// Where the images come from is up to the source, today that is only the archive (`archiveImages`).
+// Where the images come from is up to the source: the image module of the site (`moduleImages`), its archive (`archiveImages`), or the
+// first of them that has one (`firstOf`).
 
 // `time`: when the exposure began (ms). `details`: filter and exposure time.
 export type ImageInfo = { id: string; time: number; title: string; details: string }
@@ -15,6 +17,37 @@ export type ImageSource = {
 export type LatestImage = ImageInfo & { url: string }
 
 export const LATEST_INTERVAL_MS = 60_000
+
+export const imageDetails = (filter: string, exposure: number | null): string => [filter, exposureText(exposure)].filter(Boolean).join(' · ')
+
+// Asks one source after the other until one has an image, the next one also if one gives no access or doesn't answer. Null without
+// any source. The ids get the name of their source in front (`archive:123`), so that the picture comes from the same one.
+export function firstOf(sources: Record<string, ImageSource | null>): ImageSource | null {
+  const all = Object.entries(sources).flatMap(([name, source]) => (source ? [{ name, source }] : []))
+  if (!all.length) return null
+  return {
+    async newest() {
+      let problem: TaskError | null = null
+      for (const { name, source } of all) {
+        const result = await source.newest().catch((): TaskResult<never> => ({ ok: false, error: { kind: 'unavailable' } }))
+        if (!result.ok) problem = result.error
+        else if (result.value) return { ok: true, value: { ...result.value, id: `${name}:${result.value.id}` } }
+      }
+      return problem ? { ok: false, error: problem } : { ok: true, value: null }
+    },
+    async load(id) {
+      const source = all.find(({ name }) => name === sourceName(id))?.source
+      return source ? source.load(id.slice(id.indexOf(':') + 1)) : { ok: false, error: { kind: 'notFound' } }
+    },
+  }
+}
+
+const sourceName = (id: string): string => (id.includes(':') ? id.slice(0, id.indexOf(':')) : '')
+
+// Whether an image takes the place of the shown one. From another source only if it is newer: when the module fails for a moment, the
+// archive has the same image or an older one.
+const replaces = (next: ImageInfo, shown: ImageInfo | null): boolean =>
+  !shown || (next.id !== shown.id && (sourceName(next.id) === sourceName(shown.id) || next.time > shown.time))
 
 export function createLatestImage(getSource: () => Promise<ImageSource | null>) {
   // Stays when a later attempt fails.
@@ -35,7 +68,7 @@ export function createLatestImage(getSource: () => Promise<ImageSource | null>) 
     const newest = await source.newest()
     if (!newest.ok) return newest.error
     if (!newest.value) image.value = null
-    else if (newest.value.id !== image.value?.id) {
+    else if (replaces(newest.value, image.value)) {
       const picture = await source.load(newest.value.id)
       if (!picture.ok) return picture.error
       image.value = { ...newest.value, url: picture.value }

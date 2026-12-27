@@ -115,4 +115,4 @@ Implementation plans, checklist-style.
   leads. **implemented**, released in 0.28.0
 - [2026-12-27-latest-image.md](2026-12-27-latest-image.md): the latest image of a site on its overview, from the archive. **implemented**, not released
 - [2026-12-27-latest-image-module.md](2026-12-27-latest-image-module.md): the latest image from pyobs-core's `LatestImageServer`, with the
-  archive as fallback. **proposed**
+  archive as fallback. **implemented**, not released

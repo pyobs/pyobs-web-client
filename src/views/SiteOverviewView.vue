@@ -9,6 +9,8 @@ import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
 import { formatAge } from '@/features/admin/format'
+import { firstOf } from '@/features/hub/latestImage'
+import { moduleImages } from '@/features/hub/moduleImages'
 import { hasOverview, siteNavEntries } from '@/features/hub/siteNav'
 import { useSiteStatus } from '@/features/hub/siteStatus'
 import { useSiteCard } from '@/features/hub/useHub'
@@ -84,6 +86,8 @@ async function loadReduction(): Promise<void> {
 }
 const REDUCTION_CLASS = { danger: 'text-danger', warning: 'text-warning', muted: 'text-muted', plain: '' }
 
+// The module has an image within seconds, the archive only later.
+const images = async () => firstOf({ module: await moduleImages(domain), archive: await archiveImages(domain) })
 const image = ref<InstanceType<typeof LatestImage> | null>(null)
 function refresh(): void {
   void card.refresh()
@@ -163,7 +167,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
           <i class="bi bi-chevron-right text-secondary"></i>
         </RouterLink>
       </div>
-      <LatestImage v-if="known && looked" ref="image" class="mt-3" :source="() => archiveImages(domain)" :now="now" />
+      <LatestImage v-if="known && looked" ref="image" class="mt-3" :source="images" :now="now" />
     </div>
   </div>
 </template>

@@ -1,14 +1,16 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CORS, KEYCLOAK, mockKeycloak } from './keycloakMock'
 
-// The latest image on the overview of a site, with a mocked archive. Needs no XMPP server.
+// The latest image on the overview of a site, with a mocked archive and image module. Needs no XMPP server.
 
 const SITE = 'monet.saao.ac.za'
 const ARCHIVE = 'https://archive.monet.uni-goettingen.de/'
+const MODULE = `https://${SITE}/latest-image/`
 const NOW = Date.parse('2026-11-10T22:00:00Z')
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="100%" height="100%" fill="teal"/></svg>'
 
 type Mock = { id: number; status: number; empty: boolean; asked: URL[]; previews: { url: URL; auth: string | undefined }[] }
+type ModuleMock = { id: string; time: string; status: number; asked: { file: string; auth: string | undefined }[] }
 
 async function mockSite(page: Page, archive: object | null = { site: 'monets' }): Promise<Mock> {
   const mock: Mock = { id: 1, status: 200, empty: false, asked: [], previews: [] }
@@ -34,6 +36,23 @@ async function mockSite(page: Page, archive: object | null = { site: 'monets' })
     if (url.pathname.endsWith('/preview/')) return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: SVG })
     const frame = { id: mock.id, basename: `monets_${mock.id}`, DATE_OBS: '2026-11-10T21:57:00', FILTER: 'V', OBJECT: `M${mock.id}`, EXPTIME: 60, OBSTYPE: 'object' }
     return route.fulfill({ headers: CORS, json: { count: mock.empty ? 0 : 1, results: mock.empty ? [] : [frame] } })
+  })
+  return mock
+}
+// The image module of the site. Called after mockSite, whose site file doesn't name it.
+async function mockModule(page: Page, entry: object = {}, archive = true): Promise<ModuleMock> {
+  const mock: ModuleMock = { id: 'aaa', time: '2026-11-10T21:59:00.000Z', status: 200, asked: [] }
+  // without `admin` or `portal` a site has no overview
+  const admin = { type: 'admin', url: `https://admin.${SITE}/`, api: `https://admin.${SITE}/api/` }
+  const services = [admin, { type: 'image', url: MODULE, ...entry }, ...(archive ? [{ type: 'archive', url: ARCHIVE, api: ARCHIVE, site: 'monets' }] : [])]
+  await page.route(`https://${SITE}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'MONET South', keycloak: KEYCLOAK, services } }))
+  await page.route(`${MODULE}**`, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    const file = route.request().url().slice(MODULE.length)
+    mock.asked.push({ file, auth: route.request().headers()['authorization'] })
+    if (mock.status !== 200) return route.fulfill({ status: mock.status, headers: CORS, body: 'No image.' })
+    if (file !== 'latest.json') return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: SVG })
+    return route.fulfill({ headers: CORS, json: { id: mock.id, type: 'object', time: mock.time, object: `Module ${mock.id}`, filter: 'R', exposure: 30 } })
   })
   return mock
 }
@@ -116,3 +135,62 @@ for (const [name, archive] of [['no archive', null], ['an archive that names no 
     await expect(block(page)).toHaveCount(0)
   })
 }
+
+test('a public image module is enough, and gets no token', async ({ page }) => {
+  const archive = await mockSite(page)
+  const mock = await mockModule(page, {}, false)
+  await page.goto(`/site/${SITE}`)
+  await expect(picture(page)).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('latest-image-title')).toHaveText('Module aaa')
+  await expect(block(page)).toContainText('R · 30 s')
+  await expect(page.getByTestId('latest-image-age')).toHaveText('1 min ago')
+  await expect(picture(page)).toHaveAttribute('src', `${MODULE}aaa.jpg`)
+  expect(await picture(page).evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBe(800)
+  mock.id = 'bbb'
+  await page.clock.runFor(61_000)
+  await expect(picture(page)).toHaveAttribute('src', `${MODULE}bbb.jpg`)
+  expect(mock.asked.filter((a) => a.auth !== undefined)).toEqual([])
+  expect(archive.asked).toHaveLength(0)
+})
+
+test('an image module with a login gets the token, and the archive is not asked', async ({ page }) => {
+  const archive = await mockSite(page)
+  const mock = await mockModule(page, { login: true })
+  await page.goto(`/site/${SITE}`)
+  await expect(page.getByTestId('latest-image-title')).toHaveText('Module aaa', { timeout: 15000 })
+  await expect(picture(page)).toHaveAttribute('src', /^data:image/)
+  expect(mock.asked.map((a) => a.file)).toEqual(expect.arrayContaining(['latest.json', 'aaa.jpg']))
+  for (const { auth } of mock.asked) expect(auth).toMatch(/^Bearer /)
+  expect(archive.asked).toHaveLength(0)
+})
+
+test('the archive takes over from the module, but never with an older image', async ({ page }) => {
+  const archive = await mockSite(page)
+  const mock = await mockModule(page)
+  mock.status = 502
+  await page.goto(`/site/${SITE}`)
+  await expect(page.getByTestId('latest-image-title')).toHaveText('M1', { timeout: 15000 })
+  await expect(page.getByTestId('latest-image-problem')).toHaveCount(0)
+  // the module is back, with a newer image
+  mock.status = 200
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByTestId('latest-image-title')).toHaveText('Module aaa')
+  // and gone again
+  mock.status = 502
+  const asked = archive.asked.length
+  await page.clock.runFor(61_000)
+  await expect.poll(() => archive.asked.length).toBeGreaterThan(asked)
+  await expect(page.getByTestId('latest-image-title')).toHaveText('Module aaa')
+  await expect(page.getByTestId('latest-image-problem')).toHaveCount(0)
+})
+
+test('neither the module nor the archive has an image', async ({ page }) => {
+  const archive = await mockSite(page)
+  archive.empty = true
+  const mock = await mockModule(page)
+  mock.status = 404
+  await page.goto(`/site/${SITE}`)
+  await expect.poll(() => archive.asked.length, { timeout: 15000 }).toBeGreaterThan(0)
+  expect(mock.asked[0]!.file).toBe('latest.json')
+  await expect(block(page)).toHaveCount(0)
+})

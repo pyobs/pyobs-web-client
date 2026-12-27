@@ -1,6 +1,6 @@
 # Latest image from the pyobs module
 
-Status: **proposed** (2026-12-27).
+Status: **implemented** (2026-12-27), not released. The site file and the phone test are open.
 
 Follows [2026-12-27-latest-image.md](2026-12-27-latest-image.md), where the image on the site overview comes from the archive. Adds
 pyobs-core's `LatestImageServer` as a second source: faster, and also for sites without an archive.
@@ -13,6 +13,7 @@ be released after it has run at one site.
 
 - Public or with login is a choice per site, named in its `pyobs.json`.
 - The module is asked first, then the archive.
+- The type in the site file is called `image`.
 - Images first. Spectra come later from the same interface and need no change here.
 
 ## Site file
@@ -45,14 +46,14 @@ be released after it has run at one site.
 
 ## Work
 
-- [ ] `siteInfo.ts`: `login`. Unit tests: only `true` counts, address on another domain refused.
-- [ ] `src/features/hub/moduleImages.ts`: parser and source. Unit tests: broken answers, missing fields, 404, public without a token,
+- [x] `siteInfo.ts`: `login`. Unit tests: only `true` counts, address on another domain refused.
+- [x] `src/features/hub/moduleImages.ts`: parser and source. Unit tests: broken answers, missing fields, 404, public without a token,
       login only to allowed domains.
-- [ ] `firstOf` and "no step back" in `latestImage.ts`. Unit tests: every reason to go on, module back after a failure, older image
+- [x] `firstOf` and "no step back" in `latestImage.ts`. Unit tests: every reason to go on, module back after a failure, older image
       from the archive, both without an image.
-- [ ] `SiteOverviewView.vue`: both sources.
-- [ ] Browser tests: module only, module with login, module down with archive, neither.
-- [ ] CHANGELOG, `specs/design/integrated-site-services.md` (site file, latest image).
+- [x] `SiteOverviewView.vue`: both sources.
+- [x] Browser tests: module only, module with login, module down with archive, neither.
+- [x] CHANGELOG, `specs/design/integrated-site-services.md` (site file, latest image).
 - [ ] `pyobs.json` of the first site, after step 5 of the core plan.
 - [ ] Phone test there: public or login, and the archive with the module stopped.
 
@@ -62,7 +63,3 @@ be released after it has run at one site.
   not by `login` in the site file, which only tells the app what to expect.
 - **Access differs:** the archive can limit frames to projects, the module can't. With both at a site, the module shows images the
   archive might hide.
-
-## Open questions
-
-1. **Name of the type:** `image`? Recommendation: yes, short like `webcam`.

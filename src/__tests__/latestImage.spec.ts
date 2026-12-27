@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchPreview, newestFrame } from '../features/archive/api'
-import { createLatestImage, imageAge, imageProblem, LATEST_INTERVAL_MS, type ImageInfo } from '../features/hub/latestImage'
+import { createLatestImage, firstOf, imageAge, imageProblem, LATEST_INTERVAL_MS, type ImageInfo } from '../features/hub/latestImage'
 import type { PortalRequest } from '../features/portal/adapter'
 import type { TaskError, TaskResult } from '../features/portal/api'
 
@@ -26,6 +26,43 @@ describe('the newest frame of an archive', () => {
     const api = adapter('data:image/png;base64,AA==')
     expect(await fetchPreview(api, 7)).toEqual(ok('data:image/png;base64,AA=='))
     expect(api.request).toHaveBeenCalledWith('frames/7/preview/', expect.objectContaining({ image: true, params: { size: '800' } }))
+  })
+})
+
+describe('the first source with an image', () => {
+  const source = (newest: TaskResult<ImageInfo | null>) => ({ newest: vi.fn(async () => newest), load: vi.fn(async (id: string) => ok(`data:${id}`)) })
+
+  it('is asked alone, and gives the picture', async () => {
+    const module = source(ok(info('a')))
+    const archive = source(ok(info('1')))
+    const both = firstOf({ module, archive })!
+    expect(await both.newest()).toEqual(ok(info('module:a')))
+    expect(archive.newest).not.toHaveBeenCalled()
+    expect(await both.load('module:a')).toEqual(ok('data:a'))
+    expect(await both.load('archive:1')).toEqual(ok('data:1'))
+    expect(archive.load).toHaveBeenCalledWith('1')
+    expect(await both.load('other:1')).toMatchObject({ ok: false })
+  })
+
+  it.each([['no image', ok(null)], ['no access', failed('noAccess')], ['no answer', failed('unavailable')]])('is the next one after %s', async (_name, result) => {
+    expect(await firstOf({ module: source(result), archive: source(ok(info('1'))) })!.newest()).toEqual(ok(info('archive:1')))
+  })
+
+  it('is the next one after one that throws', async () => {
+    const module = { ...source(ok(null)), newest: () => Promise.reject(new Error('no')) }
+    expect(await firstOf({ module, archive: source(ok(info('1'))) })!.newest()).toEqual(ok(info('archive:1')))
+  })
+
+  it('says the last problem if none has an image', async () => {
+    const newest = (a: TaskResult<null>, b: TaskResult<null>) => firstOf({ module: source(a), archive: source(b) })!.newest()
+    expect(await newest(ok(null), ok(null))).toEqual(ok(null))
+    expect(await newest(failed('unavailable'), failed('noAccess'))).toEqual(failed('noAccess'))
+    expect(await newest(failed('unavailable'), ok(null))).toEqual(failed('unavailable'))
+  })
+
+  it('is the only one there is, or none', async () => {
+    expect(await firstOf({ module: null, archive: source(ok(info('1'))) })!.newest()).toEqual(ok(info('archive:1')))
+    expect(firstOf({ module: null, archive: null })).toBeNull()
   })
 })
 
@@ -96,6 +133,27 @@ describe('the latest image', () => {
     latest.start()
     await settle()
     expect([latest.image.value, latest.error.value]).toEqual([null, null])
+    latest.stop()
+  })
+
+  it('does not step back to an older image from another source', async () => {
+    const { source, latest } = setup()
+    const next = async (id: string, minutes: number) => {
+      source.newest.mockResolvedValue(ok({ ...info(id), time: T + minutes * 60_000 }))
+      await latest.refresh()
+      return latest.image.value?.id
+    }
+    latest.start()
+    await settle()
+    expect(await next('module:b', 10)).toBe('module:b')
+    // the same exposure or an older one from the archive
+    expect(await next('archive:1', 10)).toBe('module:b')
+    expect(await next('archive:1', 5)).toBe('module:b')
+    expect(latest.error.value).toBeNull()
+    expect(source.load).toHaveBeenCalledTimes(2)
+    expect(await next('archive:2', 15)).toBe('archive:2')
+    // the same source is always right
+    expect(await next('archive:3', 1)).toBe('archive:3')
     latest.stop()
   })
 
