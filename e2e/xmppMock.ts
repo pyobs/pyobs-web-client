@@ -13,6 +13,12 @@ export type XmppMock = {
   open: () => number
   // No new connection from now on.
   refuse: () => void
+  // The server takes connections, but never says anything.
+  hang: () => void
+  // Back to normal.
+  accept: () => void
+  // A module goes offline.
+  leave: (module: string) => void
 }
 
 // Which accounts are connected right now.
@@ -20,6 +26,7 @@ export const online = new Set<string>()
 
 export async function mockXmpp(page: Page, domain: string, modules: Record<string, string[]> = {}): Promise<XmppMock> {
   let refusing = false
+  let hanging = false
   let socket: WebSocketRoute | undefined
   let opened = 0
   const open = new Set<WebSocketRoute>()
@@ -30,6 +37,7 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
     let user = ''
     ws.onMessage((raw) => {
       const text = String(raw)
+      if (hanging) return
       if (refusing) return ws.send('<close xmlns="urn:ietf:params:xml:ns:xmpp-framing"/>')
       if (text.startsWith('<open')) {
         ws.send(`<open xmlns="urn:ietf:params:xml:ns:xmpp-framing" from="${domain}" id="s" version="1.0"/>`)
@@ -82,6 +90,9 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
     drop: () => socket!.close(),
     opened: () => opened,
     open: () => open.size,
-    refuse: () => (refusing = true),
+    refuse: () => void (refusing = true),
+    hang: () => void (hanging = true),
+    accept: () => void (refusing = hanging = false),
+    leave: (module) => socket!.send(`<presence xmlns="jabber:client" type="unavailable" from="${module}@${domain}/pyobs"/>`),
   }
 }

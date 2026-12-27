@@ -98,6 +98,11 @@ LoggingView
 ===========
 Live ``LogEvent`` stream via versioned event PubSub, with real filtering.
 
+SiteModulesView
+===============
+The modules of a site in the app: their processes from its web-admin and their live states over XMPP, merged by XMPP account into
+one list. Either may be missing or down, the other half stays usable.
+
 SiteLogsView
 ============
 The logs of a site, from its web-admin (all modules, all hosts) or, where that can't show any, live from the modules over XMPP

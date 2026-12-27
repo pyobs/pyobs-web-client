@@ -5,7 +5,7 @@ export type ModuleCounts = { total: number; running: number; problems: number; s
 export type ProblemModule = { name: string; status: 'failed' | 'unknown' | 'restarting' }
 type Row = { name: string; status: string; restarting?: boolean }
 
-function problemStatus(m: Row): ProblemModule['status'] | null {
+export function problemStatus(m: Row): ProblemModule['status'] | null {
   if (m.status === 'failed' || m.status === 'unknown') return m.status
   return m.restarting === true && m.status !== 'running' ? 'restarting' : null
 }

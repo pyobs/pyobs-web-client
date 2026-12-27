@@ -1,6 +1,6 @@
 # One page for modules and admin
 
-Status: **proposed** (2026-12-27), waiting for Tim's go-ahead.
+Status: step 1 **implemented** (2026-12-27), not released. Step 2 **proposed**, waiting for Tim's go-ahead.
 
 Tim: integrate the module page and the admin page, they show the same list of modules.
 
@@ -65,7 +65,7 @@ XMPP belong together if `comm_user` is the user part of the JID. Names are not c
   it is that one. Otherwise process state only, for all of them, and the XMPP module gets a row of its own.
 - **Only on XMPP:** a row without process state.
 
-A pure function, `mergeModules(admin, xmpp, situation)`, with unit tests for each case here and below. The page only shows its result.
+A pure function, `mergeModules(admin, xmpp)`, with unit tests for each case here and below. The page only shows its result.
 
 ## Step 1: the list (first PR)
 
@@ -117,16 +117,16 @@ A missing half never makes a module look faulty.
 
 ### Work
 
-- [ ] The gaps above, each with a unit test. They also help Admin and Logs, and the last three the web version, so they are a commit of their own.
-- [ ] `commUser` in `ModuleRow` and `parseRow`.
-- [ ] `mergeModules()` with unit tests.
-- [ ] `SiteModuleList.vue` for `SiteModulesView.vue`. `ModuleList.vue` stays for the compact Dashboard. Its triage of live states becomes a composable
+- [x] The gaps above, each with a unit test. They also help Admin and Logs, and the last three the web version, so they are a commit of their own.
+- [x] `commUser` in `ModuleRow` and `parseRow`.
+- [x] `mergeModules()` with unit tests.
+- [x] `SiteModuleList.vue` for `SiteModulesView.vue`. `ModuleList.vue` stays for the compact Dashboard. Its triage of live states becomes a composable
   that both use.
-- [ ] `siteNavEntries`: "Modules" also with only an admin service.
-- [ ] Browser tests with the mocked web-admin and XMPP server: each row of the table, one shared account, different names, a stopped module.
-- [ ] Browser tests for outages, for each side: down from the start (refuses, and hangs without an answer), goes down while the page is open, comes back. In
+- [x] `siteNavEntries`: "Modules" also with only an admin service.
+- [x] Browser tests with the mocked web-admin and XMPP server: each row of the table, one shared account, different names, a stopped module.
+- [x] Browser tests for outages, for each side: down from the start (refuses, and hangs without an answer), goes down while the page is open, comes back. In
   each case the other half has to be usable within 2 s.
-- [ ] Phone (390 x 844) and tablet, then a real phone at MONET North (several hosts) and IAG 50cm.
+- [x] Phone (390 x 844) and tablet, then a real phone at MONET North (several hosts) and IAG 50cm.
 
 ## Step 2: the module page (second PR)
 
@@ -171,6 +171,13 @@ A missing half never makes a module look faulty.
 - [ ] Browser tests: operate and restart one module, stop needs two taps, no admin access, old addresses, web version unchanged.
 - [ ] Browser tests for outages as in step 1: restart and logs with XMPP down, operating the module with web-admin down or hanging.
 - [ ] Phone and tablet, then a real phone. No process is stopped or restarted there without Tim's go-ahead.
+
+## Found on the way
+
+- After a reconnect the app kept modules that had gone offline in the meantime. The list now starts empty with every connection.
+- A module on XMPP doesn't show its process state while that is old: "running" next to a live state would look current.
+- Without XMPP the group is called "Running", not "Idle": nobody knows whether the modules are idle.
+- Connecting by hand still covers the page with the spinner of the login, for 15 s at most.
 
 ## Not included
 

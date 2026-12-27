@@ -14,10 +14,10 @@ const SIGN_IN = /^\/(account|auth)(\/|$)/
 
 export const overviewPath = (domain: string): string => `/site/${encodeURIComponent(domain)}`
 
-// From a detail page to the page it belongs to.
-export function goUp(router: Router, parent: string): void {
+// From a detail page to the page it belongs to. `also`: another page it can be opened from.
+export function goUp(router: Router, parent: string, also?: string): void {
   const back = previous()
-  if (back !== null && pathOf(back) === pathOf(parent)) router.back()
+  if (back !== null && (pathOf(back) === pathOf(parent) || (also !== undefined && pathOf(back) === pathOf(also)))) router.back()
   else void router.replace(parent)
 }
 
