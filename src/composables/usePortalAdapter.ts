@@ -15,6 +15,7 @@ export function keycloakPortalAdapter(api: string): PortalAdapter {
         method: options.method,
         body: options.body,
         timeoutMs: options.timeoutMs,
+        image: options.image,
         expireOnRejected: false,
       })
     },

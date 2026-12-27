@@ -92,6 +92,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
       { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
       { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 },
+      { "type": "image", "url": "https://<domain>/latest-image/", "login": true },
       { "type": "archive", "url": "https://<archive>/", "api": "https://<archive>/", "site": "<SITEID>" },
       { "type": "pipeline", "url": "https://<pipeline>/", "api": "https://<pipeline>/api/", "site": "<SITEID>" }
     ]
@@ -105,6 +106,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored. One exception: an
   `archive` or a `pipeline` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
   server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.
+  `login` (`image` only, default `false`) says that the service wants the login token.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
   apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
 - **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,
@@ -370,6 +372,17 @@ service, not on detail pages, and only in the app. Replaces the buttons on the c
 observation comes from the portal, its frames from pyobs-archive by number, time (5 minutes around) and site: the number
 (`20261224-002`) counts per night and site, and the archive is shared. Read-only. Needs an audience mapper for the
 archive's client on `pyobs-app`. Details in `specs/plans/2026-12-25-archive-frames-in-app.md`.
+
+The latest image on the overview (`/site/<site>`) comes from the first source that has one:
+
+- The `image` service, pyobs-core's `LatestImageServer`. Without `login` it is public and never gets a token. With `login` it is only
+  asked if the login server lists its domain for tokens. `login` only tells the app what to expect, the site's proxy decides who gets in.
+- The archive: the newest raw `object` frame of the `site`, drawn by the archive
+  (`frames/<id>/preview/?size=800`). An archive without a `site` is not asked: it is shared, so the image could be from another
+  telescope.
+
+An image from the other source only replaces the shown one if it is newer. `LatestImage.vue` only knows an `ImageSource`. Details in
+`specs/plans/2026-12-27-latest-image.md` and `specs/plans/2026-12-27-latest-image-module.md`.
 
 ## Reduction
 

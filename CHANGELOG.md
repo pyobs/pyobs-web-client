@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-27
+
+### Added
+
+- Logs of a site in the bar, on a page of its own (before: a button in Admin, which the web version keeps). Without admin, or without access to it, the
+  page shows the live logs of the modules over XMPP, if connected. When admin is only away for a moment, it offers them.
+- Overview of a site: the latest image, from the site's archive (newest raw `object` frame), with object, filter, exposure time and age.
+  Looks for a new one every minute, a tap shows it large with zoom. Needs an `archive` service with a `site` in the site's `pyobs.json`.
+  A site can also name pyobs-core's `LatestImageServer` (2.57.0 or newer) as an `image` service, public or with the login (`login`). It has an
+  image within seconds and is asked first, the archive only if it has none.
+  From the archive sharp only with a pyobs-archive that knows the `size` of a preview, older ones send 200 px.
+
+### Changed
+
+- App: the modules are pages of their site, no longer an app within the app. The Modules page shows them at once when connected, with the site's bar
+  below. Events, Shell, Settings, linked apps and "Disconnect" are in its menu. A module page has a menu to switch to another module. The
+  web version, and the app without a pyobs account, keep the navigation they had.
+- App: when the XMPP connection is lost for good, the Modules page says so instead of the login screen.
+- The XMPP logs look like the admin logs: short lines on a phone, filter for text and level, times in UTC. They have a buffer of their own (2000 lines), so
+  other events no longer push them out, and "Clear" leaves the events alone.
+
+### Fixed
+
+- A new XMPP connection closes the one it replaces, which could stay on the server as a session that answers no module.
+
 ## [0.28.0] - 2026-12-27
 
 ### Added

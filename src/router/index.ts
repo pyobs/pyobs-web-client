@@ -11,6 +11,7 @@ import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
 import { guardRoute } from './guard'
 import { hubSites } from '@/features/hub/useHubSites'
+import { shellSite } from '@/features/hub/siteNav'
 import { appFeatures } from '@/features/hub/appOnly'
 
 const router = createRouter({
@@ -100,9 +101,14 @@ const router = createRouter({
     },
     {
       path: '/admin/:domain/logs',
-      name: 'admin-logs',
-      component: () => import('@/views/AdminLogsView.vue'),
-      meta: { needs: ['keycloak'], standalone: true },
+      redirect: (to): RouteLocationRaw => ({ name: 'site-logs', params: { domain: to.params.domain } }),
+    },
+    // The logs of a site, from web-admin or XMPP (specs/plans/2026-12-27-modules-in-site-shell.md). Either login may be enough.
+    {
+      path: '/logs/:domain',
+      name: 'site-logs',
+      component: () => import('@/views/SiteLogsView.vue'),
+      meta: { siteTab: 'logs', standalone: true },
     },
     {
       path: '/admin/:domain/:host/:module',
@@ -211,7 +217,7 @@ router.beforeEach((to) => {
   const keycloak = useKeycloak()
   // The hub is the start screen only when it has something to show (cached site files).
   const hub = keycloak.hasLoggedInBefore() && hubSites().length > 0
-  return guardRoute(to, useXmpp().status.value, keycloak.status.value, hub, appFeatures())
+  return guardRoute(to, useXmpp().status.value, keycloak.status.value, hub, appFeatures(), shellSite())
 })
 
 export default router

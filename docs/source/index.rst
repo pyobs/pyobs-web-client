@@ -98,6 +98,11 @@ LoggingView
 ===========
 Live ``LogEvent`` stream via versioned event PubSub, with real filtering.
 
+SiteLogsView
+============
+The logs of a site, from its web-admin (all modules, all hosts) or, where that can't show any, live from the modules over XMPP
+(the same panel as in LoggingView). When web-admin is only away for a moment, the live logs are offered, not shown by themselves.
+
 EventsView
 ==========
 Every incoming event, not just ``LogEvent`` — a generic feed for anything a module publishes.

@@ -112,6 +112,14 @@ describe('parseSiteInfo', () => {
     expect(result.warnings).toHaveLength(2)
   })
 
+  it('reads whether an image service wants the login, only `true` counts', () => {
+    const image = { type: 'image', url: 'https://site.example/latest-image/' }
+    const services = [{ ...image, login: true }, { ...image, login: 'true' }, { ...image, login: 1 }, image, { ...image, url: 'https://elsewhere.example/latest-image/', login: true }]
+    const result = parse({ ...file, services })
+    expect(result.site?.services).toEqual([{ ...image, login: true }, image, image, image])
+    expect(result.warnings).toHaveLength(1)
+  })
+
   it('drops services that are not https on this domain', () => {
     const result = parse({
       ...file,
