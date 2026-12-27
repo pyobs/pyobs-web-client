@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ModuleList from '@/components/ModuleList.vue'
+import ModulesMenu from '@/components/hub/ModulesMenu.vue'
 import { domainOf, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useXmpp } from '@/composables/useXmpp'
 import { hasOverview, siteHome } from '@/features/hub/siteNav'
 import { goUp } from '@/utils/navigateBack'
 
-// The way from a site's pages to the control of its modules, which needs an XMPP connection. The app holds one at a time,
-// so it may be connected to another site.
+// The modules of a site, which need an XMPP connection, or the way to connect. The app holds one connection at a time, so it
+// may be to another site.
 const route = useRoute()
 const router = useRouter()
 const domain = String(route.params.domain).toLowerCase()
@@ -45,22 +47,15 @@ function addLogin(): void {
       <div class="d-flex align-items-center gap-2 mb-2">
         <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goUp(router, siteHome(domain))">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Modules, {{ nameOf(domain) }}</h1>
+        <ModulesMenu v-if="here" @disconnect="disconnect" />
       </div>
 
       <p v-if="!known" class="text-muted small" data-testid="modules-unknown">{{ looked ? 'This site has no pages in this app.' : 'Loading…' }}</p>
+      <ModuleList v-else-if="here" data-testid="modules-list" />
       <div v-else class="pyobs-card" data-testid="modules-card">
         <p v-if="status === 'connecting'" class="mb-0 text-muted" role="status">
           <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Connecting…
         </p>
-
-        <template v-else-if="here">
-          <p class="mb-1"><i class="bi bi-circle-fill text-success me-2 dot" aria-hidden="true"></i>Connected</p>
-          <p class="text-muted small login">
-            <template v-if="findLogin(jid)?.label">{{ findLogin(jid)!.label }}, </template>{{ jid }}
-          </p>
-          <button type="button" class="btn btn-primary w-100 target" @click="router.push('/')">Open controls</button>
-          <button type="button" class="btn btn-outline-secondary w-100 target mt-2" @click="disconnect">Disconnect</button>
-        </template>
 
         <template v-else>
           <p v-if="elsewhere" class="small">Connected to {{ nameOf(connectedTo) }}. The app can only be connected to one site.</p>
@@ -93,9 +88,6 @@ function addLogin(): void {
 }
 .target {
   min-height: 44px;
-}
-.dot {
-  font-size: 0.6rem;
 }
 .login {
   overflow-wrap: anywhere;

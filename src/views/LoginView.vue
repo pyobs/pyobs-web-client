@@ -12,6 +12,8 @@ import ConnectionsView from '@/views/ConnectionsView.vue'
 import EditConnectionView from '@/views/EditConnectionView.vue'
 import EditSiteView from '@/views/EditSiteView.vue'
 import PrivacyLink from '@/components/PrivacyLink.vue'
+import { modulesPath, shellSite } from '@/features/hub/siteNav'
+import { goUp } from '@/utils/navigateBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -151,7 +153,10 @@ async function handleLogin() {
     // back-stack behind Dashboard, so swiping back from Dashboard tried to
     // land on Login, got redirected, and exited the app instead of behaving
     // like a normal "back on the home screen" exit.
-    router.replace({ name: 'dashboard' })
+    // From a site's Modules page: back to it. Its modules are there now.
+    const site = shellSite()
+    if (site) goUp(router, modulesPath(site))
+    else router.replace({ name: 'dashboard' })
   } catch {
     // errorMessage is set inside the composable
   } finally {
@@ -167,7 +172,8 @@ if (typeof wantedLogin === 'string' && wantedLogin) {
     jid.value = wantedLogin
     screen.value = 'login'
     goToPassword()
-  } else void onConnectFromConnections(wantedLogin)
+    // Once connected it can come up for a moment, before handleLogin() has left this address: not to log in again.
+  } else if (status.value !== 'connected') void onConnectFromConnections(wantedLogin)
 }
 // "Add login" there: the form, for a login on that site.
 const wantedSite = route.query.site

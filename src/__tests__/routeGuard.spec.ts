@@ -88,3 +88,21 @@ describe('guardRoute, app-only screens', () => {
     expect(guardRoute(hub, 'disconnected', 'signedOut', true, true)).toMatchObject({ name: 'account' })
   })
 })
+
+describe('guardRoute, modules as pages of the site', () => {
+  const at = (name: string, xmpp: 'connected' | 'connecting' | 'error', site: string) =>
+    guardRoute({ name, meta: { needs: ['xmpp' as const] } }, xmpp, 'signedIn', true, true, site)
+
+  it('the old start screen, menu and logs lead to the pages of the connected site', () => {
+    for (const xmpp of ['connected', 'connecting'] as const) {
+      expect(at('dashboard', xmpp, 'a')).toEqual({ name: 'site-modules', params: { domain: 'a' } })
+      expect(at('more', xmpp, 'a')).toEqual({ name: 'site-modules', params: { domain: 'a' } })
+      expect(at('logging', xmpp, 'a')).toEqual({ name: 'site-logs', params: { domain: 'a' } })
+    }
+    expect(at('module', 'connected', 'a')).toBeUndefined()
+  })
+  it('stay without such a site, and without a connection it is the hub', () => {
+    for (const name of ['dashboard', 'more', 'logging']) expect(at(name, 'connected', '')).toBeUndefined()
+    expect(at('dashboard', 'error', 'a')).toEqual({ name: 'hub' })
+  })
+})

@@ -41,7 +41,7 @@ function selectTab(routeName: string) {
   </div>
 
   <div v-else style="max-width: 800px">
-    <div class="d-flex align-items-center gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2 mb-3 page-title">
       <span class="status-dot online flex-shrink-0"></span>
       <h5 class="text-light fw-semibold mb-0">{{ currentModule.name }}</h5>
       <span class="text-muted text-truncate" style="font-size:0.8rem">{{ currentModule.jid }}</span>

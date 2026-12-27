@@ -117,4 +117,4 @@ Implementation plans, checklist-style.
 - [2026-12-27-latest-image-module.md](2026-12-27-latest-image-module.md): the latest image from pyobs-core's `LatestImageServer`, with the
   archive as fallback. **implemented**, not released
 - [2026-12-27-modules-in-site-shell.md](2026-12-27-modules-in-site-shell.md): modules as pages of a site instead of an app of their own, and one
-  Logs page with XMPP logs where admin has none. Step 1 (logs) **implemented**, not released, step 2 (modules) **proposed**
+  Logs page with XMPP logs where admin has none. **implemented**, not released

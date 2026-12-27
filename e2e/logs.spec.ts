@@ -50,9 +50,6 @@ async function connect(page: Page) {
   await page.goto(`/login?connect=tim@${SITE}`)
   await page.getByPlaceholder('••••••••').fill('right')
   await page.getByRole('button', { name: /Connect$/ }).click()
-  await page.getByText('More', { exact: true }).click()
-  await page.getByText('Sites', { exact: true }).click()
-  await page.getByTestId(`hub-card-${SITE}`).click()
   await page.getByTestId('site-nav-logs').click()
   await expect(page).toHaveURL(new RegExp(`/logs/${SITE}$`))
 }
@@ -130,6 +127,11 @@ test('follows at the end, stays put when scrolled up', async ({ page }) => {
   await connect(page)
   const line = (i: number) => xmpp.log('dome', { time: `2026-12-27T14:00:${String(i).padStart(2, '0')}`, level: 'INFO', message: `Position ${i}.` })
   for (let i = 0; i < 59; i++) line(i)
+  await expect(page.getByText('Position 58.')).toBeInViewport()
+  // Also when the page is opened with lines that are already there.
+  await page.getByTestId('site-nav-overview').click()
+  await expect(page).toHaveURL(/\/site\//)
+  await page.getByTestId('site-nav-logs').click()
   await expect(page.getByText('Position 58.')).toBeInViewport()
   await panel(page).evaluate((el) => (el.scrollTop = 100))
   line(59)
