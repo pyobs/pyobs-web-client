@@ -9,7 +9,8 @@ import { API_VERSION, fetchAppInfo } from '@/features/admin/api'
 // `api` URL, the URL may get a token, and the server says it speaks API version 1 with tokens.
 // Anything else: no admin entry for that site, no error. Asked once per site and app session.
 
-type Availability = 'checking' | 'available' | 'unavailable'
+// 'incompatible': it answered, but not with what this app needs. 'unavailable': no answer, or no admin service.
+export type Availability = 'checking' | 'available' | 'unavailable' | 'incompatible'
 
 const state = ref<Record<string, Availability>>({})
 const features = ref<Record<string, string[]>>({})
@@ -19,7 +20,7 @@ const checks = new Map<string, Promise<void>>()
 const checkedAt = new Map<string, number>()
 export const RECHECK_MS = 60_000
 
-function siteAdminApi(domain: string): string | null {
+export function siteAdminApi(domain: string): string | null {
   const service = useSites()
     .getSite(domain)
     .site?.services.find((s) => s.type === 'admin')
@@ -30,7 +31,7 @@ function siteAdminApi(domain: string): string | null {
 export function checkAdmin(domain: string, options: { force?: boolean } = {}): Promise<void> {
   const key = domain.toLowerCase()
   const known = checks.get(key)
-  const unavailable = state.value[key] === 'unavailable'
+  const unavailable = state.value[key] === 'unavailable' || state.value[key] === 'incompatible'
   const recent = Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_MS
   if (known && (!unavailable || (recent && !options.force))) {
     return known
@@ -48,7 +49,7 @@ export function checkAdmin(domain: string, options: { force?: boolean } = {}): P
         features.value = { ...features.value, [key]: info.features }
       }
       checkedAt.set(key, Date.now())
-      state.value = { ...state.value, [key]: ok ? 'available' : 'unavailable' }
+      state.value = { ...state.value, [key]: ok ? 'available' : info ? 'incompatible' : 'unavailable' }
     })
   checks.set(key, check)
   return check
@@ -70,6 +71,10 @@ export function adminApi(domain: string): string | null {
 // What the site's web-admin says it can do, e.g. `all_logs` (web-admin >= 2.11.0).
 export function hasAdminFeature(domain: string, feature: string): boolean {
   return features.value[domain.toLowerCase()]?.includes(feature) ?? false
+}
+
+export function adminAvailability(domain: string): Availability {
+  return state.value[domain.toLowerCase()] ?? 'checking'
 }
 
 export function isAdminAvailable(domain: string): boolean {

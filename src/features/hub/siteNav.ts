@@ -12,7 +12,7 @@ import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 // The bar at the bottom of a site's pages: the overview, the way to the modules (XMPP), and one entry per service in the
 // site file.
-export type SiteTab = 'overview' | 'xmpp' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams' | 'admin'
+export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams' | 'admin'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
 
 declare module 'vue-router' {
@@ -24,6 +24,8 @@ declare module 'vue-router' {
 
 export const modulesPath = (domain: string): string => `/xmpp/${encodeURIComponent(domain)}`
 
+export const logsPath = (domain: string): string => `/logs/${encodeURIComponent(domain)}`
+
 export function siteNavEntries(domain: string, site: SiteInfo | undefined, allowed: (url: string) => boolean = mayReceiveToken): SiteNavEntry[] {
   const d = encodeURIComponent(domain)
   // These get the login token.
@@ -33,15 +35,12 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
       return s.type === type && url !== undefined && allowed(url)
     }) ?? false
   const portal = has('portal')
+  const xmpp = site?.xmpp !== undefined || useSiteList().loginsOf(domain).length > 0
   const all: (SiteNavEntry & { shown: boolean })[] = [
     { tab: 'overview', label: 'Overview', icon: 'bi-speedometer2', path: overviewPath(domain), shown: true },
-    {
-      tab: 'xmpp',
-      label: 'Modules',
-      icon: 'bi-joystick',
-      path: modulesPath(domain),
-      shown: site?.xmpp !== undefined || useSiteList().loginsOf(domain).length > 0,
-    },
+    { tab: 'xmpp', label: 'Modules', icon: 'bi-joystick', path: modulesPath(domain), shown: xmpp },
+    // From web-admin or, without it, from the modules themselves.
+    { tab: 'logs', label: 'Logs', icon: 'bi-journal-text', path: logsPath(domain), shown: xmpp || has('admin') },
     { tab: 'portal', label: 'Portal', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
     // The observations whose frames it shows come from the portal.
     { tab: 'archive', label: 'Archive', icon: 'bi-images', path: `/portal/${d}/observations`, shown: portal && has('archive', 'any') },
