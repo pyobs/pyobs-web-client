@@ -19,6 +19,8 @@ export type XmppMock = {
   accept: () => void
   // A module goes offline.
   leave: (module: string) => void
+  // It comes (back) online.
+  enter: (module: string) => void
 }
 
 // Which accounts are connected right now.
@@ -94,5 +96,6 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
     hang: () => void (hanging = true),
     accept: () => void (refusing = hanging = false),
     leave: (module) => socket!.send(`<presence xmlns="jabber:client" type="unavailable" from="${module}@${domain}/pyobs"/>`),
+    enter: (module) => socket!.send(`<presence xmlns="jabber:client" from="${module}@${domain}/pyobs"/>`),
   }
 }

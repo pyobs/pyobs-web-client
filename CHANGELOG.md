@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - App: the Modules page also lists the processes from web-admin, one row per module, the ones with problems first. It works with either side
   alone: without XMPP it shows the processes, without web-admin the modules on XMPP. A module that runs but is not on XMPP gets a note.
+  Deactivated ones (`_…`) are folded up.
+- App: one page per module, with its controls and, in a section of its own, its process (start, stop, restart, logs). "Admin" is no longer in the
+  bar, old links lead to the new pages. The web version keeps its pages.
 
 ### Fixed
 

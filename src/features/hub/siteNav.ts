@@ -13,7 +13,7 @@ import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 // The bar at the bottom of a site's pages: the overview, the modules (web-admin and XMPP), and one entry per service in the
 // site file.
-export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams' | 'admin'
+export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
 
 declare module 'vue-router' {
@@ -48,7 +48,6 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
     { tab: 'reduction', label: 'Reduction', icon: 'bi-layers', path: `/reduction/${d}`, shown: pipelineIn(site, allowed) !== null },
     { tab: 'weather', label: 'Weather', icon: 'bi-cloud-sun', path: `/site-weather/${d}`, shown: weatherApiOf(site) !== null },
     { tab: 'webcams', label: 'Webcams', icon: 'bi-camera-video', path: `/webcams/${d}`, shown: webcamsOf(site).length > 0 },
-    { tab: 'admin', label: 'Admin', icon: 'bi-hdd-stack', path: `/admin/${d}`, shown: has('admin') },
   ]
   return all.filter((e) => e.shown).map(({ shown: _shown, ...entry }) => entry)
 }

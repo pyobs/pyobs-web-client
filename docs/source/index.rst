@@ -103,6 +103,12 @@ SiteModulesView
 The modules of a site in the app: their processes from its web-admin and their live states over XMPP, merged by XMPP account into
 one list. Either may be missing or down, the other half stays usable.
 
+SiteModuleView
+==============
+One module of a site in the app: its controls (the widgets of ``ModulePageView``) while it is on XMPP, and its process from web-admin with
+start, stop, restart and logs. Each part works while the other side is down. ``AdminListView``, ``AdminModuleView`` and ``ModulePageView``
+are only used by the web version, and by the app for sites that are not on its hub.
+
 SiteLogsView
 ============
 The logs of a site, from its web-admin (all modules, all hosts) or, where that can't show any, live from the modules over XMPP

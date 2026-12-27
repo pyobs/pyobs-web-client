@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { liveText } from '@/composables/useModuleStates'
 import type { Group, MergedModule } from '@/features/modules/mergeModules'
+import { modulePage } from '@/features/modules/modulePage'
 
 // The modules of a site, from web-admin and XMPP (features/modules/mergeModules.ts), the ones with problems first.
 const props = defineProps<{
@@ -22,11 +23,15 @@ const groups = computed(() => {
     // Without XMPP nobody knows whether they are idle.
     idle: props.live ? 'Idle · nominal' : 'Running',
     stopped: 'Stopped',
+    deactivated: 'Deactivated',
   }
-  return (['attention', 'busy', 'idle', 'stopped'] as const)
+  return (['attention', 'busy', 'idle', 'stopped', 'deactivated'] as const)
     .map((group) => ({ group, title: titles[group], rows: props.modules.filter((m) => m.group === group) }))
     .filter((g) => g.rows.length > 0)
 })
+
+// The deactivated ones are folded up.
+const unfolded = ref(false)
 
 function processText(m: MergedModule): string {
   // Old, next to what is current: rather nothing.
@@ -37,33 +42,31 @@ const text = (m: MergedModule): string =>
   [processText(m), m.live ? liveText(m.live) : '', m.unseen ? 'not seen on XMPP' : ''].filter(Boolean).join(' · ')
 
 function dot(m: MergedModule): string {
-  if (m.stale || m.group === 'stopped') return '#6c757d'
+  if (m.stale || m.group === 'stopped' || m.group === 'deactivated') return '#6c757d'
   return { attention: '#dc3545', busy: '#ffca6a', idle: '#198754' }[m.group]
 }
 
-// The controls if it is on XMPP, else its process.
-const target = (m: MergedModule): boolean => m.jid !== null || m.process !== null
-function open(m: MergedModule): void {
-  if (m.jid) void router.push({ name: 'module', params: { jid: m.jid } })
-  else if (m.process) void router.push({ name: 'admin-module', params: { domain: props.domain, host: m.process.host, module: m.process.name } })
-}
+const open = (m: MergedModule): void => void router.push(modulePage(props.domain, m))
 </script>
 
 <template>
   <div class="d-flex flex-column gap-3">
     <section v-for="g in groups" :key="g.group" :data-testid="`modules-${g.group}`">
       <h2 class="title" :class="g.group">
-        {{ g.title }}<span v-if="g.group === 'attention'" class="count">{{ g.rows.length }}</span>
+        <button v-if="g.group === 'deactivated'" type="button" class="fold" :aria-expanded="unfolded" @click="unfolded = !unfolded">
+          {{ g.title }} ({{ g.rows.length }})<i class="bi ms-2" :class="unfolded ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i>
+        </button>
+        <template v-else>{{ g.title }}<span v-if="g.group === 'attention'" class="count">{{ g.rows.length }}</span></template>
       </h2>
-      <div class="list" :class="g.group">
-        <button v-for="m in g.rows" :key="m.key" type="button" class="line" :class="{ stale: m.stale }" :disabled="!target(m)" @click="open(m)">
+      <div v-if="g.group !== 'deactivated' || unfolded" class="list" :class="g.group">
+        <button v-for="m in g.rows" :key="m.key" type="button" class="line" :class="{ stale: m.stale }" @click="open(m)">
           <span class="status-dot flex-shrink-0" :style="{ background: dot(m) }"></span>
           <span class="names">
             <span class="d-block text-truncate">{{ m.name }}</span>
             <span v-if="text(m)" class="d-block text-truncate state">{{ text(m) }}</span>
           </span>
           <span v-if="hosts && m.process" class="host text-truncate">{{ m.process.hostLabel }}</span>
-          <i v-if="target(m)" class="bi bi-chevron-right flex-shrink-0 chevron" aria-hidden="true"></i>
+          <i class="bi bi-chevron-right flex-shrink-0 chevron" aria-hidden="true"></i>
         </button>
       </div>
     </section>
@@ -83,6 +86,16 @@ function open(m: MergedModule): void {
 }
 .title.busy {
   color: #ffca6a;
+}
+.fold {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
 }
 .count {
   margin-left: 0.5rem;

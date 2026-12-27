@@ -72,7 +72,7 @@ test('admin logs, also when connected, with the bar and the old address', async 
   await shot(page, 'logs-admin')
   await connect(page)
   await expect(panel(page)).toContainText('From the admin')
-  await page.getByTestId('site-nav-admin').click()
+  await page.getByTestId('site-nav-xmpp').click()
   await expect(page.getByText('1 running')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Logs', exact: true })).toHaveCount(0)
 })

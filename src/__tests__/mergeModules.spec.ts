@@ -47,10 +47,10 @@ describe('order', () => {
   it('problems, busy, idle, stopped, deactivated last', () => {
     const rows = [row('_old', { status: 'stopped' }), row('idle'), row('zoo', { status: 'stopped' }), row('busy'), row('roof'), row('dead', { status: 'failed' }), row('loop', { status: 'starting', restarting: true })]
     const list = mergeModules(admin({ a: rows }), xmpp({ idle: IDLE, busy: BUSY, roof: ERROR }))
-    expect(groups(list)).toEqual(['dead:attention', 'loop:attention', 'roof:attention', 'busy:busy', 'idle:idle', 'zoo:stopped', '_old:stopped'])
+    expect(groups(list)).toEqual(['dead:attention', 'loop:attention', 'roof:attention', 'busy:busy', 'idle:idle', 'zoo:stopped', '_old:deactivated'])
   })
   it('a failed process is a problem without XMPP too, a deactivated one is not', () => {
-    expect(groups(mergeModules(admin({ a: [row('a'), row('z', { status: 'failed' }), row('_b', { status: 'failed' })] }), null))).toEqual(['z:attention', 'a:idle', '_b:stopped'])
+    expect(groups(mergeModules(admin({ a: [row('a'), row('z', { status: 'failed' }), row('_b', { status: 'failed' })] }), null))).toEqual(['z:attention', 'a:idle', '_b:deactivated'])
   })
 })
 
