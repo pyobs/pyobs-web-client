@@ -44,6 +44,7 @@ function onWheel(event: WheelEvent): void {
         @click="open(e)"
       >
         <i class="bi" :class="e.icon" aria-hidden="true"></i>
+        <span v-if="e.connected" class="connected" data-testid="site-nav-connected"><span class="visually-hidden">Connected</span></span>
         <span>{{ e.label }}</span>
       </button>
     </div>
@@ -76,6 +77,7 @@ function onWheel(event: WheelEvent): void {
   display: none;
 }
 .entry {
+  position: relative;
   display: flex;
   flex: 1 0 56px;
   flex-direction: column;
@@ -87,6 +89,16 @@ function onWheel(event: WheelEvent): void {
   background: none;
   color: #adb5bd;
   font-size: 0.7rem;
+}
+.connected {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 9px);
+  width: 9px;
+  height: 9px;
+  background-color: #198754;
+  border: 1px solid #1a1d21;
+  border-radius: 50%;
 }
 .entry i {
   font-size: 1.25rem;

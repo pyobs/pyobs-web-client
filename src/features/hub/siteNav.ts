@@ -1,5 +1,7 @@
 import { computed } from 'vue'
+import { domainOf, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
+import { useXmpp } from '@/composables/useXmpp'
 import { hubSites } from '@/features/hub/useHubSites'
 import { weatherApiOf } from '@/features/weather/api'
 import { pipelineIn } from '@/features/reduction/api'
@@ -8,9 +10,10 @@ import { overviewPath } from '@/utils/navigateBack'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 
-// The bar at the bottom of a site's pages: the overview and one entry per service in the site file.
-export type SiteTab = 'overview' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams' | 'admin'
-export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string }
+// The bar at the bottom of a site's pages: the overview, the way to the modules (XMPP), and one entry per service in the
+// site file.
+export type SiteTab = 'overview' | 'xmpp' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams' | 'admin'
+export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -18,6 +21,8 @@ declare module 'vue-router' {
     siteTab?: SiteTab
   }
 }
+
+export const modulesPath = (domain: string): string => `/xmpp/${encodeURIComponent(domain)}`
 
 export function siteNavEntries(domain: string, site: SiteInfo | undefined, allowed: (url: string) => boolean = mayReceiveToken): SiteNavEntry[] {
   const d = encodeURIComponent(domain)
@@ -30,6 +35,13 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
   const portal = has('portal')
   const all: (SiteNavEntry & { shown: boolean })[] = [
     { tab: 'overview', label: 'Overview', icon: 'bi-speedometer2', path: overviewPath(domain), shown: true },
+    {
+      tab: 'xmpp',
+      label: 'Modules',
+      icon: 'bi-joystick',
+      path: modulesPath(domain),
+      shown: site?.xmpp !== undefined || useSiteList().loginsOf(domain).length > 0,
+    },
     { tab: 'portal', label: 'Portal', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
     // The observations whose frames it shows come from the portal.
     { tab: 'archive', label: 'Archive', icon: 'bi-images', path: `/portal/${d}/observations`, shown: portal && has('archive', 'any') },
@@ -48,5 +60,10 @@ export const hasOverview = (domain: string): boolean => hubSites().includes(doma
 export const siteHome = (domain: string): string => (hasOverview(domain) ? overviewPath(domain) : '/')
 
 export function useSiteNav(domain: () => string) {
-  return computed(() => (domain() && hasOverview(domain()) ? siteNavEntries(domain(), useSites().getSite(domain()).site) : []))
+  const { status, jid } = useXmpp()
+  return computed(() => {
+    if (!domain() || !hasOverview(domain())) return []
+    const connected = status.value === 'connected' && domainOf(jid.value) === domain().toLowerCase()
+    return siteNavEntries(domain(), useSites().getSite(domain()).site).map((e) => (e.tab === 'xmpp' ? { ...e, connected } : e))
+  })
 }

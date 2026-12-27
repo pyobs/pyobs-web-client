@@ -184,6 +184,13 @@ const router = createRouter({
       component: () => import('@/views/SiteOverviewView.vue'),
       meta: { siteTab: 'overview', needs: ['keycloak'], standalone: true, appOnly: true },
     },
+    // The way to a site's modules: connect, disconnect (specs/plans/2026-12-27-modules-page.md). Needs no login itself. App only.
+    {
+      path: '/xmpp/:domain',
+      name: 'site-modules',
+      component: () => import('@/views/SiteModulesView.vue'),
+      meta: { siteTab: 'xmpp', standalone: true, appOnly: true },
+    },
     // The start screen of a signed-in user without XMPP: one card per site. App only.
     {
       path: '/hub',
