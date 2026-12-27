@@ -79,7 +79,7 @@ function open(host: string, module: string): void {
         {{ siteName }} has no admin screens for this app.
       </div>
       <div v-else-if="admin.error.value" class="alert alert-danger small">
-        {{ admin.error.value.kind === 'server' ? admin.error.value.message || `Server error ${admin.error.value.status}` : 'Error' }}
+        {{ admin.error.value.kind === 'server' ? admin.error.value.message || `Server error ${admin.error.value.status}` : `Admin does not answer at ${siteName}.` }}
       </div>
 
       <template v-else>

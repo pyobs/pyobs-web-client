@@ -65,6 +65,8 @@ const PYOBS_RESOURCE = 'pyobs'
 const SESSION_JID_KEY = 'xmpp_jid'
 const SESSION_PW_KEY = 'xmpp_password'
 const MAX_EVENTS = 500
+// Strophe itself waits as long as the browser does for a server that doesn't answer.
+export const CONNECT_TIMEOUT_MS = 15_000
 const STATE_SUBSCRIBE_RETRIES = 30
 const STATE_SUBSCRIBE_RETRY_WAIT_MS = 1000
 
@@ -77,6 +79,8 @@ const status = ref<XmppStatus>(
 )
 const jid = ref<string>('')
 const errorMessage = ref<string>('')
+// Since when the current connection exists.
+const connectedAt = ref<number | null>(null)
 const modules = ref<PyobsModule[]>([])
 const events = ref<PyobsEvent[]>([])
 
@@ -690,11 +694,30 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
     connection = new Strophe.Connection(wsUrl)
     replaced?.disconnect('replaced')
 
+    const attempt = connection
+    const timeout = setTimeout(() => {
+      if (myGeneration !== connectionGeneration) return
+      // Its callbacks are ignored from here on.
+      connectionGeneration++
+      connection = null
+      attempt.disconnect('timeout')
+      if (!silent) {
+        status.value = 'error'
+        errorMessage.value = 'The server does not answer.'
+      }
+      reject(new Error('Connection timed out'))
+    }, CONNECT_TIMEOUT_MS)
+
     connection.connect(userJid, password, (st: number) => {
       // Ignore callbacks from a superseded connection attempt.
       if (myGeneration !== connectionGeneration) return
+      const { CONNECTED, CONNFAIL, AUTHFAIL, DISCONNECTED } = Strophe.Status
+      if (st === CONNECTED || st === CONNFAIL || st === AUTHFAIL || st === DISCONNECTED) clearTimeout(timeout)
 
       if (st === Strophe.Status.CONNECTED) {
+        // Those of an earlier connection may be gone by now. The ones that are there announce themselves.
+        modules.value = []
+        connectedAt.value = Date.now()
         status.value = 'connected'
         xmppLogsConnected()
         sessionStorage.setItem(SESSION_JID_KEY, userJid)
@@ -858,6 +881,7 @@ export function useXmpp() {
     status: readonly(status),
     jid: readonly(jid),
     errorMessage: readonly(errorMessage),
+    connectedAt: readonly(connectedAt),
     modules: readonly(modules),
     events: readonly(events),
     connect,

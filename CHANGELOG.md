@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A web-admin host that doesn't answer no longer holds up the others and all later readings. All requests to web-admin have a time limit.
+- Connecting to an XMPP server that doesn't answer ends after 15 s, with a message.
+- After a reconnect, modules that went offline in the meantime are gone from the list.
+- App: a dead XMPP connection is noticed while the Modules page is open, not only when the app comes back to the front.
+
 ## [0.29.0] - 2026-12-27
 
 ### Added
