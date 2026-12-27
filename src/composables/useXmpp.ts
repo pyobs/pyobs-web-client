@@ -739,7 +739,8 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
           // mid-restart) reports DISCONNECTED directly, skipping CONNFAIL. Settle the
           // pending promise the same way CONNFAIL does, or attemptReconnect()'s retry
           // loop hangs forever awaiting a promise that never resolves or rejects.
-          if (!silent) {
+          // After disconnect() this is just the socket closing, not an error.
+          if (!silent && !intentionalDisconnect) {
             status.value = 'error'
             errorMessage.value = 'Connection failed. Check server address.'
           }

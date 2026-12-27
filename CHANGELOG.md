@@ -13,10 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rejected frames, master frames (deviating ones first), other attempts, and the log. Read-only. Needs pyobs-pipeline 2.5.0, a
   `pipeline` service in the site's `pyobs.json`, and an audience mapper for the pipeline's client on `pyobs-app`.
 - Overview of a site: a line for the last night's reduction.
+- Modules, a page of a site in the bar: connect to its modules (XMPP), open the controls, disconnect. A green dot in the bar shows
+  that the app is connected to the site.
 
 ### Changed
 
 - The bar with a site's services scrolls sideways when they don't fit.
+- "Connect to modules" moved from the overview of a site to its Modules page.
+- "Sign out" in the XMPP part is now called "Disconnect" and leads to the site's Modules page for someone signed in with
+  Keycloak. That login stays.
+
+### Fixed
+
+- A wrong saved XMPP password was tried again and again after "Connect" on a site. The app now asks for the password.
+- Disconnecting from XMPP no longer counts as a failed connection.
 
 ## [0.27.0] - 2026-12-25
 

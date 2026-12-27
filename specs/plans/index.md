@@ -111,3 +111,5 @@ Implementation plans, checklist-style.
   **implemented**, released in 0.27.0
 - [2026-12-27-reduction-in-app.md](2026-12-27-reduction-in-app.md): nights reduced by pyobs-pipeline (needs an API there first), and a bar that
   scrolls sideways. **implemented**, not released
+- [2026-12-27-modules-page.md](2026-12-27-modules-page.md): connecting to a site's modules (XMPP) from the bar, and where disconnecting
+  leads. **implemented**, not released

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Router } from 'vue-router'
+import { useSiteList } from '../composables/useSiteList'
 import { siteNavEntries } from '../features/hub/siteNav'
 import { goUp, leave } from '../utils/navigateBack'
 import type { SiteInfo } from '../utils/siteInfo'
@@ -16,6 +17,14 @@ describe('entries of the bar', () => {
     expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(7)
     expect(tabs([])).toEqual(['overview'])
     expect(siteNavEntries(D, undefined, () => true)).toHaveLength(1)
+  })
+  it('the modules with an XMPP server in the site file or a saved login', () => {
+    const site = { version: 1, services: [service('portal')], xmpp: { websocket: `wss://${D}/ws` } } as unknown as SiteInfo
+    expect(siteNavEntries(D, site, () => true).map((e) => e.tab)).toEqual(['overview', 'xmpp', 'portal'])
+    useSiteList().addLogin(`tim@${D}`)
+    expect(tabs([])).toEqual(['overview', 'xmpp'])
+    useSiteList().removeLogin(`tim@${D}`)
+    expect(tabs([])).toEqual(['overview'])
   })
   it('no archive without the portal, whose observations it shows', () => {
     expect(tabs([service('archive')])).toEqual(['overview'])
@@ -50,7 +59,7 @@ describe('back', () => {
       leave(from(back), '/site/a')
       expect(went(), back).toBe('back')
     }
-    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
+    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/xmpp/a', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
       leave(from(back), '/site/a')
       expect(went(), String(back)).toBe('/site/a')
     }

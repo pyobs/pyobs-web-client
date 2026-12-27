@@ -5,7 +5,6 @@ import AccountSection from '@/components/AccountSection.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { pipelineOf } from '@/composables/useReduction'
-import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { formatAge } from '@/features/admin/format'
 import { hasOverview, siteNavEntries } from '@/features/hub/siteNav'
@@ -92,11 +91,6 @@ function refresh(): void {
 const needsSignIn = computed(() => login.value === 'signedOut' || error.value?.kind === 'signedOut')
 const paths = computed(() => new Map(siteNavEntries(domain, site.value).map((e) => [e.tab, e.path])))
 const observations = `/portal/${encodeURIComponent(domain)}/observations`
-
-// Connects with the site's most recently used XMPP login (the first one); the login screen takes the
-// saved password or asks for it.
-const xmppLogin = computed(() => useSiteList().loginsOf(domain)[0])
-const connect = () => void router.push({ name: 'login', query: { connect: xmppLogin.value?.jid } })
 </script>
 
 <template>
@@ -150,7 +144,7 @@ const connect = () => void router.push({ name: 'login', query: { connect: xmppLo
               <span class="text-success">{{ counts.running }} running</span>
               <span class="text-secondary">{{ counts.stopped }} stopped</span>
             </span>
-            <span v-else-if="!message">Modules</span>
+            <span v-else-if="!message">Admin</span>
             <span v-for="m in failedModules" :key="m.key" class="d-block small text-danger">
               <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }} <span class="text-muted">({{ m.status }})</span>
             </span>
@@ -165,8 +159,6 @@ const connect = () => void router.push({ name: 'login', query: { connect: xmppLo
           <i class="bi bi-chevron-right text-secondary"></i>
         </RouterLink>
       </div>
-
-      <button v-if="known && xmppLogin" type="button" class="btn btn-outline-secondary w-100 mt-3 target" data-testid="overview-connect" @click="connect">Connect to modules</button>
     </div>
   </div>
 </template>

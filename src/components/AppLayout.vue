@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { Strophe } from 'strophe.js'
 import { useSiteList } from '@/composables/useSiteList'
 import { useXmpp } from '@/composables/useXmpp'
+import { xmppSignOut } from '@/composables/useXmppSignOut'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useLinkedApps } from '@/composables/useLinkedApps'
 import { widgetsForModule } from '@/moduleWidgets'
@@ -14,7 +15,7 @@ import { useWebcamEntry } from '@/features/webcams/useWebcamEntry'
 
 const router = useRouter()
 const route = useRoute()
-const { jid, disconnect, modules } = useXmpp()
+const { jid, modules } = useXmpp()
 const { findLogin, findSite } = useSiteList()
 const { isCompact } = useBreakpoint()
 const { linkedApps } = useLinkedApps()
@@ -36,15 +37,6 @@ const moduleNavEntries = computed(() =>
     .filter((entry) => entry.widgets.length > 0)
     .sort((a, b) => a.mod.name.localeCompare(b.mod.name)),
 )
-
-function handleLogout() {
-  disconnect()
-  // replace, not push — same reasoning as LoginView.vue's post-login
-  // navigation: nothing authenticated should be a real back-target from
-  // Login once signed out (the router guard would just bounce back to it
-  // anyway), so it must become the new root, not sit behind Dashboard/etc.
-  router.replace({ name: 'login' })
-}
 
 function navigate(to: string) {
   router.push(to)
@@ -301,11 +293,11 @@ const serverLabel = computed(() => {
       <div class="p-2 border-top border-secondary-subtle">
         <button
           class="sidebar-link d-flex align-items-center gap-2 px-2 py-2 w-100 border-0 bg-transparent text-start"
-          @click="handleLogout"
+          @click="xmppSignOut"
         >
           <i class="bi bi-box-arrow-left" style="font-size:0.8rem"></i>
           <span class="text-truncate" style="max-width:160px">{{ jid }}</span>
-          <span class="ms-auto text-muted small">sign out</span>
+          <span class="ms-auto text-muted small">Disconnect</span>
         </button>
       </div>
     </nav>
