@@ -100,9 +100,14 @@ const router = createRouter({
     },
     {
       path: '/admin/:domain/logs',
-      name: 'admin-logs',
-      component: () => import('@/views/AdminLogsView.vue'),
-      meta: { needs: ['keycloak'], standalone: true },
+      redirect: (to): RouteLocationRaw => ({ name: 'site-logs', params: { domain: to.params.domain } }),
+    },
+    // The logs of a site, from web-admin or XMPP (specs/plans/2026-12-27-modules-in-site-shell.md). Either login may be enough.
+    {
+      path: '/logs/:domain',
+      name: 'site-logs',
+      component: () => import('@/views/SiteLogsView.vue'),
+      meta: { siteTab: 'logs', standalone: true },
     },
     {
       path: '/admin/:domain/:host/:module',

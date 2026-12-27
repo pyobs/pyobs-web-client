@@ -361,8 +361,8 @@ test('a card has no buttons, a tap opens the overview, and the bar leads to the 
   await expect(page.getByTestId('overview-weather')).toContainText('Weather: good')
   await expect(page.getByTestId('overview-roof')).toHaveText('Roof: closed')
   await expect(page.getByTestId('overview-modules')).toContainText('camera')
-  // the modules for the saved login, and one entry per service in the site file: no archive, no webcams
-  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Modules', 'Portal', 'Weather', 'Admin'])
+  // the modules and logs for the saved login, and one entry per service in the site file: no archive, no webcams
+  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Modules', 'Logs', 'Portal', 'Weather', 'Admin'])
   await expect(nav(page, 'overview')).toHaveAttribute('aria-current', 'page')
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   await shot(page, 'overview')

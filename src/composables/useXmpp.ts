@@ -15,6 +15,7 @@ import {
 } from '@/pyobs-codec'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useSiteList } from '@/composables/useSiteList'
+import { addLogEvent, resetXmppLogs, xmppLogsConnected, xmppLogsConnecting } from '@/features/site-logs/xmppLogs'
 import { useSites } from '@/composables/useSites'
 import { discoInfoReply, NS_DISCO_INFO } from '@/utils/discoInfo'
 
@@ -213,6 +214,8 @@ function eventNodeModule(node: string): string | null {
 // event node's last-published item on every (re)subscribe (e.g. every
 // reconnect), which can otherwise show up as a duplicate of a live push.
 function upsertEvent(ev: PyobsEvent): void {
+  // Logs have a buffer of their own: neither pushes the other out.
+  if (ev.type === 'LogEvent') return addLogEvent(ev)
   if (ev.uuid && events.value.some((e) => e.uuid === ev.uuid)) return
   events.value = [...events.value.slice(-(MAX_EVENTS - 1)), ev]
 }
@@ -671,6 +674,7 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
     status.value = 'connecting'
     errorMessage.value = ''
     jid.value = userJid
+    xmppLogsConnecting(Strophe.getBareJidFromJid(userJid) ?? userJid)
 
     const domain = Strophe.getDomainFromJid(userJid)
     if (!domain) {
@@ -689,6 +693,7 @@ function connect(userJid: string, password: string, silent = false): Promise<voi
 
       if (st === Strophe.Status.CONNECTED) {
         status.value = 'connected'
+        xmppLogsConnected()
         sessionStorage.setItem(SESSION_JID_KEY, userJid)
         sessionStorage.setItem(SESSION_PW_KEY, password)
         useSiteList().activateLogin(userJid)
@@ -763,6 +768,7 @@ function disconnect() {
   jid.value = ''
   modules.value = []
   events.value = []
+  resetXmppLogs()
   stateStore.value = new Map()
   stateRefCounts.clear()
   stateSubscribing.clear()
