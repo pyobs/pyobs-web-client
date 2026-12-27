@@ -21,6 +21,11 @@ export const POLL_MS = 10_000
 export const MAX_POLL_MS = 60_000
 // After an action, the status is read again a bit later: the module needs a moment to change.
 export const AFTER_ACTION_MS = 2_000
+// A server or host that doesn't answer must not hold up the rest. web-admin itself may take 90 s for a restart.
+export const ME_TIMEOUT_MS = 10_000
+export const STATUSES_TIMEOUT_MS = 15_000
+export const LOGS_TIMEOUT_MS = 30_000
+export const ACTION_TIMEOUT_MS = 120_000
 
 export function nextDelay(failures: number): number {
   return Math.min(POLL_MS * 2 ** failures, MAX_POLL_MS)
@@ -37,6 +42,8 @@ export function createAdmin(domain: string) {
   // The whole site: signed out, no access, or not available at all.
   const error = ref<AdminError | null>(null)
   const lastUpdated = ref<Date | null>(null)
+  // When each host was last read.
+  const hostUpdated = ref<Record<string, Date>>({})
   const loading = ref(true)
 
   let failures = 0
@@ -59,7 +66,7 @@ export function createAdmin(domain: string) {
       return
     }
     if (hosts.value.length === 0) {
-      const me = await call(endpoint(api, paths.me), parseMe)
+      const me = await call(endpoint(api, paths.me), parseMe, { timeoutMs: ME_TIMEOUT_MS })
       if (!me.ok) {
         error.value = me.error
         failures++
@@ -69,28 +76,27 @@ export function createAdmin(domain: string) {
       hosts.value = me.value.hosts
       username.value = me.value.username
     }
+    // Each host is shown when it answers, not when the last one does.
     const results = await Promise.all(
-      hosts.value.map(async (host) => ({
-        host,
-        result: await call(endpoint(api, paths.statuses, host.name), parseStatuses),
-      })),
+      hosts.value.map(async (host) => {
+        const result = await call(endpoint(api, paths.statuses, host.name), parseStatuses, { timeoutMs: STATUSES_TIMEOUT_MS })
+        if (result.ok) {
+          const now = new Date()
+          modules.value = { ...modules.value, [host.name]: result.value }
+          hostUpdated.value = { ...hostUpdated.value, [host.name]: now }
+          lastUpdated.value = now
+          const { [host.name]: _gone, ...others } = hostErrors.value
+          hostErrors.value = others
+          error.value = null
+          loading.value = false
+        } else hostErrors.value = { ...hostErrors.value, [host.name]: result.error }
+        return result
+      }),
     )
-    const nextErrors: Record<string, AdminError> = {}
-    let anyOk = false
-    for (const { host, result } of results) {
-      if (result.ok) {
-        anyOk = true
-        modules.value = { ...modules.value, [host.name]: result.value }
-      } else nextErrors[host.name] = result.error
-    }
-    hostErrors.value = nextErrors
-    if (anyOk) {
-      error.value = null
-      lastUpdated.value = new Date()
-      failures = 0
-    } else {
+    if (results.some((r) => r.ok)) failures = 0
+    else {
       // All hosts failed alike: that is the site's problem (signed out, no access), not a host's.
-      error.value = results[0]?.result.ok === false ? results[0].result.error : null
+      error.value = results[0]?.ok === false ? results[0].error : null
       failures++
     }
     loading.value = false
@@ -161,6 +167,7 @@ export function createAdmin(domain: string) {
     if (!api) return { error: { kind: 'unavailable' } }
     const outcome = await call(endpoint(api, paths.action(module, action), host), parseActionResult, {
       method: 'POST',
+      timeoutMs: ACTION_TIMEOUT_MS,
     })
     setTimeout(() => void refresh(), AFTER_ACTION_MS)
     void refresh()
@@ -177,7 +184,7 @@ export function createAdmin(domain: string) {
     const params: Record<string, string> = { lines: String(options.lines ?? 300) }
     if (options.before) params.before = options.before
     if (options.filter) params.filter = options.filter
-    const outcome = await call(endpoint(api, paths.logs(module), host, params), parseLogs)
+    const outcome = await call(endpoint(api, paths.logs(module), host, params), parseLogs, { timeoutMs: LOGS_TIMEOUT_MS })
     return outcome.ok ? { lines: outcome.value.lines } : { error: outcome.error }
   }
 
@@ -200,6 +207,7 @@ export function createAdmin(domain: string) {
     hostErrors,
     error,
     lastUpdated,
+    hostUpdated,
     loading,
     counts,
     acquire,

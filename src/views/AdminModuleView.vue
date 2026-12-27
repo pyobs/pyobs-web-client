@@ -9,6 +9,7 @@ import { formatUptime, statusColor } from '@/features/admin/format'
 import { mergeOlder, olderThan } from '@/features/admin/logLine'
 import { keepPosition } from '@/features/admin/logPanel'
 import { useFullLogLines } from '@/features/admin/useFullLogLines'
+import { modulesPath } from '@/features/hub/siteNav'
 import { goUp } from '@/utils/navigateBack'
 
 // One module of a site's web-admin: status, start/stop/restart, logs.
@@ -102,7 +103,7 @@ watch(
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="goUp($router, back)">Back</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="goUp($router, back, modulesPath(domain))">Back</button>
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
         <span class="text-muted small">{{ hostLabel }}</span>
       </div>

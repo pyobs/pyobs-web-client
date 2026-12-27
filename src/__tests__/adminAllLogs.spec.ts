@@ -204,7 +204,7 @@ describe('all logs', () => {
 })
 
 describe('module selection', () => {
-  const row = (name: string) => ({ name, status: 'running', stats: null, restarting: false, remarks: '', restartError: '' })
+  const row = (name: string) => ({ name, status: 'running', commUser: null, stats: null, restarting: false, remarks: '', restartError: '' })
   beforeEach(() => localStorage.clear())
 
   it('remembers what is hidden, so a new module is visible and a gone one is not sent', () => {

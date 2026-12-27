@@ -13,12 +13,12 @@ const tabs = (services: object[], allowed: (url: string) => boolean = () => true
 describe('entries of the bar', () => {
   const all = ['admin', 'webcam', 'weather', 'pipeline', 'archive', 'portal'].map((t) => service(t, { webcam: { name: 'Inside' }, pipeline: { site: 's' } }[t] ?? {}))
   it('one per service, in a fixed order', () => {
-    expect(tabs(all)).toEqual(['overview', 'logs', 'portal', 'archive', 'reduction', 'weather', 'webcams', 'admin'])
-    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(8)
+    expect(tabs(all)).toEqual(['overview', 'xmpp', 'logs', 'portal', 'archive', 'reduction', 'weather', 'webcams', 'admin'])
+    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(9)
     expect(tabs([])).toEqual(['overview'])
     expect(siteNavEntries(D, undefined, () => true)).toHaveLength(1)
   })
-  it('the modules with an XMPP server in the site file or a saved login', () => {
+  it('the modules with a web-admin, an XMPP server in the site file or a saved login', () => {
     const site = { version: 1, services: [service('portal')], xmpp: { websocket: `wss://${D}/ws` } } as unknown as SiteInfo
     expect(siteNavEntries(D, site, () => true).map((e) => e.tab)).toEqual(['overview', 'xmpp', 'logs', 'portal'])
     useSiteList().addLogin(`tim@${D}`)

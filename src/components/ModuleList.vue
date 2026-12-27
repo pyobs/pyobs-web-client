@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch, type DeepReadonly } from 'vue'
+import { computed, type DeepReadonly } from 'vue'
 import { useRouter } from 'vue-router'
 import { useXmpp, type PyobsModule } from '@/composables/useXmpp'
-import { interfaceLabel } from '@/utils/interfaceLabel'
+import { liveText, useModuleStates } from '@/composables/useModuleStates'
 
-// The connected site's modules, the ones with problems first. A tap opens the module. Used by the compact Dashboard and by a
-// site's Modules page.
+// The connected site's modules, the ones with problems first. A tap opens the module. Used by the compact Dashboard; a site's
+// Modules page has SiteModuleList.vue.
 type Module = DeepReadonly<PyobsModule>
 
 const router = useRouter()
-const { modules, subscribeState } = useXmpp()
+const { modules } = useXmpp()
 
 function openModule(jid: string) {
   router.push({ name: 'module', params: { jid } })
@@ -17,76 +17,7 @@ function openModule(jid: string) {
 
 const sortedModules = computed(() => [...modules.value].sort((a, b) => a.name.localeCompare(b.name)))
 
-// Unlike the desktop Dashboard (subscribes lazily, only for expanded rows), the
-// triage grouping below needs every module's status up front — so every
-// stateful interface is subscribed live as long as this view is mounted,
-// not just the ones a user has expanded. A real cost, worth knowing:
-// significantly more live pubsub subscriptions active on this screen than
-// the desktop Dashboard ever holds at once.
-type StatusEntry = { interfaceName: string; status: string }
-
-function statefulInterfaces(mod: Module) {
-  return Object.values(mod.interfaces).filter((i) => i.state)
-}
-
-const liveStatus = ref<Map<string, StatusEntry[]>>(new Map())
-const subs = new Map<string, () => void>()
-
-watch(
-  modules,
-  (mods) => {
-    const desiredKeys = new Set<string>()
-    for (const mod of mods) {
-      for (const iface of statefulInterfaces(mod)) {
-        const key = `${mod.jid}:${iface.name}:${iface.version}`
-        desiredKeys.add(key)
-        if (subs.has(key)) continue
-
-        const { value, unsubscribe } = subscribeState(mod.jid, iface.name, iface.version)
-        subs.set(key, unsubscribe)
-        watch(
-          value,
-          (v) => {
-            const status =
-              v && typeof v === 'object' && 'status' in v ? String((v as { status: unknown }).status) : undefined
-            const next = new Map(liveStatus.value)
-            const entries = (next.get(mod.jid) ?? []).filter((e) => e.interfaceName !== iface.name)
-            if (status) entries.push({ interfaceName: iface.name, status })
-            next.set(mod.jid, entries)
-            liveStatus.value = next
-          },
-          { immediate: true },
-        )
-      }
-    }
-    for (const [key, unsubscribe] of subs) {
-      if (!desiredKeys.has(key)) {
-        unsubscribe()
-        subs.delete(key)
-      }
-    }
-  },
-  { immediate: true, deep: true },
-)
-
-onUnmounted(() => {
-  for (const unsubscribe of subs.values()) unsubscribe()
-  subs.clear()
-})
-
-// PARKED/POSITIONED are settled MotionStatus values, same as IDLE — a parked
-// telescope or a positioned filter wheel isn't "doing something" (see #31).
-const IDLE_STATUSES = new Set(['IDLE', 'READY', 'UNKNOWN', 'PARKED', 'POSITIONED'])
-type Bucket = 'attention' | 'running' | 'idle'
-
-function triageFor(jid: string): { bucket: Bucket; subtitle: string | null } {
-  const entries = liveStatus.value.get(jid) ?? []
-  const error = entries.find((e) => e.status.toUpperCase() === 'ERROR')
-  if (error) return { bucket: 'attention', subtitle: `${error.status.toUpperCase()} — ${interfaceLabel(error.interfaceName)}` }
-  const busy = entries.find((e) => !IDLE_STATUSES.has(e.status.toUpperCase()))
-  if (busy) return { bucket: 'running', subtitle: `${busy.status.toUpperCase()} — ${interfaceLabel(busy.interfaceName)}` }
-  return { bucket: 'idle', subtitle: null }
-}
+const { stateOf } = useModuleStates(() => modules.value)
 
 const triage = computed(() => {
   const attention: Module[] = []
@@ -94,7 +25,9 @@ const triage = computed(() => {
   const idle: Module[] = []
   const subtitles = new Map<string, string>()
   for (const mod of sortedModules.value) {
-    const { bucket, subtitle } = triageFor(mod.jid)
+    const state = stateOf(mod.jid)
+    const bucket = state.bucket
+    const subtitle = liveText(state)
     if (subtitle) subtitles.set(mod.jid, subtitle)
     if (bucket === 'attention') attention.push(mod)
     else if (bucket === 'running') running.push(mod)
