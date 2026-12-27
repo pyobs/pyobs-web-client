@@ -1,6 +1,7 @@
 # Data reduction in the app
 
-Status: **implemented**, not released (2026-12-27). The API is in pyobs-pipeline 2.5.0. The `pyobs.json` entries are open.
+Status: **implemented** (2026-12-27), released in 0.28.0. The API is in pyobs-pipeline 2.5.0. The `pyobs.json` entries are in place at
+MONET North, MONET South and IAG 50cm.
 
 The nights reduced by pyobs-pipeline: did last night go through, and what went wrong. Read-only.
 
@@ -63,7 +64,7 @@ No CORS: the pages are app only, like portal and archive.
 
 - Audience mapper for `pipeline` on the client `pyobs-app` (Tim, as for `archive`).
 - `pyobs.json`: `{ "type": "pipeline", "url": "https://pipeline.monet.uni-goettingen.de/", "api": "https://pipeline.monet.uni-goettingen.de/api/",
-  "site": "monetn" }`, `monets` for MONET South. IAG 50cm only when its pipeline is switched on again.
+  "site": "monetn" }`, `monets` for MONET South, `iag50cm` for IAG 50cm.
 - `siteInfo.ts`: `pipeline` joins `archive` as a shared service that may be on another domain, `https` only. The token goes there only if
   the login server lists the domain. 0.27.0 and older ignore the entry.
 
@@ -109,7 +110,7 @@ Messages as for the archive (`ServiceProblem.vue`): no access, no answer, login 
 - [x] `src/features/reduction/`: parsers, requests, texts. Unit tests, also for broken answers.
 - [x] Bar that scrolls. Browser tests at 360 px (seventh entry reachable, active one visible) and desktop.
 - [x] List, night, line on the overview. Browser tests: completed, errors, running, no frames, switched off, no access, no answer.
-- [ ] `pyobs.json` of MONET North and South (after Tim's go-ahead).
+- [x] `pyobs.json` of MONET North, MONET South and IAG 50cm (2026-12-27), checked on a phone.
 - [x] Phone test with live data (MONET North, the entry added in the app only). CHANGELOG, `specs/design/integrated-site-services.md`.
 
 Later: restart and stop (needs a right of its own, today every member of the group may do both on the web page), from a frame in the
@@ -117,7 +118,7 @@ archive to its night, a push message when a night fails.
 
 ## Decided or found while building it
 
-- IAG 50cm: a switched off site gets PENDING rows on purpose (pyobs-pipeline's `CLAUDE.md`). It stays out of the app for now.
+- IAG 50cm: a switched off site gets PENDING rows on purpose (pyobs-pipeline's `CLAUDE.md`). The app shows it as switched off.
 - "No frames" is neutral. The pipeline can't tell a night without observations from a camera that delivers nothing.
 - The warnings of a night are mostly one line per science frame ("Negative values in array", 826 of 848). The app shows a line that
   comes several times in a row once, with how often.

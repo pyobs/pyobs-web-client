@@ -1,6 +1,6 @@
 # Modules page: XMPP in the bar of a site
 
-Status: **implemented** (2026-12-27), not released.
+Status: **implemented** (2026-12-27), released in 0.28.0.
 
 Tim, 2026-12-27: an extra button in the bar for XMPP if it's configured, whose page has a connect button that leads to the XMPP
 controls. Open was how to handle logout.
@@ -28,4 +28,5 @@ controls. Open was how to handle logout.
 
 - [x] `SiteModulesView.vue`, entry in `siteNav.ts`, dot in `SiteNav.vue`, `useXmppSignOut.ts`, `LoginView.vue` (`?site=`).
 - [x] Unit tests (entries, back, wrong saved password), browser tests with a mocked XMPP server (`e2e/modules.spec.ts`).
-- [ ] Phone test.
+- [x] Page and bar on a phone, for all three sites.
+- [ ] Connect to a real XMPP server from a phone.
