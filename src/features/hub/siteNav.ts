@@ -2,13 +2,14 @@ import { computed } from 'vue'
 import { useSites } from '@/composables/useSites'
 import { hubSites } from '@/features/hub/useHubSites'
 import { weatherApiOf } from '@/features/weather/api'
+import { pipelineIn } from '@/features/reduction/api'
 import { webcamsOf } from '@/features/webcams/webcams'
 import { overviewPath } from '@/utils/navigateBack'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 // The bar at the bottom of a site's pages: the overview and one entry per service in the site file.
-export type SiteTab = 'overview' | 'portal' | 'archive' | 'weather' | 'webcams' | 'admin'
+export type SiteTab = 'overview' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams' | 'admin'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string }
 
 declare module 'vue-router' {
@@ -32,6 +33,7 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
     { tab: 'portal', label: 'Portal', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
     // The observations whose frames it shows come from the portal.
     { tab: 'archive', label: 'Archive', icon: 'bi-images', path: `/portal/${d}/observations`, shown: portal && has('archive', 'any') },
+    { tab: 'reduction', label: 'Reduction', icon: 'bi-layers', path: `/reduction/${d}`, shown: pipelineIn(site, allowed) !== null },
     { tab: 'weather', label: 'Weather', icon: 'bi-cloud-sun', path: `/site-weather/${d}`, shown: weatherApiOf(site) !== null },
     { tab: 'webcams', label: 'Webcams', icon: 'bi-camera-video', path: `/webcams/${d}`, shown: webcamsOf(site).length > 0 },
     { tab: 'admin', label: 'Admin', icon: 'bi-hdd-stack', path: `/admin/${d}`, shown: has('admin') },

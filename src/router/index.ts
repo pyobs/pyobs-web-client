@@ -164,6 +164,19 @@ const router = createRouter({
       component: () => import('@/views/PortalTaskView.vue'),
       meta: { needs: ['keycloak'], standalone: true, appOnly: true },
     },
+    // The nights reduced by the site's pyobs-pipeline (specs/plans/2026-12-27-reduction-in-app.md).
+    {
+      path: '/reduction/:domain',
+      name: 'reduction',
+      component: () => import('@/views/ReductionView.vue'),
+      meta: { siteTab: 'reduction', needs: ['keycloak'], standalone: true, appOnly: true },
+    },
+    {
+      path: '/reduction/:domain/:id(\\d+)',
+      name: 'reduction-night',
+      component: () => import('@/views/ReductionNightView.vue'),
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
     // One site: how it is, and the bar with its services (specs/plans/2026-12-25-site-overview.md). App only.
     {
       path: '/site/:domain',

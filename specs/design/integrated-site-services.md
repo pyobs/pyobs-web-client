@@ -92,7 +92,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
       { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
       { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 },
-      { "type": "archive", "url": "https://<archive>/", "api": "https://<archive>/", "site": "<SITEID>" }
+      { "type": "archive", "url": "https://<archive>/", "api": "https://<archive>/", "site": "<SITEID>" },
+      { "type": "pipeline", "url": "https://<pipeline>/", "api": "https://<pipeline>/api/", "site": "<SITEID>" }
     ]
   }
   ```
@@ -102,7 +103,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   (all three fields valid, the time zone an IANA name the browser knows) gives the hub card its local
   time and day/night; without it the card has no such row. All URLs have to be
   `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored. One exception: an
-  `archive` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
+  `archive` or a `pipeline` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
   server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
   apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
@@ -144,7 +145,7 @@ profile is what this user does with it:
 
 - **Two independent sessions per site**, each optional:
   - XMPP: telescope control, modules, events (as today).
-  - Keycloak: portal, web-admin (later archive, pipeline).
+  - Keycloak: portal, web-admin, archive, pipeline.
 - **Routes declare what they need**, e.g. `meta: { needs: ['xmpp'] }` or
   `{ needs: ['keycloak'], role: 'operator' }`. Today the router guard sends every route to the XMPP
   login (`src/router/index.ts:86`), so "logged in" means "XMPP connected". That has to change first.
@@ -369,6 +370,13 @@ service, not on detail pages, and only in the app. Replaces the buttons on the c
 observation comes from the portal, its frames from pyobs-archive by number, time (5 minutes around) and site: the number
 (`20261224-002`) counts per night and site, and the archive is shared. Read-only. Needs an audience mapper for the
 archive's client on `pyobs-app`. Details in `specs/plans/2026-12-25-archive-frames-in-app.md`.
+
+## Reduction
+
+`/reduction/<site>` (the nights) and `/reduction/<site>/<id>` (one attempt), app only, Keycloak login. From the app API of
+pyobs-pipeline (2.5.0 or newer), asked by the `site` of the `pipeline` service. Read-only: start, stop and restart are on its web
+page. Needs an audience mapper for the pipeline's client on `pyobs-app`. Details in
+`specs/plans/2026-12-27-reduction-in-app.md`.
 
 ## Weather
 

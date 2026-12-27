@@ -1,8 +1,8 @@
 import type { PortalAdapter } from '@/features/portal/adapter'
 import { request, type TaskResult } from '@/features/portal/api'
 import type { Observation } from '@/features/portal/observations'
+import { sharedService, type SharedService } from '@/utils/sharedService'
 import type { SiteInfo } from '@/utils/siteInfo'
-import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 // The part of pyobs-archive's REST API the app reads (`frames/`). Read-only. See
 // specs/plans/2026-12-25-archive-frames-in-app.md.
@@ -32,13 +32,8 @@ const FRAMES_TIMEOUT_MS = 20_000
 const HEADERS_TIMEOUT_MS = 30_000
 
 // The archive in the site file, or null: none, or on a domain that may not get a login token.
-export type Archive = { api: string; site?: string }
-export function archiveIn(site: Pick<SiteInfo, 'services'> | undefined, allowed: (url: string) => boolean = mayReceiveToken): Archive | null {
-  const service = site?.services.find((s) => s.type === 'archive')
-  if (!service) return null
-  const api = service.api ?? service.url
-  return allowed(api) ? { api: api.endsWith('/') ? api : `${api}/`, ...(service.site ? { site: service.site } : {}) } : null
-}
+export const archiveIn = (site: Pick<SiteInfo, 'services'> | undefined, allowed?: (url: string) => boolean): SharedService | null =>
+  sharedService(site, 'archive', allowed)
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')

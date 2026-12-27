@@ -32,16 +32,21 @@ const LINE = new RegExp(
     .join(''),
 )
 
+// pyobs-pipeline: `2026-12-26 13:52:23,187 INFO pyobs.utils.pipeline.reduction: message`
+const PIPELINE_LINE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}),\d+ ([A-Z]+) ([^\s:]+): ?([\s\S]*)$/
+
 const LEVELS: readonly string[] = ['debug', 'info', 'warning', 'error', 'critical']
 
 export function parseLogLine(raw: string): LogLine {
+  const known = (level: string): LogLevel => (LEVELS.includes(level.toLowerCase()) ? (level.toLowerCase() as LogLevel) : 'none')
+  const run = PIPELINE_LINE.exec(raw)
+  if (run) return { raw, time: `${run[1]}T${run[2]}Z`, level: known(run[3]!), host: '', module: '', source: run[4]!, message: run[5]! }
   const match = LINE.exec(raw)
   if (!match) return { raw, time: '', level: 'none', host: '', module: '', source: '', message: raw }
-  const level = match[4]!.toLowerCase()
   return {
     raw,
     time: `${match[2]}T${match[3]}Z`,
-    level: LEVELS.includes(level) ? (level as LogLevel) : 'none',
+    level: known(match[4]!),
     host: match[5] ?? match[1] ?? '',
     module: match[6] ?? '',
     source: match[7] ?? '',

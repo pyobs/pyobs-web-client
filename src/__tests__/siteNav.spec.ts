@@ -10,10 +10,10 @@ const tabs = (services: object[], allowed: (url: string) => boolean = () => true
   siteNavEntries(D, { version: 1, services } as unknown as SiteInfo, allowed).map((e) => e.tab)
 
 describe('entries of the bar', () => {
-  const all = ['admin', 'webcam', 'weather', 'archive', 'portal'].map((t) => service(t, t === 'webcam' ? { name: 'Inside' } : {}))
+  const all = ['admin', 'webcam', 'weather', 'pipeline', 'archive', 'portal'].map((t) => service(t, { webcam: { name: 'Inside' }, pipeline: { site: 's' } }[t] ?? {}))
   it('one per service, in a fixed order', () => {
-    expect(tabs(all)).toEqual(['overview', 'portal', 'archive', 'weather', 'webcams', 'admin'])
-    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(6)
+    expect(tabs(all)).toEqual(['overview', 'portal', 'archive', 'reduction', 'weather', 'webcams', 'admin'])
+    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(7)
     expect(tabs([])).toEqual(['overview'])
     expect(siteNavEntries(D, undefined, () => true)).toHaveLength(1)
   })
@@ -50,7 +50,7 @@ describe('back', () => {
       leave(from(back), '/site/a')
       expect(went(), back).toBe('back')
     }
-    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/site/b', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
+    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
       leave(from(back), '/site/a')
       expect(went(), String(back)).toBe('/site/a')
     }
