@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 import { keycloakPortalAdapter } from '@/composables/usePortalAdapter'
 import { useSites } from '@/composables/useSites'
-import { archiveIn, exposureText, fetchPreview, newestFrame } from '@/features/archive/api'
-import type { ImageSource } from '@/features/hub/latestImage'
+import { archiveIn, fetchPreview, newestFrame } from '@/features/archive/api'
+import { imageDetails, type ImageSource } from '@/features/hub/latestImage'
 
 // The archive of a site: whether there is one, and how to reach it (Keycloak login, like the portal).
 export function useArchive(domain: string) {
@@ -28,7 +28,7 @@ export async function archiveImages(domain: string): Promise<ImageSource | null>
       if (!result.ok) return result
       if (!result.value) return { ok: true, value: null }
       const f = result.value
-      return { ok: true, value: { id: String(f.id), time: f.time, title: f.object || f.name, details: [f.filter, exposureText(f.exposure)].filter(Boolean).join(' · ') } }
+      return { ok: true, value: { id: String(f.id), time: f.time, title: f.object || f.name, details: imageDetails(f.filter, f.exposure) } }
     },
     load: (id) => fetchPreview(api, Number(id)),
   }
