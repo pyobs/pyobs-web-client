@@ -11,9 +11,9 @@ import { overviewPath } from '@/utils/navigateBack'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 
-// The bar at the bottom of a site's pages: the overview, the way to the modules (XMPP), and one entry per service in the
+// The bar at the bottom of a site's pages: the overview, the modules (web-admin and XMPP), and one entry per service in the
 // site file.
-export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams' | 'admin'
+export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
 
 declare module 'vue-router' {
@@ -39,7 +39,7 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
   const xmpp = site?.xmpp !== undefined || useSiteList().loginsOf(domain).length > 0
   const all: (SiteNavEntry & { shown: boolean })[] = [
     { tab: 'overview', label: 'Overview', icon: 'bi-speedometer2', path: overviewPath(domain), shown: true },
-    { tab: 'xmpp', label: 'Modules', icon: 'bi-joystick', path: modulesPath(domain), shown: xmpp },
+    { tab: 'xmpp', label: 'Modules', icon: 'bi-joystick', path: modulesPath(domain), shown: xmpp || has('admin') },
     // From web-admin or, without it, from the modules themselves.
     { tab: 'logs', label: 'Logs', icon: 'bi-journal-text', path: logsPath(domain), shown: xmpp || has('admin') },
     { tab: 'portal', label: 'Portal', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
@@ -48,7 +48,6 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
     { tab: 'reduction', label: 'Reduction', icon: 'bi-layers', path: `/reduction/${d}`, shown: pipelineIn(site, allowed) !== null },
     { tab: 'weather', label: 'Weather', icon: 'bi-cloud-sun', path: `/site-weather/${d}`, shown: weatherApiOf(site) !== null },
     { tab: 'webcams', label: 'Webcams', icon: 'bi-camera-video', path: `/webcams/${d}`, shown: webcamsOf(site).length > 0 },
-    { tab: 'admin', label: 'Admin', icon: 'bi-hdd-stack', path: `/admin/${d}`, shown: has('admin') },
   ]
   return all.filter((e) => e.shown).map(({ shown: _shown, ...entry }) => entry)
 }

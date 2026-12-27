@@ -13,7 +13,7 @@ import EditConnectionView from '@/views/EditConnectionView.vue'
 import EditSiteView from '@/views/EditSiteView.vue'
 import PrivacyLink from '@/components/PrivacyLink.vue'
 import { modulesPath, shellSite } from '@/features/hub/siteNav'
-import { goUp } from '@/utils/navigateBack'
+import { cameFromBelow, goUp } from '@/utils/navigateBack'
 
 const router = useRouter()
 const route = useRoute()
@@ -153,9 +153,10 @@ async function handleLogin() {
     // back-stack behind Dashboard, so swiping back from Dashboard tried to
     // land on Login, got redirected, and exited the app instead of behaving
     // like a normal "back on the home screen" exit.
-    // From a site's Modules page: back to it. Its modules are there now.
+    // From a site's Modules page or that of one module: back to it. Its modules are there now.
     const site = shellSite()
-    if (site) goUp(router, modulesPath(site))
+    if (site && cameFromBelow(modulesPath(site))) router.back()
+    else if (site) goUp(router, modulesPath(site))
     else router.replace({ name: 'dashboard' })
   } catch {
     // errorMessage is set inside the composable

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-27
+
+### Changed
+
+- App: the Modules page also lists the processes from web-admin, one row per module, the ones with problems first. It works with either side
+  alone: without XMPP it shows the processes, without web-admin the modules on XMPP. A module that runs but is not on XMPP gets a note.
+  Deactivated ones (`_…`) are folded up.
+- App: one page per module, with its controls and, in a section of its own, its process (start, stop, restart, logs). "Admin" is no longer in the
+  bar, old links lead to the new pages. The web version keeps its pages.
+
+### Fixed
+
+- A web-admin host that doesn't answer no longer holds up the others and all later readings. All requests to web-admin have a time limit.
+- Connecting to an XMPP server that doesn't answer ends after 15 s, with a message.
+- After a reconnect, modules that went offline in the meantime are gone from the list.
+- App: a dead XMPP connection is noticed while the Modules page is open, not only when the app comes back to the front.
+
 ## [0.29.0] - 2026-12-27
 
 ### Added

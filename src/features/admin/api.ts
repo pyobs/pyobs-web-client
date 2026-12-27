@@ -16,6 +16,8 @@ export type ModuleStats = { pid?: number; cpuPercent?: number; memoryMb?: number
 export type ModuleRow = {
   name: string
   status: string
+  // The XMPP account of the module. None without a `comm`, or if web-admin can't tell.
+  commUser: string | null
   stats: ModuleStats | null
   restarting: boolean
   remarks: string
@@ -70,6 +72,7 @@ function parseRow(raw: unknown, name?: string): ModuleRow | null {
   return {
     name: moduleName,
     status: raw.status,
+    commUser: str(raw.comm_user) || null,
     stats: parseStats(raw.stats),
     restarting: raw.restarting === true,
     remarks: str(raw.remarks),

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { guardRoute } from '../router/guard'
+import { guardRoute, shellRedirect } from '../router/guard'
 
 const dashboard = { name: 'dashboard', meta: { needs: ['xmpp' as const] } }
 const login = { name: 'login', meta: {} }
@@ -104,5 +104,29 @@ describe('guardRoute, modules as pages of the site', () => {
   it('stay without such a site, and without a connection it is the hub', () => {
     for (const name of ['dashboard', 'more', 'logging']) expect(at(name, 'connected', '')).toBeUndefined()
     expect(at('dashboard', 'error', 'a')).toEqual({ name: 'hub' })
+  })
+})
+
+describe('shellRedirect: admin and module pages in the pages of the site', () => {
+  const to = (name: string, params: Record<string, string>, inShell = true) => shellRedirect({ name, params }, (d) => inShell && d === 'a.example')
+
+  it('leads the old addresses to the list and the page of the module', () => {
+    expect(to('admin', { domain: 'a.example' })).toEqual({ name: 'site-modules', params: { domain: 'a.example' } })
+    expect(to('admin-module', { domain: 'a.example', host: 'h', module: 'm' })).toEqual({
+      name: 'site-process',
+      params: { domain: 'a.example', host: 'h', module: 'm' },
+    })
+    expect(to('module', { jid: 'Dome@A.example/pyobs', tab: 'roof' })).toEqual({
+      name: 'site-account',
+      params: { domain: 'a.example', user: 'dome', tab: 'roof' },
+    })
+    expect(to('module', { jid: 'dome@a.example', tab: '' })).toEqual({ name: 'site-account', params: { domain: 'a.example', user: 'dome' } })
+  })
+  it('leaves the web version, other sites and other pages alone', () => {
+    expect(to('admin', { domain: 'a.example' }, false)).toBeUndefined()
+    expect(to('admin-module', { domain: 'b.example', host: 'h', module: 'm' })).toBeUndefined()
+    expect(to('module', { jid: 'dome@b.example' })).toBeUndefined()
+    expect(to('module', { jid: 'dome' })).toBeUndefined()
+    expect(to('site-modules', { domain: 'a.example' })).toBeUndefined()
   })
 })

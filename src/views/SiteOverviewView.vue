@@ -9,6 +9,7 @@ import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
 import { formatAge } from '@/features/admin/format'
+import { siteAdminApi } from '@/features/admin/useAdminSite'
 import { firstOf } from '@/features/hub/latestImage'
 import { moduleImages } from '@/features/hub/moduleImages'
 import { hasOverview, siteNavEntries } from '@/features/hub/siteNav'
@@ -144,7 +145,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
           <i class="bi bi-house-door text-secondary"></i>
           <span class="what" :class="roof.tone">{{ roof.text }}</span>
         </div>
-        <RouterLink v-if="paths.has('admin')" :to="paths.get('admin')!" class="line" data-testid="overview-modules">
+        <RouterLink v-if="siteAdminApi(domain) && paths.has('xmpp')" :to="paths.get('xmpp')!" class="line" data-testid="overview-modules">
           <i class="bi bi-hdd-stack text-secondary"></i>
           <span class="what">
             <span v-if="counts" class="d-flex flex-wrap column-gap-2" :class="{ 'opacity-50': stale }">
@@ -152,7 +153,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
               <span class="text-success">{{ counts.running }} running</span>
               <span class="text-secondary">{{ counts.stopped }} stopped</span>
             </span>
-            <span v-else-if="!message">Admin</span>
+            <span v-else-if="!message">Modules</span>
             <span v-for="m in failedModules" :key="m.key" class="d-block small text-danger">
               <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }} <span class="text-muted">({{ m.status }})</span>
             </span>

@@ -9,9 +9,9 @@ import EventsView from '@/views/EventsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
-import { guardRoute } from './guard'
+import { guardRoute, shellRedirect } from './guard'
 import { hubSites } from '@/features/hub/useHubSites'
-import { shellSite } from '@/features/hub/siteNav'
+import { inSiteShell, shellSite } from '@/features/hub/siteNav'
 import { appFeatures } from '@/features/hub/appOnly'
 
 const router = createRouter({
@@ -92,12 +92,13 @@ const router = createRouter({
       component: () => import('@/views/AccountView.vue'),
       meta: { standalone: true },
     },
-    // Admin screens of a site's web-admin: a Keycloak login, no XMPP, so standalone.
+    // Admin screens of a site's web-admin: a Keycloak login, no XMPP, so standalone. For the web version, the pages of a site in the app
+    // have them in Modules (shellRedirect in guard.ts).
     {
       path: '/admin/:domain',
       name: 'admin',
       component: () => import('@/views/AdminListView.vue'),
-      meta: { siteTab: 'admin', needs: ['keycloak'], standalone: true },
+      meta: { needs: ['keycloak'], standalone: true },
     },
     {
       path: '/admin/:domain/logs',
@@ -197,6 +198,19 @@ const router = createRouter({
       component: () => import('@/views/SiteModulesView.vue'),
       meta: { siteTab: 'xmpp', standalone: true, appOnly: true },
     },
+    // One module of a site: its controls (XMPP) and its process (web-admin), specs/plans/2026-12-27-modules-and-admin.md. The second
+    // address is for a module that web-admin doesn't know, or that was opened by its XMPP account.
+    ...(
+      [
+        ['process/:host/:module', 'site-process'],
+        ['account/:user', 'site-account'],
+      ] as const
+    ).map(([path, name]) => ({
+      path: `/xmpp/:domain/${path}/:tab?`,
+      name,
+      component: () => import('@/views/SiteModuleView.vue'),
+      meta: { standalone: true, appOnly: true },
+    })),
     // The start screen of a signed-in user without XMPP: one card per site. App only.
     {
       path: '/hub',
@@ -217,7 +231,7 @@ router.beforeEach((to) => {
   const keycloak = useKeycloak()
   // The hub is the start screen only when it has something to show (cached site files).
   const hub = keycloak.hasLoggedInBefore() && hubSites().length > 0
-  return guardRoute(to, useXmpp().status.value, keycloak.status.value, hub, appFeatures(), shellSite())
+  return shellRedirect(to, inSiteShell) ?? guardRoute(to, useXmpp().status.value, keycloak.status.value, hub, appFeatures(), shellSite())
 })
 
 export default router

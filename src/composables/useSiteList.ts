@@ -50,7 +50,7 @@ function labelOf(value: Record<string, unknown>): { label?: string } {
 }
 
 export function domainOf(jid: string): string {
-  return (Strophe.getDomainFromJid(jid) ?? '').toLowerCase()
+  return ((jid ? Strophe.getDomainFromJid(jid) : null) ?? '').toLowerCase()
 }
 
 function parseSite(value: unknown): Site | null {
