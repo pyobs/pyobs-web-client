@@ -5,7 +5,7 @@
 export type PortalResponse = {
   status: number
   data: unknown
-  // False when the answer is not JSON (a login page, a network error): `data` is then null.
+  // False when the answer is not JSON, or no image if one was asked for (a login page, a network error): `data` is then null.
   available: boolean
   // Set when the request gave up waiting (status 0).
   timedOut?: true
@@ -17,6 +17,8 @@ export type PortalRequest = {
   // Query parameters, added to the path by the adapter.
   params?: Record<string, string>
   timeoutMs?: number
+  // Asks for an image: `data` is then a `data:` address of it.
+  image?: boolean
 }
 
 export type PortalAdapter = {

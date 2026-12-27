@@ -113,3 +113,4 @@ Implementation plans, checklist-style.
   scrolls sideways. **implemented**, released in 0.28.0
 - [2026-12-27-modules-page.md](2026-12-27-modules-page.md): connecting to a site's modules (XMPP) from the bar, and where disconnecting
   leads. **implemented**, released in 0.28.0
+- [2026-12-27-latest-image.md](2026-12-27-latest-image.md): the latest image of a site on its overview, from the archive. **implemented**, not released

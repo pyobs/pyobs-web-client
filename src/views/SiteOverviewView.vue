@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
+import LatestImage from '@/components/hub/LatestImage.vue'
+import { archiveImages } from '@/composables/useArchive'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { pipelineOf } from '@/composables/useReduction'
@@ -82,8 +84,10 @@ async function loadReduction(): Promise<void> {
 }
 const REDUCTION_CLASS = { danger: 'text-danger', warning: 'text-warning', muted: 'text-muted', plain: '' }
 
+const image = ref<InstanceType<typeof LatestImage> | null>(null)
 function refresh(): void {
   void card.refresh()
+  void image.value?.refresh()
   void loadLast()
   void loadReduction()
 }
@@ -159,6 +163,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
           <i class="bi bi-chevron-right text-secondary"></i>
         </RouterLink>
       </div>
+      <LatestImage v-if="known && looked" ref="image" class="mt-3" :source="() => archiveImages(domain)" :now="now" />
     </div>
   </div>
 </template>

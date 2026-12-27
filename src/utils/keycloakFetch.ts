@@ -24,6 +24,22 @@ export type KeycloakRequest = {
   // A 401 after the refresh normally signs the user out of the whole app. A service that answers 401
   // for "not in my group" (the portal does) must not do that: false leaves the login alone.
   expireOnRejected?: boolean
+  // The answer is an image: `data` is then a `data:` address of it, and `available` says whether it was one.
+  image?: boolean
+}
+
+const NO_IMAGE = { data: null, available: false }
+const imageData = (type: string | null | undefined, base64: string) =>
+  type?.startsWith('image/') && base64 ? { data: `data:${type.split(';')[0]!.trim()};base64,${base64}`, available: true } : NO_IMAGE
+
+async function readImage(res: Response): Promise<{ data: string | null; available: boolean }> {
+  const type = res.headers.get('Content-Type')
+  if (!res.ok || !type?.startsWith('image/')) return NO_IMAGE
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  let binary = ''
+  // In pieces: there is a limit to the number of arguments.
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return imageData(type, btoa(binary))
 }
 
 function isTimeout(error: unknown): boolean {
@@ -34,7 +50,7 @@ function isTimeout(error: unknown): boolean {
 
 async function send(url: string, token: string, request: KeycloakRequest): Promise<KeycloakResponse> {
   const method = request.method ?? 'GET'
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: request.image ? '*/*' : 'application/json' }
   if (request.body !== undefined) headers['Content-Type'] = 'application/json'
   const timeout = request.timeoutMs
   try {
@@ -46,7 +62,14 @@ async function send(url: string, token: string, request: KeycloakRequest): Promi
         headers,
         data: request.body,
         ...(timeout ? { connectTimeout: timeout, readTimeout: timeout } : {}),
+        ...(request.image ? { responseType: 'blob' as const } : {}),
       })
+      if (request.image) {
+        // Base64 with line breaks on Android. An error comes as text or JSON.
+        const type = Object.entries(res.headers ?? {}).find(([key]) => key.toLowerCase() === 'content-type')?.[1]
+        const ok = res.status >= 200 && res.status < 300 && typeof res.data === 'string'
+        return { status: res.status, ...(ok ? imageData(type, (res.data as string).replace(/\s/g, '')) : NO_IMAGE) }
+      }
       const available = typeof res.data === 'object' && res.data !== null
       return { status: res.status, data: available ? res.data : null, available }
     }
@@ -59,6 +82,7 @@ async function send(url: string, token: string, request: KeycloakRequest): Promi
       redirect: 'error',
       ...(timeout ? { signal: AbortSignal.timeout(timeout) } : {}),
     })
+    if (request.image) return { status: res.status, ...(await readImage(res)) }
     const data: unknown = await res.json().catch(() => null)
     const available = typeof data === 'object' && data !== null
     return { status: res.status, data, available }

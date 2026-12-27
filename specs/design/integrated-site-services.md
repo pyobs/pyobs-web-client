@@ -371,6 +371,11 @@ observation comes from the portal, its frames from pyobs-archive by number, time
 (`20261224-002`) counts per night and site, and the archive is shared. Read-only. Needs an audience mapper for the
 archive's client on `pyobs-app`. Details in `specs/plans/2026-12-25-archive-frames-in-app.md`.
 
+The latest image on the overview (`/site/<site>`) is the newest raw `object` frame of the `site`, drawn by the archive
+(`frames/<id>/preview/?size=800`). An archive without a `site` is not asked: it is shared, so the image could be from another
+telescope. `LatestImage.vue` only knows an `ImageSource`, so sites without an archive can get another source later. Details in
+`specs/plans/2026-12-27-latest-image.md`.
+
 ## Reduction
 
 `/reduction/<site>` (the nights) and `/reduction/<site>/<id>` (one attempt), app only, Keycloak login. From the app API of
