@@ -1,6 +1,6 @@
 # Modules and logs as pages of a site
 
-Status: **implemented** (2026-12-27), not released.
+Status: **implemented** (2026-12-27), released in 0.29.0.
 
 Tim, 2026-12-27: the modules page behaves more or less like its own app. Make it more like a page in the global app. It has its own
 nav, but maybe its Logs can be combined with the app's own logs: use the XMPP logs there if admin is not available and XMPP is connected.

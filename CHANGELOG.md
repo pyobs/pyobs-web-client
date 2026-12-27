@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-27
+
 ### Added
 
 - Logs of a site in the bar, on a page of its own (before: a button in Admin, which the web version keeps). Without admin, or without access to it, the

@@ -1,6 +1,6 @@
 # Latest image on the site overview
 
-Status: **implemented** (2026-12-27), not released.
+Status: **implemented** (2026-12-27), released in 0.29.0.
 
 ## Decided (Tim, 2026-12-27)
 

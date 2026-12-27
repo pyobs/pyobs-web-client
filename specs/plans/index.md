@@ -113,8 +113,8 @@ Implementation plans, checklist-style.
   scrolls sideways. **implemented**, released in 0.28.0
 - [2026-12-27-modules-page.md](2026-12-27-modules-page.md): connecting to a site's modules (XMPP) from the bar, and where disconnecting
   leads. **implemented**, released in 0.28.0
-- [2026-12-27-latest-image.md](2026-12-27-latest-image.md): the latest image of a site on its overview, from the archive. **implemented**, not released
+- [2026-12-27-latest-image.md](2026-12-27-latest-image.md): the latest image of a site on its overview, from the archive. **implemented**, released in 0.29.0
 - [2026-12-27-latest-image-module.md](2026-12-27-latest-image-module.md): the latest image from pyobs-core's `LatestImageServer`, with the
-  archive as fallback. **implemented**, not released
+  archive as fallback. **implemented**, released in 0.29.0
 - [2026-12-27-modules-in-site-shell.md](2026-12-27-modules-in-site-shell.md): modules as pages of a site instead of an app of their own, and one
-  Logs page with XMPP logs where admin has none. **implemented**, not released
+  Logs page with XMPP logs where admin has none. **implemented**, released in 0.29.0

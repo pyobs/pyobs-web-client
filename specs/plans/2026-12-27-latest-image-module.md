@@ -1,6 +1,6 @@
 # Latest image from the pyobs module
 
-Status: **implemented** (2026-12-27), not released. The site file and the phone test are open.
+Status: **implemented** (2026-12-27), released in 0.29.0. The site file and the phone test are open.
 
 Follows [2026-12-27-latest-image.md](2026-12-27-latest-image.md), where the image on the site overview comes from the archive. Adds
 pyobs-core's `LatestImageServer` as a second source: faster, and also for sites without an archive.
