@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-27
+
 ### Changed
 
 - App: the Modules page also lists the processes from web-admin, one row per module, the ones with problems first. It works with either side

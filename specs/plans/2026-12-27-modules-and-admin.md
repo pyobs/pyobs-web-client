@@ -1,6 +1,6 @@
 # One page for modules and admin
 
-Status: **implemented** (2026-12-27), not released.
+Status: **implemented** (2026-12-27), released in 0.30.0.
 
 Tim: integrate the module page and the admin page, they show the same list of modules.
 
