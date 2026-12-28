@@ -90,9 +90,9 @@ export function listFrames(api: PortalAdapter, filter: Record<string, string>, l
   return request(api, 'frames/', parseFramePage, { params, timeoutMs: FRAMES_TIMEOUT_MS })
 }
 
-// The newest raw frame of the sky at a site, or null. Raw, because a reduced one only exists after the pipeline has run.
+// The newest raw frame of a site, calibration frames too, or null. Raw, because a reduced one only exists after the pipeline has run.
 export async function newestFrame(api: PortalAdapter, site: string): Promise<TaskResult<Frame | null>> {
-  const params = { SITE: site, IMAGETYPE: 'object', RLEVEL: '0', sort: 'DATE_OBS', order: 'desc', limit: '1' }
+  const params = { SITE: site, RLEVEL: '0', sort: 'DATE_OBS', order: 'desc', limit: '1' }
   const result = await request(api, 'frames/', parseFramePage, { params, timeoutMs: FRAMES_TIMEOUT_MS })
   return result.ok ? { ok: true, value: result.value.frames[0] ?? null } : result
 }

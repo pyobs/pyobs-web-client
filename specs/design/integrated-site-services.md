@@ -377,7 +377,7 @@ The latest image on the overview (`/site/<site>`) comes from the first source th
 
 - The `image` service, pyobs-core's `LatestImageServer`. Without `login` it is public and never gets a token. With `login` it is only
   asked if the login server lists its domain for tokens. `login` only tells the app what to expect, the site's proxy decides who gets in.
-- The archive: the newest raw `object` frame of the `site`, drawn by the archive
+- The archive: the newest raw frame of the `site`, of any type (`object` only until 0.30), drawn by the archive
   (`frames/<id>/preview/?size=800`). An archive without a `site` is not asked: it is shared, so the image could be from another
   telescope.
 

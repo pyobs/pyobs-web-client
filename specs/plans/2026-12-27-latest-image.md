@@ -10,6 +10,7 @@ Status: **implemented** (2026-12-27), released in 0.29.0.
 ## Design
 
 - Only on the overview, not on the hub cards: no image per site each time the hub opens.
+- Changed 2026-12-28 (Tim): all image types, not only `object`, with the type in the caption. The `IMAGETYPE` below is gone.
 - Newest raw `object` frame of the site: `frames/?SITE=...&IMAGETYPE=object&RLEVEL=0&sort=DATE_OBS&order=desc&limit=1`. Raw, because reduced
   frames only exist after the pipeline has run.
 - Asked every minute while the app is in front. The picture (`frames/<id>/preview/?size=800`) is only loaded for another frame.
