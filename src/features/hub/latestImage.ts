@@ -18,6 +18,15 @@ export type LatestImage = ImageInfo & { url: string }
 
 export const LATEST_INTERVAL_MS = 60_000
 
+// Calibration frames have no object, or one that says nothing (the last target).
+const CALIBRATION: Record<string, string> = { bias: 'Bias', dark: 'Dark', skyflat: 'Sky flat' }
+
+// What an image shows: "M51", "Dark", "M51 (focus)". `type` as in pyobs-core's `ImageType`, `name` for an image that has nothing else.
+export function imageTitle(type: string, object: string, name: string): string {
+  if (Object.hasOwn(CALIBRATION, type)) return CALIBRATION[type]!
+  return type && type !== 'object' ? `${object || name} (${type})` : object || name
+}
+
 export const imageDetails = (filter: string, exposure: number | null): string => [filter, exposureText(exposure)].filter(Boolean).join(' · ')
 
 // Asks one source after the other until one has an image, the next one also if one gives no access or doesn't answer. Null without

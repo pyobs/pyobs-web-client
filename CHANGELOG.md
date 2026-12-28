@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Overview of a site: the latest image from the archive can be of any type, calibration frames too, not only `object`. The caption says what it
+  is: "Dark", "M51 (focus)". Which types the image module shows is up to its config.
+
 ## [0.30.0] - 2026-12-27
 
 ### Changed
