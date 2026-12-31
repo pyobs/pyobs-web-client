@@ -287,12 +287,32 @@ test('a wrong password asks again', async ({ page }) => {
   await expect(list(page)).toContainText('dome')
 })
 
-test('a site without a saved login leads to the form', async ({ page }) => {
+test('a site without a saved login leads to the form, where the username is enough', async ({ page }) => {
   await start(page)
+  await page.setViewportSize({ width: 360, height: 740 })
   await page.goto(`/xmpp/${NEW}`)
   await button(page, 'Add login').click()
-  await page.getByPlaceholder(`user@${NEW}`).fill(`tim@${NEW}`)
+  const field = page.getByLabel('Username, or full JID')
+  const domain = page.getByTestId('login-domain')
+  await expect(domain).toHaveText(`@${NEW}`)
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  // a login on another domain
+  await field.fill('tim@other.example')
+  await expect(domain).toHaveCount(0)
   await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByText('tim@other.example', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Change' }).click()
+  await expect(field).toHaveValue('tim@other.example')
+
+  await field.fill(' tim ')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/username.png` })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByText(`tim@${NEW}`, { exact: true })).toBeVisible()
+  // what a password manager saves
+  await expect(page.locator('#xmppLogin')).toHaveValue(`tim@${NEW}`)
+  await page.getByRole('button', { name: 'Change' }).click()
+  await expect(field).toHaveValue('tim')
+  await field.press('Enter')
   await login(page, 'right')
   await onModules(page, NEW)
   await expect(list(page)).toContainText('dome')

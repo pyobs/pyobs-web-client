@@ -237,3 +237,13 @@ describe('keys for a downgrade to 0.19.0', () => {
     }
   })
 })
+
+describe('what was typed as a login', () => {
+  it('gets the domain of the site, unless it has one or no site is known', async () => {
+    const { fullJid } = await import('../composables/useSiteList')
+    expect(fullJid(' tim ', 'site.example')).toBe('tim@site.example')
+    expect(fullJid('tim@other.example', 'site.example')).toBe('tim@other.example')
+    expect(fullJid('site.example', '')).toBe('site.example')
+    expect(fullJid('  ', 'site.example')).toBe('')
+  })
+})
