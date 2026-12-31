@@ -9,11 +9,11 @@ const MODULE = `https://${SITE}/latest-image/`
 const NOW = Date.parse('2026-11-10T22:00:00Z')
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="100%" height="100%" fill="teal"/></svg>'
 
-type Mock = { id: number; status: number; empty: boolean; asked: URL[]; previews: { url: URL; auth: string | undefined }[] }
-type ModuleMock = { id: string; time: string; status: number; asked: { file: string; auth: string | undefined }[] }
+type Mock = { id: number; type: string; status: number; empty: boolean; asked: URL[]; previews: { url: URL; auth: string | undefined }[] }
+type ModuleMock = { id: string; type: string; time: string; status: number; asked: { file: string; auth: string | undefined }[] }
 
 async function mockSite(page: Page, archive: object | null = { site: 'monets' }): Promise<Mock> {
-  const mock: Mock = { id: 1, status: 200, empty: false, asked: [], previews: [] }
+  const mock: Mock = { id: 1, type: 'object', status: 200, empty: false, asked: [], previews: [] }
   await page.clock.install({ time: NOW })
   await page.addInitScript((domain) => {
     localStorage.setItem('pyobs_keycloak_used', '1')
@@ -34,14 +34,14 @@ async function mockSite(page: Page, archive: object | null = { site: 'monets' })
     else mock.asked.push(url)
     if (mock.status !== 200) return route.fulfill({ status: mock.status, headers: CORS, json: { detail: 'no' } })
     if (url.pathname.endsWith('/preview/')) return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: SVG })
-    const frame = { id: mock.id, basename: `monets_${mock.id}`, DATE_OBS: '2026-11-10T21:57:00', FILTER: 'V', OBJECT: `M${mock.id}`, EXPTIME: 60, OBSTYPE: 'object' }
+    const frame = { id: mock.id, basename: `monets_${mock.id}`, DATE_OBS: '2026-11-10T21:57:00', FILTER: 'V', OBJECT: `M${mock.id}`, EXPTIME: 60, OBSTYPE: mock.type }
     return route.fulfill({ headers: CORS, json: { count: mock.empty ? 0 : 1, results: mock.empty ? [] : [frame] } })
   })
   return mock
 }
 // The image module of the site. Called after mockSite, whose site file doesn't name it.
 async function mockModule(page: Page, entry: object = {}, archive = true): Promise<ModuleMock> {
-  const mock: ModuleMock = { id: 'aaa', time: '2026-11-10T21:59:00.000Z', status: 200, asked: [] }
+  const mock: ModuleMock = { id: 'aaa', type: 'object', time: '2026-11-10T21:59:00.000Z', status: 200, asked: [] }
   // without `admin` or `portal` a site has no overview
   const admin = { type: 'admin', url: `https://admin.${SITE}/`, api: `https://admin.${SITE}/api/` }
   const services = [admin, { type: 'image', url: MODULE, ...entry }, ...(archive ? [{ type: 'archive', url: ARCHIVE, api: ARCHIVE, site: 'monets' }] : [])]
@@ -52,7 +52,7 @@ async function mockModule(page: Page, entry: object = {}, archive = true): Promi
     mock.asked.push({ file, auth: route.request().headers()['authorization'] })
     if (mock.status !== 200) return route.fulfill({ status: mock.status, headers: CORS, body: 'No image.' })
     if (file !== 'latest.json') return route.fulfill({ headers: CORS, contentType: 'image/svg+xml', body: SVG })
-    return route.fulfill({ headers: CORS, json: { id: mock.id, type: 'object', time: mock.time, object: `Module ${mock.id}`, filter: 'R', exposure: 30 } })
+    return route.fulfill({ headers: CORS, json: { id: mock.id, type: mock.type, time: mock.time, object: `Module ${mock.id}`, filter: 'R', exposure: 30 } })
   })
   return mock
 }
@@ -194,3 +194,15 @@ test('neither the module nor the archive has an image', async ({ page }) => {
   expect(mock.asked[0]!.file).toBe('latest.json')
   await expect(block(page)).toHaveCount(0)
 })
+
+for (const [name, withModule] of [['module', true], ['archive', false]] as const) {
+  test(`a calibration frame says what it is (${name})`, async ({ page }) => {
+    const archive = await mockSite(page)
+    archive.type = 'dark'
+    if (withModule) (await mockModule(page)).type = 'dark'
+    await page.goto(`/site/${SITE}`)
+    await expect(page.getByTestId('latest-image-title')).toHaveText('Dark', { timeout: 15000 })
+    await expect(block(page)).toContainText(withModule ? 'R · 30 s' : 'V · 60 s')
+    if (!withModule) expect(archive.asked.at(-1)!.searchParams.has('IMAGETYPE')).toBe(false)
+  })
+}

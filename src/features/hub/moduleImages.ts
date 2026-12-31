@@ -1,6 +1,6 @@
 import { keycloakPortalAdapter } from '@/composables/usePortalAdapter'
 import { useSites } from '@/composables/useSites'
-import { imageDetails, type ImageInfo, type ImageSource } from '@/features/hub/latestImage'
+import { imageDetails, imageTitle, type ImageInfo, type ImageSource } from '@/features/hub/latestImage'
 import type { PortalAdapter } from '@/features/portal/adapter'
 import { request, type TaskResult } from '@/features/portal/api'
 import { loadImage } from '@/features/webcams/useWebcam'
@@ -30,13 +30,13 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 
 export function parseLatest(raw: unknown): ImageInfo | null {
   if (typeof raw !== 'object' || raw === null) return null
-  const { id, time, object, filter, exposure } = raw as Record<string, unknown>
+  const { id, type, time, object, filter, exposure } = raw as Record<string, unknown>
   // The id becomes part of an address.
   if (typeof id !== 'string' || !/^[\w-]+$/.test(id)) return null
   const began = Date.parse(text(time))
   if (!Number.isFinite(began)) return null
   const seconds = typeof exposure === 'number' && Number.isFinite(exposure) ? exposure : null
-  return { id, time: began, title: text(object) || 'No object name', details: imageDetails(text(filter), seconds) }
+  return { id, time: began, title: imageTitle(text(type), text(object), 'No object name'), details: imageDetails(text(filter), seconds) }
 }
 
 // Never a token. A 401 then means that the site file is wrong, not that the login has ended.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchPreview, newestFrame } from '../features/archive/api'
-import { createLatestImage, firstOf, imageAge, imageProblem, LATEST_INTERVAL_MS, type ImageInfo } from '../features/hub/latestImage'
+import { createLatestImage, firstOf, imageAge, imageProblem, imageTitle, LATEST_INTERVAL_MS, type ImageInfo } from '../features/hub/latestImage'
 import type { PortalRequest } from '../features/portal/adapter'
 import type { TaskError, TaskResult } from '../features/portal/api'
 
@@ -14,11 +14,11 @@ describe('the newest frame of an archive', () => {
     const request = vi.fn(async (_path: string, _o?: PortalRequest) => ({ status: 200, data, available: true }))
     return { request, signedIn: () => true }
   }
-  it('is the last raw one of the sky at this site', async () => {
+  it('is the last raw one of this site, whatever its type', async () => {
     const api = adapter({ count: 9, results: [{ id: 7, DATE_OBS: '2026-12-27T03:00:00', OBJECT: 'M51', EXPTIME: 60 }] })
     expect(await newestFrame(api, 'monetn')).toMatchObject({ ok: true, value: { id: 7, time: T } })
     expect(api.request).toHaveBeenCalledWith('frames/', expect.objectContaining({
-      params: { SITE: 'monetn', IMAGETYPE: 'object', RLEVEL: '0', sort: 'DATE_OBS', order: 'desc', limit: '1' },
+      params: { SITE: 'monetn', RLEVEL: '0', sort: 'DATE_OBS', order: 'desc', limit: '1' },
     }))
     expect(await newestFrame(adapter({ count: 0, results: [] }), 'monetn')).toEqual(ok(null))
   })
@@ -27,6 +27,21 @@ describe('the newest frame of an archive', () => {
     expect(await fetchPreview(api, 7)).toEqual(ok('data:image/png;base64,AA=='))
     expect(api.request).toHaveBeenCalledWith('frames/7/preview/', expect.objectContaining({ image: true, params: { size: '800' } }))
   })
+})
+
+describe('the title of an image', () => {
+  it.each([
+    ['object', 'M51', 'M51'],
+    ['', 'M51', 'M51'],
+    ['object', '', 'name'],
+    // the last target can still be in the header
+    ['dark', 'M51', 'Dark'],
+    ['bias', '', 'Bias'],
+    ['skyflat', '', 'Sky flat'],
+    ['focus', 'M51', 'M51 (focus)'],
+    ['acquisition', '', 'name (acquisition)'],
+    ['constructor', 'M51', 'M51 (constructor)'],
+  ])('type "%s" of "%s": %s', (type, object, title) => expect(imageTitle(type, object, 'name')).toBe(title))
 })
 
 describe('the first source with an image', () => {

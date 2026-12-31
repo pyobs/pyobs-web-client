@@ -30,6 +30,8 @@ describe('the description of the latest image', () => {
   it('is read, with what is missing left out', () => {
     expect(parseLatest(LATEST)).toEqual(INFO)
     expect(parseLatest({ ...LATEST, object: null, filter: null, exposure: null })).toEqual({ ...INFO, title: 'No object name', details: '' })
+    expect(parseLatest({ ...LATEST, type: 'dark', object: null })?.title).toBe('Dark')
+    expect(parseLatest({ ...LATEST, type: null })?.title).toBe('M51')
     expect(parseLatest({ ...LATEST, filter: null, more: 1 })?.details).toBe('60 s')
   })
   it.each([null, 'text', [], {}, { ...LATEST, id: 5 }, { ...LATEST, id: '' }, { ...LATEST, id: '../admin' }, { ...LATEST, time: null }, { ...LATEST, time: 'today' }])(
