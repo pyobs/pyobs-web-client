@@ -44,8 +44,9 @@ page), the web build (app only, like the other portal pages; the portal's websit
 
 ## Page
 
-Route `/reservations/:domain`, `siteTab: 'reservations'`, `needs: ['keycloak']`, standalone, app only. Bar entry right after Portal:
-label "Reserved" ("Reservations" is too wide for 56 px), icon `bi-bookmark`, so that it doesn't look like Portal's calendar.
+Route `/reservations/:domain`, `siteTab: 'reservations'`, `needs: ['keycloak']`, standalone, app only. Bar entry right after Tasks:
+label "Reserved" ("Reservation" is too wide for 56 px), icon `bi-bookmark`. The bar is grouped by function, not by service (Tim, 2026-12-31): "Portal" became "Schedule" and "Tasks",
+and Logs moved next to Overview.
 
 ```
  [Back]  Reservations · IAG 50cm   [refresh] [+]
@@ -130,7 +131,7 @@ Then, after the release:
 ## Mobile and desktop
 
 - [x] Screenshots at 360x640, 390x844, landscape and 1280 px (at most 720 px wide, like the schedule).
-- [x] The bar with 8 entries at 360 px: "Reserved" is readable and the active entry scrolls into view.
+- [x] The bar with 9 entries at 360 px: "Reserved" is readable and the active entry scrolls into view.
 - [x] Form with the keyboard open: the save button can be reached, the native date picker works on Android.
 
 The bar stays as it is, without grouping entries: scrolling sideways is fine (Tim, 2026-12-31).

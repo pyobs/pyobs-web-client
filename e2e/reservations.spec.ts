@@ -197,7 +197,7 @@ test('a site without reservations has no entry and never asks for them', async (
   let asked = 0
   page.on('request', (r) => void (asked += r.url().includes('/api/reservations/') ? 1 : 0))
   await start(page, { off: true, path: `/portal/${SITE}/schedule` })
-  await expect(page.getByTestId('site-nav-portal')).toBeVisible()
+  await expect(page.getByTestId('site-nav-schedule')).toBeVisible()
   await expect(page.getByTestId('schedule-empty')).toBeVisible()
   await expect(page.getByTestId('site-nav-reservations')).toHaveCount(0)
   expect(asked).toBe(0)

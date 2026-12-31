@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import LogLines from '@/components/admin/LogLines.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { pipelineOf } from '@/composables/useReduction'
@@ -98,7 +99,7 @@ const masterText = (m: Master): string => [m.type, m.exposure ? exposureText(m.e
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goUp(router, base)">Back</button>
+        <BackButton @click="goUp(router, base)" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ night ? nightText(night.date, true) : 'Reduction' }} · {{ siteName }}</h1>
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="refresh"><i class="bi bi-arrow-clockwise"></i></button>
       </div>

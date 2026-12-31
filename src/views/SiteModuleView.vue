@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import ProcessControls from '@/components/admin/ProcessControls.vue'
 import ProcessLogs from '@/components/admin/ProcessLogs.vue'
@@ -121,7 +122,7 @@ const summary = computed(() => {
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 800px">
       <header class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))">Back</button>
+        <BackButton @click="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))" />
         <select v-if="item" class="form-select bg-dark border-secondary text-light target" aria-label="Module" :value="item.key" @change="choose">
           <option v-for="m in choices" :key="m.key" :value="m.key">{{ m.name }}{{ twice(m.name) && m.process ? ` (${m.process.hostLabel})` : '' }}</option>
         </select>

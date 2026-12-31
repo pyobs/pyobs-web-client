@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its `portal` service.
 - App: the schedule of a night marks reserved time and the warm-up of the cameras before it.
 
+### Changed
+
+- App: the bar of a site is grouped by what one can do, not by service: "Portal" is now "Schedule" and "Tasks", and "Logs" comes right after
+  "Overview".
+- "Back" in the header of a page is an arrow now, the same on every page and larger to tap.
+
 ## [0.31.0] - 2026-12-31
 
 ### Added

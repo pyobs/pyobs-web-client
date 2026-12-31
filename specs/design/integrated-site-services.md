@@ -353,8 +353,8 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 ### Site overview and bar (2026-12-25)
 
 A card only shows how the site is, a tap opens `/site/<domain>`: the same facts, each leading to its page, and a bar at the
-bottom with an entry per service in the site file (`src/features/hub/siteNav.ts`). The bar is on the main page of each
-service, not on detail pages, and only in the app. Replaces the buttons on the card. Details in
+bottom (`src/features/hub/siteNav.ts`). Its entries are grouped by what one can do, not by service (since 2026-12-31): the portal is behind
+"Schedule", "Tasks" and "Reserved". The site file decides which ones there are. The bar is on the main page of each entry, not on detail pages, and only in the app. Replaces the buttons on the card. Details in
 `specs/plans/2026-12-25-site-overview.md`.
 
 ## Backward compatibility

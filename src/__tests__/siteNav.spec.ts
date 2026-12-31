@@ -12,22 +12,22 @@ const tabs = (services: object[], allowed: (url: string) => boolean = () => true
 
 describe('entries of the bar', () => {
   const all = ['admin', 'webcam', 'weather', 'pipeline', 'archive', 'portal'].map((t) => service(t, { webcam: { name: 'Inside' }, pipeline: { site: 's' } }[t] ?? {}))
-  it('one per service, in a fixed order', () => {
-    expect(tabs(all)).toEqual(['overview', 'xmpp', 'logs', 'portal', 'archive', 'reduction', 'weather', 'webcams'])
-    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(8)
+  it('one per thing to do, in a fixed order', () => {
+    expect(tabs(all)).toEqual(['overview', 'logs', 'xmpp', 'schedule', 'tasks', 'archive', 'reduction', 'weather', 'webcams'])
+    expect(tabs([...all, service('webcam', { name: 'All sky' }), service('other')])).toHaveLength(9)
     expect(tabs([])).toEqual(['overview'])
     expect(siteNavEntries(D, undefined, () => true)).toHaveLength(1)
   })
   it('the modules with a web-admin, an XMPP server in the site file or a saved login', () => {
     const site = { version: 1, services: [service('portal')], xmpp: { websocket: `wss://${D}/ws` } } as unknown as SiteInfo
-    expect(siteNavEntries(D, site, () => true).map((e) => e.tab)).toEqual(['overview', 'xmpp', 'logs', 'portal'])
+    expect(siteNavEntries(D, site, () => true).map((e) => e.tab)).toEqual(['overview', 'logs', 'xmpp', 'schedule', 'tasks'])
     useSiteList().addLogin(`tim@${D}`)
-    expect(tabs([])).toEqual(['overview', 'xmpp', 'logs'])
+    expect(tabs([])).toEqual(['overview', 'logs', 'xmpp'])
     useSiteList().removeLogin(`tim@${D}`)
     expect(tabs([])).toEqual(['overview'])
   })
-  it('reservations only where the site file says so, right after the portal', () => {
-    expect(tabs([service('portal', { reservations: true }), service('weather')])).toEqual(['overview', 'portal', 'reservations', 'weather'])
+  it('reservations only where the site file says so, right after the tasks', () => {
+    expect(tabs([service('portal', { reservations: true }), service('weather')])).toEqual(['overview', 'schedule', 'tasks', 'reservations', 'weather'])
     expect(tabs([service('portal', { reservations: true })], () => false)).toEqual(['overview'])
     expect(tabs([service('admin', { reservations: true })])).not.toContain('reservations')
   })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
@@ -66,7 +67,7 @@ const details = (n: Night): string => [framesText(n), n.started && n.finished ? 
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="leave(router, siteHome(domain))">Back</button>
+        <BackButton @click="leave(router, siteHome(domain))" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Reduction · {{ siteName }}</h1>
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load()"><i class="bi bi-arrow-clockwise"></i></button>
       </div>

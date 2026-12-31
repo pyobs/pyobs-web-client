@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import ProcessControls from '@/components/admin/ProcessControls.vue'
 import ProcessLogs from '@/components/admin/ProcessLogs.vue'
@@ -28,7 +29,7 @@ const back = `/admin/${encodeURIComponent(domain)}`
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="goUp($router, back)">Back</button>
+        <BackButton @click="goUp($router, back)" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
         <span class="text-muted small">{{ hostLabel }}</span>
       </div>
