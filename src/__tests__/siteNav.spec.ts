@@ -26,6 +26,11 @@ describe('entries of the bar', () => {
     useSiteList().removeLogin(`tim@${D}`)
     expect(tabs([])).toEqual(['overview'])
   })
+  it('reservations only where the site file says so, right after the portal', () => {
+    expect(tabs([service('portal', { reservations: true }), service('weather')])).toEqual(['overview', 'portal', 'reservations', 'weather'])
+    expect(tabs([service('portal', { reservations: true })], () => false)).toEqual(['overview'])
+    expect(tabs([service('admin', { reservations: true })])).not.toContain('reservations')
+  })
   it('no archive without the portal, whose observations it shows', () => {
     expect(tabs([service('archive')])).toEqual(['overview'])
   })
@@ -51,6 +56,8 @@ describe('back', () => {
     expect(went()).toBe('back')
     goUp(from('/portal/a/tasks/M31'), '/portal/a')
     expect(went()).toBe('/portal/a')
+    goUp(from('/reservations/a'), '/xmpp/a', '/logs/a', '/reservations/a')
+    expect(went()).toBe('back')
     goUp(from(null), '/portal/a')
     expect(went()).toBe('/portal/a')
   })
@@ -59,7 +66,7 @@ describe('back', () => {
       leave(from(back), '/site/a')
       expect(went(), back).toBe('back')
     }
-    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/xmpp/a', '/logs/a', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
+    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/xmpp/a', '/logs/a', '/reservations/a', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
       leave(from(back), '/site/a')
       expect(went(), String(back)).toBe('/site/a')
     }

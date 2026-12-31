@@ -10,7 +10,7 @@ import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useXmpp } from '@/composables/useXmpp'
 import { formatUptime } from '@/features/admin/format'
-import { logsPath, modulesPath } from '@/features/hub/siteNav'
+import { logsPath, modulesPath, reservationsPath } from '@/features/hub/siteNav'
 import { SEEN_AFTER_CONNECT_S, SEEN_AFTER_START_S } from '@/features/modules/mergeModules'
 import { modulePage } from '@/features/modules/modulePage'
 import { useSiteModules } from '@/features/modules/useSiteModules'
@@ -121,7 +121,7 @@ const summary = computed(() => {
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 800px">
       <header class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goUp(router, modulesPath(domain), logsPath(domain))">Back</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))">Back</button>
         <select v-if="item" class="form-select bg-dark border-secondary text-light target" aria-label="Module" :value="item.key" @change="choose">
           <option v-for="m in choices" :key="m.key" :value="m.key">{{ m.name }}{{ twice(m.name) && m.process ? ` (${m.process.hostLabel})` : '' }}</option>
         </select>

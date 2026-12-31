@@ -17,13 +17,14 @@ describe('projects and me', () => {
     expect(parseProjects('nope')).toBeNull()
   })
   it('reads who the user is', () => {
-    expect(parseMe({ username: 'tim', is_superuser: true, restricted: false })).toEqual({ username: 'tim', isSuperuser: true, restricted: false })
+    expect(parseMe({ username: 'tim', is_superuser: true, restricted: false })).toEqual({ username: 'tim', isSuperuser: true, restricted: false, canManageReservations: false })
+    expect(parseMe({ username: 'tim', can_manage_reservations: true })?.canManageReservations).toBe(true)
     expect(parseMe({})).toBeNull()
   })
   it('offers the projects a user is a member of, all of them for a superuser', () => {
     const projects = parseProjects([{ code: 'A', users: ['tim'] }, { code: 'B', users: [], public: true }])!
-    expect(writableProjects(projects, { username: 'tim', isSuperuser: false, restricted: false }).map((p) => p.code)).toEqual(['A'])
-    expect(writableProjects(projects, { username: 'root', isSuperuser: true, restricted: false }).map((p) => p.code)).toEqual(['A', 'B'])
+    expect(writableProjects(projects, { username: 'tim', isSuperuser: false, restricted: false, canManageReservations: false }).map((p) => p.code)).toEqual(['A'])
+    expect(writableProjects(projects, { username: 'root', isSuperuser: true, restricted: false, canManageReservations: false }).map((p) => p.code)).toEqual(['A', 'B'])
   })
 })
 

@@ -13,7 +13,7 @@ import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 // The bar at the bottom of a site's pages: the overview, the modules (web-admin and XMPP), and one entry per service in the
 // site file.
-export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'archive' | 'reduction' | 'weather' | 'webcams'
+export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'reservations' | 'archive' | 'reduction' | 'weather' | 'webcams'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
 
 declare module 'vue-router' {
@@ -26,6 +26,13 @@ declare module 'vue-router' {
 export const modulesPath = (domain: string): string => `/xmpp/${encodeURIComponent(domain)}`
 
 export const logsPath = (domain: string): string => `/logs/${encodeURIComponent(domain)}`
+
+export const reservationsPath = (domain: string): string => `/reservations/${encodeURIComponent(domain)}`
+
+// Whether the site's telescope can be reserved. Only the site file says so: a portal with reservations switched off answers
+// like one that has none.
+export const hasReservations = (site: SiteInfo | undefined, allowed: (url: string) => boolean = mayReceiveToken): boolean =>
+  site?.services.some((s) => s.type === 'portal' && s.reservations === true && s.api !== undefined && allowed(s.api)) ?? false
 
 export function siteNavEntries(domain: string, site: SiteInfo | undefined, allowed: (url: string) => boolean = mayReceiveToken): SiteNavEntry[] {
   const d = encodeURIComponent(domain)
@@ -43,6 +50,8 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
     // From web-admin or, without it, from the modules themselves.
     { tab: 'logs', label: 'Logs', icon: 'bi-journal-text', path: logsPath(domain), shown: xmpp || has('admin') },
     { tab: 'portal', label: 'Portal', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
+    // "Reservations" is too wide for the bar.
+    { tab: 'reservations', label: 'Reserved', icon: 'bi-bookmark', path: reservationsPath(domain), shown: hasReservations(site, allowed) },
     // The observations whose frames it shows come from the portal.
     { tab: 'archive', label: 'Archive', icon: 'bi-images', path: `/portal/${d}/observations`, shown: portal && has('archive', 'any') },
     { tab: 'reduction', label: 'Reduction', icon: 'bi-layers', path: `/reduction/${d}`, shown: pipelineIn(site, allowed) !== null },

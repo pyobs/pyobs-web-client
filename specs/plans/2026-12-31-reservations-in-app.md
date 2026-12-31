@@ -1,8 +1,8 @@
 # Plan: Reservations in the app
 
-Status: **planned** (2026-12-31)
+Status: **implemented** (2026-12-31), not released. Tested on an Android phone with the 50cm's portal: create, change, delete.
 
-Repos: pyobs-web-client, and one line in the 50cm's site file. No change in pyobs-portal.
+Repos: pyobs-web-client, pyobs-portal (`created_by` instead of `contact`), and one line in the 50cm's site file.
 
 ## Goal
 
@@ -19,7 +19,7 @@ page), the web build (app only, like the other portal pages; the portal's websit
 
 - `reservations/` lists current and future ones, with `?all=true` past ones too. Pages of 100, sorted by start.
   `reservations/<id>/` for PATCH and DELETE.
-- Fields: `id`, `start`, `end`, `reason`, `contact` (200 characters at most), `cameras_unplugged`, and read-only `blocked_start`,
+- Fields: `id`, `start`, `end`, `reason` (200 characters at most), `cameras_unplugged`, and read-only `created_by`, `blocked_start`,
   `blocked_end`. The portal calculates the blocked time (45 min of warm-up if cameras are unplugged).
 - Everyone logged in may read. `me/` has `can_manage_reservations` for admins and the role `portal-reservations`.
 - A portal with reservations switched off answers with an empty list, not an error, so the app can't tell "off" from "none".
@@ -39,6 +39,8 @@ page), the web build (app only, like the other portal pages; the portal's websit
    travelling enters 20:00 and gets another time at the telescope. So if the phone's offset differs from the site's at that
    date, the form and the list also show the time at the telescope. The timeline stays in UTC.
 3. **Handover is a link only** (Tim, 2026-12-31), no status on this page.
+4. **No contact field:** the portal knows who made a reservation and shows that (Tim, 2026-12-31). For someone else in charge there is the reason. The
+   portal without `contact` has to run before the app is released, the old one refuses a reservation without it.
 
 ## Page
 
@@ -51,8 +53,8 @@ label "Reserved" ("Reservations" is too wide for 56 px), icon `bi-bookmark`, so 
  NOW
  Public night
  Thu 14 Jan, 19:00 to 22:00  (18:00 to 21:00 UTC)
- Robot stops at 18:15, cameras unplugged
- Contact: ...
+ Cameras will be unplugged, blocked from 18:15
+ Reserved by thusser
  [Handover]                             [Change]
 
  NEXT
@@ -61,7 +63,7 @@ label "Reserved" ("Reservations" is too wide for 56 px), icon `bi-bookmark`, so 
 ```
 
 - One card per reservation, the current one first and marked "Now", also during the warm-up ("Warming up").
-- "Robot stops at" is `blocked_start`, shown only if it differs from the start. Never calculated in the app.
+- "Blocked from" is `blocked_start`, shown only if it differs from the start. Never calculated in the app.
 - **Handover** only on a current or the next reservation with unplugged cameras. Connected to the site's modules: opens the
   module with `IHandover` (`site-account`, tab `handover`). Not connected, or more than one such module: the
   Modules page. Connected and no such module: no button.
@@ -73,8 +75,9 @@ label "Reserved" ("Reservations" is too wide for 56 px), icon `bi-bookmark`, so 
 ### Form
 
 On the same page, for new and existing ones (`?edit=new`, `?edit=<id>`, so that Android's back button closes it).
+  The bar is hidden meanwhile, so that a wrong tap doesn't lose what was typed.
 
-- Start and end (`datetime-local`), reason, contact, "Cameras will be unplugged" (on by default, as in the portal). The UTC times
+- Start and end (`datetime-local`), reason, "Cameras will be unplugged" (on by default, as in the portal). The UTC times
   are below the fields and follow the input.
 - A new one starts empty except for the checkbox. Entering a start proposes an end 3 h later as long as the end is untouched.
 - Checked in the app: all fields filled, end after start. Everything else (past, overlap) is the portal's answer, shown at its field or
@@ -102,20 +105,22 @@ On the same page, for new and existing ones (`?edit=new`, `?edit=<id>`, so that 
 
 One PR in pyobs-web-client:
 
-- [ ] `utils/siteInfo.ts`: `reservations` of a `portal` service, only `true` counts.
-- [ ] `features/hub/siteNav.ts`: tab `reservations`, only with a portal that may get the token. Route.
-- [ ] `adapter.ts`, `keycloakFetch.ts`, `api.ts`: DELETE, 204 without a body is a success, no answer is "unknown".
-- [ ] `features/portal/reservations.ts`: parsing, order, current/warming up/past, local time to UTC and back, changed fields. No
+- [x] `utils/siteInfo.ts`: `reservations` of a `portal` service, only `true` counts.
+- [x] `features/hub/siteNav.ts`: tab `reservations`, only with a portal that may get the token. Route.
+- [x] `adapter.ts`, `keycloakFetch.ts`, `api.ts`: DELETE, 204 without a body is a success, no answer is "unknown".
+- [x] `features/portal/reservations.ts`: parsing, order, current/warming up/past, local time to UTC and back, changed fields. No
       import from the rest of the app (ADR 0005), no Vue.
-- [ ] `api.ts`: list (all pages for the timeline), create, change, delete. `parseMe`: `canManageReservations`, false if missing.
-- [ ] `views/ReservationsView.vue`, `components/portal/ReservationCard.vue`, `ReservationForm.vue`.
-- [ ] `timeline.ts`, `NightTimeline.vue`, `useSchedule.ts`: the bands.
-- [ ] Unit tests: site file, bar with and without the field, parsing, both clock changes, phone in another time zone, PATCH with
+- [x] `api.ts`: list (all pages for the timeline), create, change, delete. `parseMe`: `canManageReservations`, false if missing.
+- [x] `views/ReservationsView.vue`, `components/portal/ReservationCard.vue`, `ReservationForm.vue`.
+- [x] `timeline.ts`, `NightTimeline.vue`, `useSchedule.ts`: the bands.
+- [x] Unit tests: site file, bar with and without the field, parsing, both clock changes, phone in another time zone, PATCH with
       changed fields only, DELETE with 204/403/404/timeout. Timeline: overlap with a running observation, folded daylight, over
       noon into the next night, shorter than 24 px, time to pixels never goes backwards.
-- [ ] Playwright with a mocked portal: list with and without the right, create, overlap error, change, delete, handover link
+- [x] Playwright with a mocked portal: list with and without the right, create, overlap error, change, delete, handover link
       connected and not, back button closes the form, site without reservations has no entry.
-- [ ] CHANGELOG, `specs/design/integrated-site-services.md` (site file field, page).
+- [x] CHANGELOG, `specs/design/integrated-site-services.md` (site file field, page).
+
+Before the release: the new pyobs-portal on iag50srv.
 
 Then, after the release:
 
@@ -124,8 +129,8 @@ Then, after the release:
 
 ## Mobile and desktop
 
-- [ ] Screenshots at 360x640, 390x844, landscape and 1280 px (at most 720 px wide, like the schedule).
-- [ ] The bar with 8 entries at 360 px: "Reserved" is readable and the active entry scrolls into view.
-- [ ] Form with the keyboard open: the save button can be reached, the native date picker works on Android.
+- [x] Screenshots at 360x640, 390x844, landscape and 1280 px (at most 720 px wide, like the schedule).
+- [x] The bar with 8 entries at 360 px: "Reserved" is readable and the active entry scrolls into view.
+- [x] Form with the keyboard open: the save button can be reached, the native date picker works on Android.
 
 The bar stays as it is, without grouping entries: scrolling sideways is fine (Tim, 2026-12-31).

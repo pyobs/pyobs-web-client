@@ -15,7 +15,7 @@ import { mayHaveFrames, type Observation } from '@/features/portal/observations'
 import { isShown, projectColor } from '@/features/portal/timeline'
 import { createSchedule } from '@/features/portal/useSchedule'
 import { leave } from '@/utils/navigateBack'
-import { siteHome } from '@/features/hub/siteNav'
+import { hasReservations, reservationsPath, siteHome } from '@/features/hub/siteNav'
 
 // What the telescope of a site does in one night, as the portal knows it. Read-only. Needs a Keycloak login, not XMPP.
 const route = useRoute()
@@ -24,8 +24,8 @@ const domain = String(route.params.domain)
 const base = `/portal/${encodeURIComponent(domain)}`
 const siteName = computed(() => useSites().getSite(domain).site?.name ?? domain)
 
-const schedule = createSchedule({ getApi: () => portalAdapterOf(domain), date: isDate(route.query.night) ? route.query.night : null })
-const { site, night, isTonight, observations, rest, restDate, names, projects, superuser, error, fetchedAt, loading, date } = schedule
+const schedule = createSchedule({ getApi: () => portalAdapterOf(domain), date: isDate(route.query.night) ? route.query.night : null, hasReservations: () => hasReservations(useSites().getSite(domain).site) })
+const { site, night, isTonight, observations, reservations, reservationsFailed, rest, restDate, names, projects, superuser, error, fetchedAt, loading, date } = schedule
 
 const now = ref(Date.now())
 let clockTimer: ReturnType<typeof setInterval> | undefined
@@ -125,8 +125,9 @@ const problem = computed(() => {
         <p v-else-if="error" class="text-warning small mb-0 mt-2" data-testid="schedule-error">
           {{ problem }}<template v-if="fetchedAt"> Last data {{ formatAge((now - fetchedAt) / 1000) }}.</template>
         </p>
-        <p v-else-if="fetchedAt !== null && shown.length === 0" class="text-muted small mb-0 mt-2" data-testid="schedule-empty">Nothing planned or observed in this night.</p>
+        <p v-else-if="fetchedAt !== null && shown.length === 0 && reservations.length === 0 && !reservationsFailed" class="text-muted small mb-0 mt-2" data-testid="schedule-empty">Nothing planned or observed in this night.</p>
         <p v-else-if="fetchedAt === null" class="text-muted small mb-0 mt-2"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
+        <p v-if="reservationsFailed && !error" class="text-warning small mb-0 mt-1" data-testid="schedule-reservations-failed">Reservations could not be loaded.</p>
       </header>
 
       <NightTimeline
@@ -139,8 +140,10 @@ const problem = computed(() => {
         :name-of="nameOf"
         :color-of="colorOf"
         :selected="selected"
-        :complete="superuser === true"
+        :complete="superuser === true && !reservationsFailed"
+        :reservations="reservations"
         @select="(id) => (selected = selected === id ? null : id)"
+        @reservation="router.push(reservationsPath(domain))"
       />
       <ObservationPanel
         v-if="current"

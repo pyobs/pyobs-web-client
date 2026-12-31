@@ -8,16 +8,16 @@ const pathOf = (path: string): string => path.split(/[?#]/)[0] ?? ''
 const previous = (): string | null => (typeof window.history.state?.back === 'string' ? window.history.state.back : null)
 
 // Pages of one site. They are left for the overview (or the page outside the site they were opened from), not for each other.
-const SITE_PAGE = /^\/(site|xmpp|logs|portal|reduction|admin|webcams|site-weather)\//
+const SITE_PAGE = /^\/(site|xmpp|logs|portal|reduction|admin|webcams|reservations|site-weather)\//
 // The sign-in on the way to a page is no page to go back to.
 const SIGN_IN = /^\/(account|auth)(\/|$)/
 
 export const overviewPath = (domain: string): string => `/site/${encodeURIComponent(domain)}`
 
-// From a detail page to the page it belongs to. `also`: another page it can be opened from.
-export function goUp(router: Router, parent: string, also?: string): void {
+// From a detail page to the page it belongs to. `also`: other pages it can be opened from.
+export function goUp(router: Router, parent: string, ...also: string[]): void {
   const back = previous()
-  if (back !== null && (pathOf(back) === pathOf(parent) || (also !== undefined && pathOf(back) === pathOf(also)))) router.back()
+  if (back !== null && [parent, ...also].some((path) => pathOf(back) === pathOf(path))) router.back()
   else void router.replace(parent)
 }
 
