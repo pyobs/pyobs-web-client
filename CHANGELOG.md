@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-31
+
 ### Added
 
 - Page for modules with `IHandover`, which take devices out of service: shows whether they can be unplugged, what every
