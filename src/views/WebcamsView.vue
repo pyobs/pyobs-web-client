@@ -57,7 +57,7 @@ function close(): void {
   if (hasBack()) router.back()
   else void router.replace({ query: {} })
 }
-const goBack = (): void => leave(router, siteHome(domain))
+const goBack = (): void => void leave(router, siteHome(domain))
 </script>
 
 <template>

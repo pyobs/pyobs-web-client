@@ -125,6 +125,7 @@ test('from an observation in the schedule', async ({ page }) => {
 })
 
 test('only raw frames, none, and what goes wrong is said', async ({ page }) => {
+  await page.setViewportSize({ width: 823, height: 1316 })
   const mock = await mockSite(page)
   mock.reduced = 0
   mock.raw = 3
@@ -164,4 +165,41 @@ test('an archive on a domain the login server does not list gets no request', as
   await page.goto(FRAMES)
   await expect(page.getByTestId('frames-missing')).toBeVisible({ timeout: 15000 })
   expect(mock.archive).toHaveLength(0)
+})
+
+test('the frames next to the last observations, also of one opened from a task', async ({ page }) => {
+  const mock = await mockSite(page)
+  await page.setViewportSize({ width: 992, height: 700 })
+  await page.goto(`/site/${SITE}`)
+  await page.getByTestId('site-nav-archive').click({ timeout: 15000 })
+  await expect(page.getByTestId('split-hint')).toHaveText('Choose an observation')
+  const rows = page.getByTestId('last-observation')
+  const marked = page.locator('[data-entry][aria-current]')
+  await rows.nth(0).click()
+  await expect(page.getByTestId('frames-observation')).toContainText('20261224-012')
+  await expect(page.getByTestId('frame')).toHaveCount(2)
+  mock.reduced = 0
+  mock.raw = 3
+  await rows.nth(1).click()
+  await expect(page.getByTestId('frames-observation')).toContainText('20261224-011')
+  await expect(page.getByTestId('frame')).toHaveCount(3)
+  await expect(marked).toHaveCount(1)
+  await expect(marked).toHaveAttribute('href', /observations\/11\/frames/)
+  for (const part of ['split-list', 'split-detail']) {
+    expect(await page.getByTestId(part).locator('.screen').evaluate((e) => e.scrollWidth <= e.clientWidth), part).toBe(true)
+  }
+  await shot(page, 'archive-split')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/\/site\//)
+
+  // From a task: back to it, also after looking at another observation.
+  await page.getByTestId('site-nav-tasks').click()
+  const push = (path: string) => page.evaluate(`void document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/portal/${SITE}/${path}')`)
+  await push('tasks/m51')
+  await expect(page.locator('#t-name')).toHaveValue('M51 monitoring')
+  await push('observations/12/frames')
+  await rows.nth(1).click()
+  await expect(marked).toHaveAttribute('href', /observations\/11\/frames/)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/tasks\/m51$/)
 })

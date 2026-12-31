@@ -60,7 +60,7 @@ const rows = computed(() => valueRows(config.value, current.value, sensors.value
 const plots = computed(() => typesOf(config.value, sensors.value, 'plots').map((type) => ({ type, limits: decidingLimits(sensors.value, type.code) ?? [] })))
 const age = computed(() => (readAt.value === null ? '' : formatAge((now.value - readAt.value) / 1000)))
 
-const goBack = (): void => leave(router, siteHome(domain))
+const goBack = (): void => void leave(router, siteHome(domain))
 </script>
 
 <template>

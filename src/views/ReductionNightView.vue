@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import LogLines from '@/components/admin/LogLines.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
 import { exposureText } from '@/features/archive/api'
@@ -11,10 +12,12 @@ import type { TaskError } from '@/features/portal/api'
 import { formatUtc } from '@/features/portal/observations'
 import { lengthText } from '@/features/portal/timeline'
 import { fetchLog, fetchNight, type Master, type NightDetails, type RunLog } from '@/features/reduction/api'
+import { openNight } from '@/features/reduction/openNight'
 import { byDeviation, foldRepeats, framesText, isActive, nightText, problems, statusLabel, statusTone } from '@/features/reduction/text'
 import { goUp } from '@/utils/navigateBack'
 
 // One attempt to reduce a night: what went wrong first, then the master frames and the log. Read-only.
+// In wide windows next to the list, which has the way back then (SiteSplit.vue).
 const REFRESH_MS = 30_000
 const route = useRoute()
 const router = useRouter()
@@ -22,6 +25,8 @@ const domain = String(route.params.domain)
 const base = `/reduction/${encodeURIComponent(domain)}`
 const siteName = computed(() => useSites().getSite(domain).site?.name ?? domain)
 const id = computed(() => Number(route.params.id))
+const { layout } = useBreakpoint()
+const screen = ref<HTMLElement | null>(null)
 
 const night = ref<NightDetails | null>(null)
 const error = ref<TaskError | null>(null)
@@ -45,7 +50,9 @@ async function load(): Promise<void> {
   missing.value = !pipeline
   if (!result) return
   error.value = result.ok ? null : result.error
-  if (result.ok) night.value = result.value
+  if (!result.ok) return
+  night.value = result.value
+  openNight.value = { domain, id: wanted, date: result.value.date }
 }
 
 async function showLog(which: 'warnings' | 'all'): Promise<void> {
@@ -68,7 +75,7 @@ function refresh(): void {
   if (logShown.value) void showLog(logShown.value)
 }
 
-// Another attempt of the same night is the same page with another number.
+// Another night, or another attempt of the same one, is the same page with another number.
 watch(
   id,
   () => {
@@ -78,6 +85,7 @@ watch(
     log.value = null
     logError.value = null
     logShown.value = null
+    if (screen.value) screen.value.scrollTop = 0
     void load()
   },
   { immediate: true },
@@ -96,10 +104,10 @@ const masterText = (m: Master): string => [m.type, m.exposure ? exposureText(m.e
 </script>
 
 <template>
-  <div class="screen text-light">
+  <div ref="screen" class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="goUp(router, base)" />
+        <BackButton v-if="layout !== 'split'" @click="goUp(router, base)" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ night ? nightText(night.date, true) : 'Reduction' }} · {{ siteName }}</h1>
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="refresh"><i class="bi bi-arrow-clockwise"></i></button>
       </div>
