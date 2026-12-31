@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Page for modules with `IHandover`, which take devices out of service: shows whether they can be unplugged, what every
+  device is doing, and has buttons to take them out of service and to bring them back. Without a current status it says
+  not to unplug anything. Needs a pyobs-core with `Handover`.
+
 ### Changed
 
 - Overview of a site: the latest image from the archive can be of any type, calibration frames too, not only `object`. The caption says what it
