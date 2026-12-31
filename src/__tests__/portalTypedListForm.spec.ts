@@ -154,4 +154,19 @@ describe('TypedListForm', () => {
     const { el } = mount([{ class: `${C}ForbiddenConstraint` }], { unknownMessage: 'not allowed for your account; remove before saving' })
     expect(el.textContent).toContain('ForbiddenConstraint: not allowed for your account; remove before saving')
   })
+
+  it('says whether something would be lost, and an entry it added itself does not count', async () => {
+    const unsaved: boolean[] = []
+    const { q, el, list } = mount([], { required: [airmass(1.5)], onUnsaved: (is: boolean) => unsaved.push(is) })
+    // The required entry can be saved, but the user has done nothing.
+    expect((q('[data-testid="list-save"]') as HTMLButtonElement).disabled).toBe(false)
+    expect(unsaved).toEqual([false])
+    const input = el.querySelector('[data-testid="schema-field-max_airmass"] input') as HTMLInputElement
+    await type(input, '1.7')
+    expect(unsaved).toEqual([false, true])
+    list.value = [airmass(1.7)]
+    await nextTick()
+    await nextTick()
+    expect(unsaved.at(-1)).toBe(false)
+  })
 })

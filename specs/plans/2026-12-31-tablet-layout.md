@@ -1,6 +1,6 @@
 # Plan: Tablet layout
 
-Status: **proposed** (2026-12-31). No code yet, each step needs Tim's go-ahead.
+Status: **in progress**. Step 1 is implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
 
 Repos: pyobs-web-client only.
 
@@ -108,10 +108,11 @@ One PR per step, each can be released on its own.
 
 **1. Ask before unsaved changes are lost.** Also helps phones, and has to be there before step 5.
 
-- [ ] A composable with `onBeforeRouteLeave` and `onBeforeRouteUpdate`, for `PortalTaskView.vue` and `PortalNewTaskView.vue`. After saving, or opening a
+- [x] A composable with `onBeforeRouteLeave` and `onBeforeRouteUpdate`, for `PortalTaskView.vue` and `PortalNewTaskView.vue`. After saving, or opening a
       copy, it must not ask.
-- [ ] The sections report their unsaved changes to the page, so that the guard knows all of them and not only the fields at the top.
-- [ ] Tests: "Back", Android's back, keep, discard, after saving, nothing changed.
+- [x] The sections report their unsaved changes to the page, so that the guard knows all of them and not only the fields at the top.
+- [x] Duplicating a changed task asks before the copy is made, since the copy opens at once.
+- [x] Tests: "Back", Android's back, keep, discard, after saving, nothing changed.
 
 **2. Rail.**
 
@@ -153,7 +154,7 @@ One PR per step, each can be released on its own.
 - [ ] Existing Playwright tests that run at 768 px or wider (some set 1024 to 1280 px, the others use the default size) get the rail with step 2 and
       the split layout from step 3. Go through all that use the bar or a list. The ones about the phone layout get a phone's size.
 - [ ] On the SM-X520 after each step, connected to XMPP. Android split screen at half the width.
-- [ ] On a phone after each step: no difference except step 1.
+- [ ] On a phone after each step: no difference except step 1. For step 1: Android's back, by gesture and by button.
 
 ## Open
 

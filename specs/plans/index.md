@@ -121,4 +121,4 @@ Implementation plans, checklist-style.
 - [2026-12-27-modules-and-admin.md](2026-12-27-modules-and-admin.md): one list and one page per module instead of Modules and Admin, in the app. **implemented**, released in 0.30.0
 - [2026-12-31-reservations-in-app.md](2026-12-31-reservations-in-app.md): reservations of a telescope on a page of their own in the bar, and marked in the
   night timeline. **implemented**, released in 0.32.0
-- [2026-12-31-tablet-layout.md](2026-12-31-tablet-layout.md): a navigation rail, and list and detail side by side, on tablets. **proposed**
+- [2026-12-31-tablet-layout.md](2026-12-31-tablet-layout.md): a navigation rail, and list and detail side by side, on tablets. **in progress**, step 1 of 5 implemented

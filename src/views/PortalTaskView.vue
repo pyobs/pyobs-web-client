@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
+import DiscardChanges from '@/components/DiscardChanges.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
 import SkyImage from '@/components/portal/SkyImage.vue'
@@ -46,6 +47,7 @@ import { goUp } from '@/utils/navigateBack'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
 // One task: name, priority, duration and active, and the fields of its target, can be changed here.
 const route = useRoute()
@@ -278,12 +280,14 @@ function copyMessages(field: 'id' | 'name'): string[] {
 }
 
 async function openCopy(id: string): Promise<void> {
-  await router.push({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { copied: '1' } })
+  await leaveFreely(() => router.push({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { copied: '1' } }))
 }
 
 async function duplicate(): Promise<void> {
   const source = task.value
   if (!source || !canCopy.value) return
+  // Asked before the copy exists: it opens at once, and is made from the saved task.
+  if (!(await ask('The copy is made from the saved task and opens at once. What you changed here is not saved.'))) return
   copyBusy.value = true
   copyNotice.value = null
   copyServer.value = {}
@@ -312,6 +316,10 @@ const local = computed(() => draftErrors(draft.value, restrictions.value?.maxPri
 const changes = computed(() => (task.value ? changedFields(task.value, draft.value) : {}))
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 const canSave = computed(() => dirty.value && Object.keys(local.value).length === 0 && !saving.value)
+
+// The other parts of the page keep their own drafts and say whether they have changes. With an error there is no form any more.
+const sections = reactive({ target: false, constraints: false, merits: false, script: false })
+const { asking, answer, ask, leaveFreely } = useUnsavedChanges(() => error.value === null && (dirty.value || Object.values(sections).some(Boolean)))
 
 function messages(field: string): string[] {
   const own = local.value[field as keyof TaskDraft]
@@ -461,6 +469,7 @@ const targetLine = computed(() => {
           :active="task.active"
           :required="!!restrictions"
           @save="saveTarget"
+          @unsaved="sections.target = $event"
         />
         <div v-if="targetNotice" class="alert mb-3 small" :class="`alert-${targetNotice.tone}`" role="status" data-testid="portal-target-notice">
           {{ targetNotice.text }}
@@ -490,6 +499,7 @@ const targetLine = computed(() => {
           :active="task.active"
           testid="portal-constraints"
           @save="saveList('constraints', $event)"
+          @unsaved="sections.constraints = $event"
         />
         <TypedListForm
           v-if="meritSchemas && restrictionsAsked"
@@ -503,6 +513,7 @@ const targetLine = computed(() => {
           :active="task.active"
           testid="portal-merits"
           @save="saveList('merits', $event)"
+          @unsaved="sections.merits = $event"
         />
         <div v-if="listNotice" class="alert mb-3 small" :class="`alert-${listNotice.tone}`" role="status" data-testid="portal-list-notice">
           {{ listNotice.text }}
@@ -526,6 +537,7 @@ const targetLine = computed(() => {
           testid="portal-script"
           @save="saveScript"
           @edit="estimateFor"
+          @unsaved="sections.script = $event"
         />
         <div v-if="scriptNotice" class="alert mb-3 small" :class="`alert-${scriptNotice.tone}`" role="status" data-testid="portal-script-notice">
           {{ scriptNotice.text }}
@@ -580,5 +592,6 @@ const targetLine = computed(() => {
         </dl>
       </template>
     </div>
+    <DiscardChanges v-if="asking !== null" :text="asking" @answer="answer" />
   </div>
 </template>

@@ -641,6 +641,125 @@ test('a task is duplicated as an inactive copy, and a taken code is refused', as
   expect(posts.at(-1)).toMatchObject({ id: 'M31b', name: 'Andromeda copy', project: 'galaxies', active: false })
 })
 
+// Into the task the way a user gets there, so that there is a page to go back to.
+async function openTaskFromList(page: Page) {
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/hub')
+  await card(page, IAG).click()
+  await page.getByTestId('site-nav-tasks').click()
+  await page.getByTestId('portal-task-M31').click()
+  await expect(page.locator('#t-name')).toHaveValue('Andromeda')
+}
+const LIST = new RegExp(`/portal/${IAG}$`)
+
+test('leaving a task asks only when something was changed, and not after saving', async ({ page }) => {
+  await openTaskFromList(page)
+  const question = page.getByTestId('discard-changes')
+  const priority = page.getByLabel('Priority')
+  await priority.fill('7')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(question).toContainText('Discard changes?')
+  await expect(page.getByTestId('discard-no')).toBeFocused()
+  await page.getByTestId('discard-no').click()
+  await expect(question).toHaveCount(0)
+  await expect(page).toHaveURL(/tasks\/M31$/)
+  await expect(priority).toHaveValue('7')
+  // typed back to what is saved: nothing to lose
+  await priority.fill('5')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(LIST)
+
+  await page.getByTestId('portal-task-M31').click()
+  await priority.fill('7')
+  await page.getByTestId('portal-save').click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-notice')).toContainText('Saved')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(LIST)
+  await expect(question).toHaveCount(0)
+})
+
+test("Android's back asks too, stays on the page, and leads where it would have", async ({ page }) => {
+  await openTaskFromList(page)
+  const question = page.getByTestId('discard-changes')
+  // a part of the page with a draft of its own
+  const name = page.getByTestId('portal-target-form').getByLabel('Name')
+  await name.fill('M31 core')
+  const back = () => page.evaluate('history.back()')
+  await back()
+  await expect(question).toBeVisible()
+  await expect(page).toHaveURL(/tasks\/M31$/)
+  // back again closes the question, as it does with any dialog
+  await back()
+  await expect(question).toHaveCount(0)
+  await expect(page).toHaveURL(/tasks\/M31$/)
+  await back()
+  await expect(question).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+  await expect(name).toHaveValue('M31 core')
+  await back()
+  await page.getByTestId('discard-yes').click()
+  await expect(page).toHaveURL(LIST)
+  // the history is what it was: one more back is the overview
+  await back()
+  await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
+})
+
+test('going straight to another task asks too', async ({ page }) => {
+  await openTaskFromList(page)
+  // No page has such a link yet.
+  const open = (id: string) =>
+    page.evaluate(`void document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/portal/${IAG}/tasks/${id}')`)
+  await page.getByLabel('Priority').fill('7')
+  await open('M33')
+  await page.getByTestId('discard-no').click()
+  await expect(page).toHaveURL(/tasks\/M31$/)
+  await expect(page.getByLabel('Priority')).toHaveValue('7')
+  await open('M33')
+  await page.getByTestId('discard-yes').click()
+  await expect(page).toHaveURL(/tasks\/M33$/)
+})
+
+test('a copy of a changed task asks before it is made', async ({ page }) => {
+  await openTaskFromList(page)
+  const before = posts.length
+  await page.getByLabel('Priority').fill('7')
+  await page.getByTestId('portal-copy').click()
+  await page.getByLabel('New code').fill('M31c')
+  await page.getByTestId('portal-copy-save').click()
+  await expect(page.getByTestId('discard-changes')).toContainText('made from the saved task')
+  await page.getByTestId('discard-no').click()
+  expect(posts.length).toBe(before)
+  await page.getByTestId('portal-copy-save').click()
+  await page.getByTestId('discard-yes').click()
+  await expect(page).toHaveURL(/tasks\/M31c\?copied=1/)
+  await expect(page.getByTestId('discard-changes')).toHaveCount(0)
+  expect(posts.length).toBe(before + 1)
+})
+
+test('a new task asks once something was typed', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await seed(page)
+  await mockSites(page)
+  await page.goto(`/portal/${IAG}`)
+  const add = page.getByTestId('portal-new-task')
+  await add.click()
+  // the only project is already filled in, that is not the user's
+  await expect(page.getByTestId('new-project')).toHaveValue('galaxies')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(LIST)
+  await add.click()
+  await page.getByLabel('Code').fill('M99')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByTestId('discard-changes')).toBeVisible()
+  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await shot(page, 'discard-phone')
+  await page.getByTestId('discard-yes').click()
+  await expect(page).toHaveURL(LIST)
+})
+
 test('a copy without a readable answer is looked up before anything is said', async ({ page }) => {
   await seed(page)
   await mockSites(page)

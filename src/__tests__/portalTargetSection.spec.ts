@@ -212,4 +212,19 @@ describe('api: targets, pickers and estimate', () => {
     expect(await estimateDuration(api({ status: 200, available: true, data: { error: 'bad script' } }), {})).toEqual({ ok: true, value: { seconds: null, message: 'bad script' } })
     expect(await estimateDuration(api({ status: 200, available: true, data: { nope: 1 } }), {})).toMatchObject({ ok: false })
   })
+
+  it('says whether something would be lost: a field typed in, another type picked', async () => {
+    const unsaved: boolean[] = []
+    const { q, el } = mount(sidereal, { onUnsaved: (is: boolean) => unsaved.push(is) })
+    expect(unsaved).toEqual([false])
+    const input = [...el.querySelectorAll('input')].find((i) => i.value === 'M31')!
+    await type(input, 'M32')
+    expect(unsaved.at(-1)).toBe(true)
+    await type(input, 'M31')
+    expect(unsaved.at(-1)).toBe(false)
+    await choose(q('[data-testid="target-class"]'), 'DynamicTarget')
+    expect(unsaved.at(-1)).toBe(true)
+    await choose(q('[data-testid="target-class"]'), 'SiderealTarget')
+    expect(unsaved.at(-1)).toBe(false)
+  })
 })
