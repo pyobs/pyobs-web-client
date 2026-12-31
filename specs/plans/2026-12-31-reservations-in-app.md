@@ -1,0 +1,132 @@
+# Plan: Reservations in the app
+
+Status: **planned** (2026-12-31)
+
+Repos: pyobs-web-client, and one line in the 50cm's site file. No change in pyobs-portal.
+
+## Goal
+
+See, create, change and delete a telescope's reservations (public nights, students) in the app, on a page of its own
+with its own entry in the site's bar (Tim, 2026-12-31). Until now they are only on the portal's website. Reserved time is also
+marked in the night timeline of the Portal page.
+
+Only for sites that use reservations, at the moment the IAG 50cm. Other sites see no change.
+
+Not in this version: repeating reservations, notifications, the status of the cameras (the page only links to the handover
+page), the web build (app only, like the other portal pages; the portal's website has its own page).
+
+## Today (checked 2026-12-31)
+
+- `reservations/` lists current and future ones, with `?all=true` past ones too. Pages of 100, sorted by start.
+  `reservations/<id>/` for PATCH and DELETE.
+- Fields: `id`, `start`, `end`, `reason`, `contact` (200 characters at most), `cameras_unplugged`, and read-only `blocked_start`,
+  `blocked_end`. The portal calculates the blocked time (45 min of warm-up if cameras are unplugged).
+- Everyone logged in may read. `me/` has `can_manage_reservations` for admins and the role `portal-reservations`.
+- A portal with reservations switched off answers with an empty list, not an error, so the app can't tell "off" from "none".
+- The app's requests know GET, POST and PATCH only. A DELETE answers 204 without a body, which `request()` would report as
+  "unknown".
+- The bar has up to 8 entries of at least 56 px and scrolls sideways. The 50cm has 7 now, 392 px, so it already just doesn't
+  fit on a phone of 390 px.
+
+## Decisions
+
+1. **The site file says whether a site has reservations:** `"reservations": true` on its `portal` service. The bar is built from this
+   file without asking a service, so the entry is there at once and offline. The alternative, a flag in the portal's `site/`,
+   needs a portal release, a request before the bar is complete, and a cache. Price: a second switch next to
+   `RESERVATIONS_ENABLED`. If only the site file is set, the page is empty and nobody can add anything. Older apps ignore the
+   field.
+2. **Times are entered in the phone's time zone**, UTC next to it, like on the website (Tim, 2026-12-31). Risk: someone who is
+   travelling enters 20:00 and gets another time at the telescope. So if the phone's offset differs from the site's at that
+   date, the form and the list also show the time at the telescope. The timeline stays in UTC.
+3. **Handover is a link only** (Tim, 2026-12-31), no status on this page.
+
+## Page
+
+Route `/reservations/:domain`, `siteTab: 'reservations'`, `needs: ['keycloak']`, standalone, app only. Bar entry right after Portal:
+label "Reserved" ("Reservations" is too wide for 56 px), icon `bi-bookmark`, so that it doesn't look like Portal's calendar.
+
+```
+ [Back]  Reservations · IAG 50cm   [refresh] [+]
+ -----------------------------------------------
+ NOW
+ Public night
+ Thu 14 Jan, 19:00 to 22:00  (18:00 to 21:00 UTC)
+ Robot stops at 18:15, cameras unplugged
+ Contact: ...
+ [Handover]                             [Change]
+
+ NEXT
+ ...
+ [Show past reservations]
+```
+
+- One card per reservation, the current one first and marked "Now", also during the warm-up ("Warming up").
+- "Robot stops at" is `blocked_start`, shown only if it differs from the start. Never calculated in the app.
+- **Handover** only on a current or the next reservation with unplugged cameras. Connected to the site's modules: opens the
+  module with `IHandover` (`site-account`, tab `handover`). Not connected, or more than one such module: the
+  Modules page. Connected and no such module: no button.
+- **Without the right to manage:** the same list without "+" and "Change".
+- Past ones only on request, newest first, "Show more" after 100, without buttons.
+- Texts: "No reservations." Errors as on the schedule page: sign in again, no access, no answer (the last data stays, with its age).
+- Refreshed every 60 s while open, paused in the background. Never while the form is open.
+
+### Form
+
+On the same page, for new and existing ones (`?edit=new`, `?edit=<id>`, so that Android's back button closes it).
+
+- Start and end (`datetime-local`), reason, contact, "Cameras will be unplugged" (on by default, as in the portal). The UTC times
+  are below the fields and follow the input.
+- A new one starts empty except for the checkbox. Entering a start proposes an end 3 h later as long as the end is untouched.
+- Checked in the app: all fields filled, end after start. Everything else (past, overlap) is the portal's answer, shown at its field or
+  above the buttons.
+- PATCH sends only what was changed: an existing reservation that has already begun can still get another end.
+- Times that don't exist or exist twice when the clocks change: the UTC line shows what will be saved.
+- **Delete** with a second tap (`useConfirmArm`). For a current reservation the button says "End and delete?", because the robot may
+  start again.
+- **No answer to a write** (timeout): the list is read again and the form says that it may have been saved. Never sent again by
+  itself.
+
+## Timeline
+
+- Reserved time is a hatched band over the full width, behind the observations and not a column next to them: a running task isn't
+  aborted, so the two can overlap. The warm-up before it is hatched more lightly.
+- Label "Reserved: Public night" at its top, "Warm-up" in the part before. Text and hatching, never color alone. A tap opens the
+  Reservations page.
+- Starts and ends become fixed points of the scale. At least 24 px high, like a block. Daylight that is reserved and longer than
+  1 h is folded as before, but the fold says "6 h reserved" instead of "free".
+- "Nothing planned or observed in this night" isn't shown in a night with a reservation.
+- Read with every refresh of the schedule, only at sites with reservations. Past nights need `?all=true`. No answer: no
+  bands and a line "Reservations could not be loaded", the schedule itself is not affected.
+
+## Work
+
+One PR in pyobs-web-client:
+
+- [ ] `utils/siteInfo.ts`: `reservations` of a `portal` service, only `true` counts.
+- [ ] `features/hub/siteNav.ts`: tab `reservations`, only with a portal that may get the token. Route.
+- [ ] `adapter.ts`, `keycloakFetch.ts`, `api.ts`: DELETE, 204 without a body is a success, no answer is "unknown".
+- [ ] `features/portal/reservations.ts`: parsing, order, current/warming up/past, local time to UTC and back, changed fields. No
+      import from the rest of the app (ADR 0005), no Vue.
+- [ ] `api.ts`: list (all pages for the timeline), create, change, delete. `parseMe`: `canManageReservations`, false if missing.
+- [ ] `views/ReservationsView.vue`, `components/portal/ReservationCard.vue`, `ReservationForm.vue`.
+- [ ] `timeline.ts`, `NightTimeline.vue`, `useSchedule.ts`: the bands.
+- [ ] Unit tests: site file, bar with and without the field, parsing, both clock changes, phone in another time zone, PATCH with
+      changed fields only, DELETE with 204/403/404/timeout. Timeline: overlap with a running observation, folded daylight, over
+      noon into the next night, shorter than 24 px, time to pixels never goes backwards.
+- [ ] Playwright with a mocked portal: list with and without the right, create, overlap error, change, delete, handover link
+      connected and not, back button closes the form, site without reservations has no entry.
+- [ ] CHANGELOG, `specs/design/integrated-site-services.md` (site file field, page).
+
+Then, after the release:
+
+- [ ] MONET config repo: `"reservations": true` in `iag50/iag50srv/nginx/html/.well-known/pyobs.json`, pull on iag50srv.
+- [ ] Test on the phone with the 50cm: create, change, delete, one user without the right.
+
+## Mobile and desktop
+
+- [ ] Screenshots at 360x640, 390x844, landscape and 1280 px (at most 720 px wide, like the schedule).
+- [ ] The bar with 8 entries at 360 px: "Reserved" is readable and the active entry scrolls into view.
+- [ ] Form with the keyboard open: the save button can be reached, the native date picker works on Android.
+
+Main risk: the bar. With 8 entries on the 50cm the last ones are always outside the screen on a phone. It works (scrolls, an entry
+cut off shows that there is more), but a ninth would be a reason to group entries.

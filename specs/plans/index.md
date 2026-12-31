@@ -119,3 +119,5 @@ Implementation plans, checklist-style.
 - [2026-12-27-modules-in-site-shell.md](2026-12-27-modules-in-site-shell.md): modules as pages of a site instead of an app of their own, and one
   Logs page with XMPP logs where admin has none. **implemented**, released in 0.29.0
 - [2026-12-27-modules-and-admin.md](2026-12-27-modules-and-admin.md): one list and one page per module instead of Modules and Admin, in the app. **implemented**, released in 0.30.0
+- [2026-12-31-reservations-in-app.md](2026-12-31-reservations-in-app.md): reservations of a telescope on a page of their own in the bar, and marked in the
+  night timeline. **planned**
