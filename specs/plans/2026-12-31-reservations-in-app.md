@@ -128,5 +128,4 @@ Then, after the release:
 - [ ] The bar with 8 entries at 360 px: "Reserved" is readable and the active entry scrolls into view.
 - [ ] Form with the keyboard open: the save button can be reached, the native date picker works on Android.
 
-Main risk: the bar. With 8 entries on the 50cm the last ones are always outside the screen on a phone. It works (scrolls, an entry
-cut off shows that there is more), but a ninth would be a reason to group entries.
+The bar stays as it is, without grouping entries: scrolling sideways is fine (Tim, 2026-12-31).
