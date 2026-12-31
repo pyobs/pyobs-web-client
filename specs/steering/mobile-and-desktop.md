@@ -17,3 +17,7 @@ adaptive shell this bar has been building toward. `specs/plans/2026-08-03-idatas
 carries an explicit but unverified mobile note (count/delay input layout). Apply the same bar to
 any new plan added after this note too — call out the specific mobile risk in the plan itself,
 don't just assume it'll be fine.
+
+A touch device can be as wide as a desktop: a tablet in landscape has 1200 px and more. So the size of targets depends on
+`pointer: coarse`, not on the width, and the on-screen keyboard can halve the height of a wide window. The layout of the site pages comes
+from `useBreakpoint().layout`.

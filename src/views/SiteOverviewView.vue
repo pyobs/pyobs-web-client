@@ -5,6 +5,7 @@ import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import LatestImage from '@/components/hub/LatestImage.vue'
 import { archiveImages } from '@/composables/useArchive'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { pipelineOf } from '@/composables/useReduction'
@@ -31,6 +32,9 @@ const { status: login } = useKeycloak()
 const site = computed(() => getSite(domain).site)
 const known = computed(() => hasOverview(domain))
 const card = useSiteCard(domain)
+
+// The image next to the status lines where there is room.
+const { layout } = useBreakpoint()
 
 const now = ref(Date.now())
 const status = useSiteStatus({
@@ -105,7 +109,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
 
 <template>
   <div class="screen text-light">
-    <div class="mx-auto" style="max-width: 720px">
+    <div class="mx-auto content" :class="{ split: layout === 'split' }">
       <div class="d-flex align-items-center gap-2 mb-2">
         <BackButton @click="leave(router, '/hub')" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
@@ -121,55 +125,57 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
       </div>
       <p v-else-if="!known && looked" class="text-muted small" data-testid="overview-unknown">This site has no overview in this app.</p>
 
-      <div v-if="known" class="pyobs-card py-0">
-        <RouterLink v-if="paths.has('schedule')" :to="paths.get('schedule')!" class="line" data-testid="overview-observation">
-          <i class="bi bi-binoculars text-secondary"></i>
-          <span class="what" :class="{ 'text-warning': observationLine?.tone === 'warning' }">{{ observationLine?.text ?? 'Schedule' }}</span>
-          <i class="bi bi-chevron-right text-secondary"></i>
-        </RouterLink>
-        <RouterLink v-if="last && paths.has('schedule')" :to="observations" class="line" data-testid="overview-last">
-          <i class="bi bi-clock-history text-secondary"></i>
-          <span class="what">Last: {{ last.name }}, {{ stateLabel(last.obs.state) }} <span class="text-muted">{{ formatAge((now - last.obs.end) / 1000) }}</span></span>
-          <i class="bi bi-chevron-right text-secondary"></i>
-        </RouterLink>
-        <RouterLink v-if="paths.has('reduction')" :to="paths.get('reduction')!" class="line" data-testid="overview-reduction">
-          <i class="bi bi-layers text-secondary"></i>
-          <span class="what" :class="reduction && REDUCTION_CLASS[reduction.tone]">{{ reduction?.text ?? 'Reduction' }}</span>
-          <i class="bi bi-chevron-right text-secondary"></i>
-        </RouterLink>
-        <RouterLink v-if="paths.has('weather')" :to="paths.get('weather')!" class="line" data-testid="overview-weather">
-          <i class="bi bi-cloud-sun text-secondary"></i>
-          <span class="what" :class="{ 'text-success': weatherLine?.tone === 'good', 'text-danger': weatherLine?.tone === 'bad' }">{{ weatherLine?.text ?? 'Weather' }}</span>
-          <i class="bi bi-chevron-right text-secondary"></i>
-        </RouterLink>
-        <div v-for="roof in roofLines" :key="roof.key" class="line" data-testid="overview-roof">
-          <i class="bi bi-house-door text-secondary"></i>
-          <span class="what" :class="roof.tone">{{ roof.text }}</span>
+      <div class="parts">
+        <div v-if="known" class="pyobs-card py-0 lines">
+          <RouterLink v-if="paths.has('schedule')" :to="paths.get('schedule')!" class="line" data-testid="overview-observation">
+            <i class="bi bi-binoculars text-secondary"></i>
+            <span class="what" :class="{ 'text-warning': observationLine?.tone === 'warning' }">{{ observationLine?.text ?? 'Schedule' }}</span>
+            <i class="bi bi-chevron-right text-secondary"></i>
+          </RouterLink>
+          <RouterLink v-if="last && paths.has('schedule')" :to="observations" class="line" data-testid="overview-last">
+            <i class="bi bi-clock-history text-secondary"></i>
+            <span class="what">Last: {{ last.name }}, {{ stateLabel(last.obs.state) }} <span class="text-muted">{{ formatAge((now - last.obs.end) / 1000) }}</span></span>
+            <i class="bi bi-chevron-right text-secondary"></i>
+          </RouterLink>
+          <RouterLink v-if="paths.has('reduction')" :to="paths.get('reduction')!" class="line" data-testid="overview-reduction">
+            <i class="bi bi-layers text-secondary"></i>
+            <span class="what" :class="reduction && REDUCTION_CLASS[reduction.tone]">{{ reduction?.text ?? 'Reduction' }}</span>
+            <i class="bi bi-chevron-right text-secondary"></i>
+          </RouterLink>
+          <RouterLink v-if="paths.has('weather')" :to="paths.get('weather')!" class="line" data-testid="overview-weather">
+            <i class="bi bi-cloud-sun text-secondary"></i>
+            <span class="what" :class="{ 'text-success': weatherLine?.tone === 'good', 'text-danger': weatherLine?.tone === 'bad' }">{{ weatherLine?.text ?? 'Weather' }}</span>
+            <i class="bi bi-chevron-right text-secondary"></i>
+          </RouterLink>
+          <div v-for="roof in roofLines" :key="roof.key" class="line" data-testid="overview-roof">
+            <i class="bi bi-house-door text-secondary"></i>
+            <span class="what" :class="roof.tone">{{ roof.text }}</span>
+          </div>
+          <RouterLink v-if="siteAdminApi(domain) && paths.has('xmpp')" :to="paths.get('xmpp')!" class="line" data-testid="overview-modules">
+            <i class="bi bi-hdd-stack text-secondary"></i>
+            <span class="what">
+              <span v-if="counts" class="d-flex flex-wrap column-gap-2" :class="{ 'opacity-50': stale }">
+                <span v-if="counts.problems" class="text-danger">{{ counts.problems }} failed</span>
+                <span class="text-success">{{ counts.running }} running</span>
+                <span class="text-secondary">{{ counts.stopped }} stopped</span>
+              </span>
+              <span v-else-if="!message">Modules</span>
+              <span v-for="m in failedModules" :key="m.key" class="d-block small text-danger">
+                <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }} <span class="text-muted">({{ m.status }})</span>
+              </span>
+              <span v-if="message" class="d-block small" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
+                {{ message }}<template v-if="counts && age"> Last data {{ age }}.</template>
+              </span>
+              <span v-for="host in unreadable" :key="host.name" class="d-block small text-warning">
+                {{ host.label }}: no answer<template v-if="host.at"> (last data {{ formatAge((now - host.at) / 1000) }})</template>
+              </span>
+              <span v-if="age && !message" class="d-block small text-muted">updated {{ age }}</span>
+            </span>
+            <i class="bi bi-chevron-right text-secondary"></i>
+          </RouterLink>
         </div>
-        <RouterLink v-if="siteAdminApi(domain) && paths.has('xmpp')" :to="paths.get('xmpp')!" class="line" data-testid="overview-modules">
-          <i class="bi bi-hdd-stack text-secondary"></i>
-          <span class="what">
-            <span v-if="counts" class="d-flex flex-wrap column-gap-2" :class="{ 'opacity-50': stale }">
-              <span v-if="counts.problems" class="text-danger">{{ counts.problems }} failed</span>
-              <span class="text-success">{{ counts.running }} running</span>
-              <span class="text-secondary">{{ counts.stopped }} stopped</span>
-            </span>
-            <span v-else-if="!message">Modules</span>
-            <span v-for="m in failedModules" :key="m.key" class="d-block small text-danger">
-              <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }} <span class="text-muted">({{ m.status }})</span>
-            </span>
-            <span v-if="message" class="d-block small" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
-              {{ message }}<template v-if="counts && age"> Last data {{ age }}.</template>
-            </span>
-            <span v-for="host in unreadable" :key="host.name" class="d-block small text-warning">
-              {{ host.label }}: no answer<template v-if="host.at"> (last data {{ formatAge((now - host.at) / 1000) }})</template>
-            </span>
-            <span v-if="age && !message" class="d-block small text-muted">updated {{ age }}</span>
-          </span>
-          <i class="bi bi-chevron-right text-secondary"></i>
-        </RouterLink>
+        <LatestImage v-if="known && looked" ref="image" class="image" :source="images" :now="now" />
       </div>
-      <LatestImage v-if="known && looked" ref="image" class="mt-3" :source="images" :now="now" />
     </div>
   </div>
 </template>
@@ -180,6 +186,31 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
   overflow: auto;
   padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
   background-color: #111316;
+}
+.content {
+  max-width: 720px;
+}
+.image {
+  margin-top: 1rem;
+}
+.split {
+  max-width: 1400px;
+}
+.split .parts {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+/* Without an image the lines are as wide as in one column. */
+.split .lines {
+  flex: 2 1 0;
+  min-width: 0;
+  max-width: 720px;
+}
+.split .image {
+  flex: 3 1 0;
+  min-width: 0;
+  margin-top: 0;
 }
 .target {
   min-height: 44px;

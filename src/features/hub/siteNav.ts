@@ -11,7 +11,7 @@ import { overviewPath } from '@/utils/navigateBack'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 
-// The bar at the bottom of a site's pages. Its entries are what one can do there, not the services behind them: the portal is
+// The bar at the bottom of a site's pages (at the left in wide windows). Its entries are what one can do there, not the services behind them: the portal is
 // behind several, the modules are both web-admin and XMPP. The site file decides which ones a site has.
 export type SiteTab = 'overview' | 'logs' | 'xmpp' | 'schedule' | 'tasks' | 'reservations' | 'archive' | 'reduction' | 'weather' | 'webcams'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
@@ -20,6 +20,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     // The page is the main page of a service, with the bar.
     siteTab?: SiteTab
+    // A page behind the main page of a service: with the rail of wide windows, without the bar of phones.
+    siteSection?: SiteTab
   }
 }
 

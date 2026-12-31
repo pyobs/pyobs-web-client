@@ -199,7 +199,18 @@ test('on a tablet the same pages', async ({ page }) => {
   await list(page).getByText('dome').click()
   await expect(page.getByLabel('Module', { exact: true })).toBeVisible()
   await expect(page.locator('#sidebar')).toHaveCount(0)
+  await expect(page.getByTestId('site-nav-xmpp')).toHaveAttribute('aria-current', 'page')
   await shot(page, 'module-tablet')
+  // the rail leads back to the list, and stays next to the pages of its menu
+  await page.getByTestId('site-nav-xmpp').click()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByText('Shell', { exact: true }).click()
+  await expect(page).toHaveURL(/\/shell$/)
+  await expect(page.getByTestId('site-nav-xmpp')).toHaveAttribute('aria-current', 'page')
+  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await shot(page, 'shell-tablet')
+  await page.getByTestId('site-nav-xmpp').click()
+  await expect(list(page)).toContainText('dome')
 })
 
 test('the web version, and the app without a pyobs account, keep the old navigation', async ({ page }) => {

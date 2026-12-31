@@ -1,6 +1,6 @@
 # Plan: Tablet layout
 
-Status: **in progress**. Step 1 is implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
+Status: **in progress**. Steps 1 and 2 are implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
 
 Repos: pyobs-web-client only.
 
@@ -116,14 +116,15 @@ One PR per step, each can be released on its own.
 
 **2. Rail.**
 
-- [ ] On the tablet: does the keyboard change `innerHeight`? Decides how much of decision 3 is needed.
-- [ ] `useBreakpoint.ts`: the layout (`phone`, `rail`, `split`) next to `isCompact`, which stays for the old part. CSS uses it too, as a class,
-      so that no number is written twice.
-- [ ] `SiteNav.vue`: as a rail. `App.vue`: space at the left instead of `--site-nav` at the bottom, also for `SiteDetailLayout.vue`.
-- [ ] `siteNav.ts`: detail pages say which entry they belong to, in a `meta` field of their own. `siteTab` can't be used: it would show the bar on phones.
-- [ ] Overview in two columns. Start screen: "+".
-- [ ] Safe areas at the left and right (camera cutout), Samsung's taskbar.
-- [ ] Buttons at least 44 px with `pointer: coarse`, on the site pages.
+- [x] On the tablet the keyboard changes `innerHeight` from 823 to 440 px in landscape, so decision 3 is needed. Also when rotating with the keyboard open.
+- [x] `useBreakpoint.ts`: the layout (`phone`, `rail`, `split`) next to `isCompact`, which stays for the old part, Weather and Webcams keep their 992 px in CSS.
+- [x] `SiteNav.vue`: as a rail. `App.vue`: space at the left instead of `--site-nav` at the bottom, also for `SiteDetailLayout.vue`.
+- [x] `siteNav.ts`: detail pages say which entry they belong to, in a `meta` field of their own. `siteTab` can't be used: it would show the bar on phones.
+- [x] Overview in two columns. Start screen: "+".
+- [x] From a detail page the rail first goes back to the list in the history (`utils/historyPaths.ts`), so that "Back" of the next service is the
+      overview. Unsaved changes are asked about once, before the first step.
+- [x] Safe areas at the left and right (camera cutout), Samsung's taskbar.
+- [x] Buttons at least 44 px with `pointer: coarse`, on the site pages next to the rail. Phones keep theirs.
 
 **3. Modules side by side.** Then try it at MONET North before going on.
 

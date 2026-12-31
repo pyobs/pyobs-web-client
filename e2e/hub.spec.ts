@@ -796,6 +796,115 @@ test('a new task asks once something was typed', async ({ page }) => {
   await expect(page).toHaveURL(LIST)
 })
 
+const rail = (page: Page) => page.locator('.site-nav.rail')
+const fits = (page: Page) => page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+
+for (const [name, width, height, wide] of [
+  ['phone', 390, 844, false],
+  ['phone-landscape', 844, 390, false],
+  ['tablet', 823, 1316, true],
+  ['tablet-landscape', 1316, 823, true],
+  ['smallest-split', 992, 700, true],
+] as const) {
+  test(`the navigation on a ${name}: a bar, or a rail on the pages behind too`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openTaskFromList(page)
+    await expect(page.getByTestId('site-nav')).toHaveCount(wide ? 1 : 0)
+    await expect(rail(page)).toHaveCount(wide ? 1 : 0)
+    if (wide) await expect(nav(page, 'tasks')).toHaveAttribute('aria-current', 'page')
+    expect(await fits(page)).toBe(true)
+    await shot(page, `task-${name}`)
+    for (const [tab, path] of [['tasks', `/portal/${IAG}`], ['schedule', `/portal/${IAG}/schedule`], ['overview', `/site/${IAG}`], ['weather', `/site-weather/${IAG}`], ['logs', `/logs/${IAG}`], ['xmpp', `/xmpp/${IAG}`]] as const) {
+      if (wide || tab !== 'tasks') await nav(page, tab).click()
+      else await page.getByRole('button', { name: 'Back' }).click()
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect(page.getByTestId('site-nav')).toHaveCount(1)
+      await expect(rail(page)).toHaveCount(wide ? 1 : 0)
+      await expect(nav(page, tab)).toBeInViewport({ ratio: 1 })
+      expect(await fits(page)).toBe(true)
+      if (wide) {
+        const [bar, title] = [await rail(page).boundingBox(), await page.getByRole('button', { name: 'Back' }).boundingBox()]
+        // The arrow sticks out 11 px, its tap area must not be under the rail.
+        expect(title!.x).toBeGreaterThanOrEqual(bar!.x + bar!.width - 11)
+      }
+      await shot(page, `${tab}-${name}`)
+    }
+  })
+}
+
+test('from a task the rail leads to another service, and back is the overview', async ({ page }) => {
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await openTaskFromList(page)
+  await nav(page, 'weather').click()
+  await expect(page).toHaveURL(/site-weather/)
+  await page.evaluate('history.back()')
+  await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
+  await page.evaluate('history.back()')
+  await expect(page).toHaveURL(/\/hub$/)
+})
+
+test('the rail asks before unsaved changes are lost, once', async ({ page }) => {
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await openTaskFromList(page)
+  await page.getByLabel('Priority').fill('7')
+  await nav(page, 'weather').click()
+  await page.getByTestId('discard-no').click()
+  await expect(page).toHaveURL(/tasks\/M31$/)
+  await expect(page.getByLabel('Priority')).toHaveValue('7')
+  await nav(page, 'weather').click()
+  await page.getByTestId('discard-yes').click()
+  await expect(page).toHaveURL(/site-weather/)
+  await expect(page.getByTestId('discard-changes')).toHaveCount(0)
+  await page.evaluate('history.back()')
+  await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
+})
+
+test('the rail works on a task opened directly, and rotating or the keyboard keeps what was typed', async ({ page }) => {
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await seed(page)
+  await mockSites(page)
+  await page.goto(`/portal/${IAG}/tasks/M31`)
+  const priority = page.getByLabel('Priority')
+  await priority.fill('7')
+  await expect(rail(page)).toBeVisible()
+  // the keyboard opens
+  await page.setViewportSize({ width: 1316, height: 440 })
+  await expect(rail(page)).toBeVisible()
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByTestId('site-nav')).toHaveCount(0)
+  await expect(priority).toHaveValue('7')
+  await page.setViewportSize({ width: 823, height: 1316 })
+  await expect(rail(page)).toBeVisible()
+  await expect(priority).toHaveValue('7')
+  await priority.fill('5')
+  await nav(page, 'tasks').click()
+  await expect(page).toHaveURL(LIST)
+})
+
+test.describe('touch targets', () => {
+  test.use({ viewport: { width: 823, height: 1316 }, isMobile: true, hasTouch: true })
+  test('on a tablet the buttons of the tasks are large enough for a finger', async ({ page }) => {
+    await seed(page)
+    await mockSites(page)
+    await page.goto(`/portal/${IAG}`)
+    await expect(page.getByTestId('portal-task-M31')).toBeVisible()
+    for (const target of [page.getByTestId('portal-new-task'), page.getByRole('button', { name: 'Refresh' }), page.getByPlaceholder('Search code or name'), nav(page, 'logs')]) {
+      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+  })
+})
+
+test('the start screen has one way to add a site, in the corner only on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/login')
+  await expect(page.getByRole('button', { name: 'Add a site' })).toHaveCount(2)
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await expect(page.getByRole('button', { name: 'Add a site' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Add a site' }).click()
+  await expect(page.getByText('New site')).toBeVisible()
+})
+
 test('a copy without a readable answer is looked up before anything is said', async ({ page }) => {
   await seed(page)
   await mockSites(page)

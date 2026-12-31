@@ -50,15 +50,13 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 
 - **Two builds:** web (static, no Capacitor) and native (Capacitor). One native binary for phones
   and tablets, on Android and iOS (iPhone and iPad in the same bundle).
-- **Tablets are used like a big phone.** No tablet build, no tablet mode.
-- **Layout by width**, as today with `useBreakpoint` (`isCompact` at 992 px). A tablet in portrait
-  gets the phone layout, in landscape the desktop layout.
+- **No tablet build, no tablet mode.** The size of the window decides (`../plans/2026-12-31-tablet-layout.md`).
+- **Pages of a site**, with `useBreakpoint().layout`: a bar at the bottom on phones, a rail at the left from 768 x 600 px, on the pages
+  behind a service too. From 992 px there is room for two columns. The height keeps phones in landscape on the phone layout, and the on-screen
+  keyboard doesn't count. The old XMPP part (`AppLayout.vue`) has its own switch at 992 px (`isCompact`).
 - **Touch target size by input type**, via `pointer: coarse`, independent of width. Today
-  `isCompact` mixes "narrow" and "touch", so a tablet in landscape gets mouse-sized buttons.
-- **Later, optional:** split views (list and detail) from around 768 px, for tablets and desktops
-  alike.
-- `specs/steering/mobile-and-desktop.md` needs a line saying that a touch device can have desktop
-  width.
+  `isCompact` mixes "narrow" and "touch". Done for the site pages next to the rail (`main.css`), not for the old part.
+- **Planned:** split views (list and detail) from 992 px, for tablets and desktops alike.
 
 ## Sites
 

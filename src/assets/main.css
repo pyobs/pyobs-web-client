@@ -29,6 +29,18 @@
 body { overflow: hidden; }
 .main-content { height: 100vh; overflow-y: auto; }
 
+/* ── The pages of a site next to the navigation rail (SiteNav.vue) ──────────── */
+:root { --site-rail: calc(80px + env(safe-area-inset-left)); }
+.beside-rail {
+  padding-left: var(--site-rail);
+  padding-right: env(safe-area-inset-right);
+}
+/* A tablet is as wide as a desktop, but used with fingers. */
+@media (pointer: coarse) {
+  .beside-rail :is(.btn-sm:not(.btn-link), .form-control-sm, .form-select-sm) { min-height: 44px !important; }
+  .beside-rail a.btn-sm:not(.btn-link) { display: inline-flex; align-items: center; justify-content: center; }
+}
+
 /* ── Shared card treatment (module widgets — status rows, chart containers,
    settings panels) — one definition replacing the `background-color:#15181c;
    border:1px solid #2d3035` (and near-variants `#1a1d21`/`#16181b`) that used

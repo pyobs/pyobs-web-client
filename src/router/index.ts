@@ -13,6 +13,7 @@ import { guardRoute, shellRedirect } from './guard'
 import { hubSites } from '@/features/hub/useHubSites'
 import { inSiteShell, shellSite } from '@/features/hub/siteNav'
 import { appFeatures } from '@/features/hub/appOnly'
+import { trackHistory } from '@/utils/historyPaths'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -164,19 +165,19 @@ const router = createRouter({
       path: '/portal/:domain/observations/:id(\\d+)/frames',
       name: 'observation-frames',
       component: () => import('@/views/ObservationFramesView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteSection: 'archive', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     {
       path: '/portal/:domain/tasks/new',
       name: 'portal-new-task',
       component: () => import('@/views/PortalNewTaskView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteSection: 'tasks', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     {
       path: '/portal/:domain/tasks/:task',
       name: 'portal-task',
       component: () => import('@/views/PortalTaskView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteSection: 'tasks', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     // The nights reduced by the site's pyobs-pipeline (specs/plans/2026-12-27-reduction-in-app.md).
     {
@@ -189,7 +190,7 @@ const router = createRouter({
       path: '/reduction/:domain/:id(\\d+)',
       name: 'reduction-night',
       component: () => import('@/views/ReductionNightView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteSection: 'reduction', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     // One site: how it is, and the bar with its services (specs/plans/2026-12-25-site-overview.md). App only.
     {
@@ -216,7 +217,7 @@ const router = createRouter({
       path: `/xmpp/:domain/${path}/:tab?`,
       name,
       component: () => import('@/views/SiteModuleView.vue'),
-      meta: { standalone: true, appOnly: true },
+      meta: { siteSection: 'xmpp' as const, standalone: true, appOnly: true },
     })),
     // The start screen of a signed-in user without XMPP: one card per site. App only.
     {
@@ -240,5 +241,7 @@ router.beforeEach((to) => {
   const hub = keycloak.hasLoggedInBefore() && hubSites().length > 0
   return shellRedirect(to, inSiteShell) ?? guardRoute(to, useXmpp().status.value, keycloak.status.value, hub, appFeatures(), shellSite())
 })
+
+trackHistory(router)
 
 export default router

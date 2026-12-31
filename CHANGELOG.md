@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - App: leaving a task, or a new one that has been started, with unsaved changes asks before they are lost, also with Android's back. Duplicating a changed
   task asks before the copy is made.
+- App: on tablets and in other large windows the navigation of a site is a rail at the left instead of the bar at the bottom, on the pages behind a service (a
+  task, a module, a night) too. In landscape the overview shows the latest image next to the status lines.
+
+### Changed
+
+- App: larger buttons on the pages of a site on tablets. On the start screen, "Add a site" is at the list there instead of in the corner.
 
 ### Fixed
 
