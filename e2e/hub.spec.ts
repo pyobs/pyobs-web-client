@@ -978,6 +978,87 @@ test('the schedule shows another night, keeps it when coming back, and returns t
   await expect(page).toHaveURL(/schedule$/)
 })
 
+async function openSchedule(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  await page.clock.install({ time: SCHEDULE_NOW })
+  await seed(page)
+  await mockSites(page)
+  await mockPortalAt(page, SCHEDULE_NOW.getTime())
+  await page.goto(`/portal/${IAG}/schedule`)
+  await expect(page.getByTestId('schedule-obs-1')).toBeVisible()
+}
+const boxOf = async (page: Page, id: string) => (await page.getByTestId(id).boundingBox())!
+
+for (const [name, width, height] of [['tablet', 1316, 823], ['smallest', 992, 600]] as const) {
+  test(`the observation is next to the schedule, which does not move (${name})`, async ({ page }) => {
+    await openSchedule(page, width, height)
+    await expect(page.getByTestId('schedule-hint')).toHaveText('Choose an observation')
+    const before = [await boxOf(page, 'schedule-timeline'), await boxOf(page, 'schedule-obs-1')]
+    await page.getByTestId('schedule-obs-1').click()
+    const panel = page.getByTestId('schedule-panel')
+    await expect(panel).toContainText('01:12 to 01:52 UTC, 40 min')
+    await expect(page.getByTestId('schedule-hint')).toHaveCount(0)
+    expect([await boxOf(page, 'schedule-timeline'), await boxOf(page, 'schedule-obs-1')]).toEqual(before)
+    const side = await boxOf(page, 'schedule-panel')
+    expect(side.x).toBeGreaterThanOrEqual(before[0]!.x + before[0]!.width)
+    expect(side.x + side.width).toBeLessThanOrEqual(width)
+    expect(await fits(page)).toBe(true)
+    await shot(page, `schedule-side-${name}`)
+    // going through the night keeps the buttons in place
+    const next = panel.getByRole('button', { name: 'Next observation' })
+    const at = await next.boundingBox()
+    await next.click()
+    await expect(panel).toContainText('FOCUS')
+    expect(await next.boundingBox()).toEqual(at)
+    await panel.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByTestId('schedule-hint')).toBeVisible()
+  })
+}
+
+test('below the schedule the observation leaves most of the height as before', async ({ page }) => {
+  await openSchedule(page, 360, 400)
+  await page.getByTestId('schedule-obs-1').click()
+  await expect(page.getByTestId('schedule-panel')).toBeVisible()
+  await expect(page.getByTestId('schedule-hint')).toHaveCount(0)
+  const [line, panel] = [await boxOf(page, 'schedule-timeline'), await boxOf(page, 'schedule-panel')]
+  expect(panel.y).toBeGreaterThanOrEqual(line.y + line.height - 1)
+  // without the bar at the bottom and 8 px at the top
+  expect(panel.height).toBeLessThanOrEqual(0.6 * (400 - 57 - 8) + 1)
+})
+
+test('rotating keeps the observation and the place in the schedule', async ({ page }) => {
+  await openSchedule(page, 823, 1316)
+  const last = page.getByTestId('schedule-obs-40')
+  await last.click()
+  const panel = page.getByTestId('schedule-panel')
+  await expect(panel).toContainText('Triangulum')
+  for (const [width, height] of [[1316, 823], [823, 1316], [1316, 823]] as const) {
+    await page.setViewportSize({ width, height })
+    await expect(page.locator('.screen.split')).toHaveCount(width > 992 ? 1 : 0)
+    await expect(panel).toContainText('Triangulum')
+    await expect(last).toBeInViewport({ ratio: 0.9 })
+  }
+  // Not selected: what is at the top stays there.
+  await panel.getByRole('button', { name: 'Close' }).click()
+  const line = page.getByTestId('schedule-timeline')
+  await line.evaluate((el) => (el.scrollTop = 150))
+  await page.setViewportSize({ width: 823, height: 1316 })
+  await expect(page.locator('.screen.split')).toHaveCount(0)
+  const top = await line.evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight])
+  expect(top[0]).toBe(Math.min(150, top[1]!))
+})
+
+test('rotating does not bring back an observation that was scrolled away', async ({ page }) => {
+  await openSchedule(page, 1316, 823)
+  await page.getByTestId('schedule-obs-40').click()
+  const line = page.getByTestId('schedule-timeline')
+  await line.evaluate((el) => (el.scrollTop = 0))
+  await expect(page.getByTestId('schedule-obs-40')).not.toBeInViewport()
+  await page.setViewportSize({ width: 1316, height: 700 })
+  await page.clock.runFor(100)
+  expect(await line.evaluate((el) => el.scrollTop)).toBe(0)
+})
+
 test('a refresh of the schedule does not move what is being read', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 500 })
   await page.clock.install({ time: SCHEDULE_NOW })

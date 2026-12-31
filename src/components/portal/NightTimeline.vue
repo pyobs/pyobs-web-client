@@ -57,26 +57,32 @@ watch(line, async (_next, before) => {
   el.scrollTop = line.value.yOf(t) + rest + TOP
   measure()
 })
-// The panel of a selected observation takes some of the height: the observation stays in view.
-watch(
-  () => props.selected,
-  async (id) => {
-    await nextTick()
-    const block = line.value.blocks.find((b) => b.obs.id === id)
-    const el = box.value
-    if (!block || !el) return measure()
+// The selected observation is in view, also when its panel or the other orientation of a tablet takes some of the height.
+const selectedBlock = () => line.value.blocks.find((b) => b.obs.id === props.selected)
+function showSelected(): void {
+  const block = selectedBlock()
+  const el = box.value
+  if (block && el) {
     const top = block.top + TOP
     if (top < el.scrollTop) el.scrollTop = top - 8
     else if (top + Math.min(block.height, el.clientHeight) > el.scrollTop + el.clientHeight) el.scrollTop = Math.min(top - 8, top + block.height - el.clientHeight + 8)
-    measure()
-  },
-)
+  }
+  measure()
+}
+watch(() => props.selected, () => void nextTick(showSelected))
+// Not if somebody has scrolled away from it.
+function onResize(): void {
+  const block = selectedBlock()
+  const seen = block && block.top + TOP < scrollTop.value + viewHeight.value && block.top + block.height + TOP > scrollTop.value
+  if (seen) showSelected()
+  else measure()
+}
 
 let observer: ResizeObserver | null = null
 onMounted(() => {
   toStart()
   if (typeof ResizeObserver !== 'undefined' && box.value) {
-    observer = new ResizeObserver(measure)
+    observer = new ResizeObserver(onResize)
     observer.observe(box.value)
   }
 })

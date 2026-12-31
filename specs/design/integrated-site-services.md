@@ -57,7 +57,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
 - **Touch target size by input type**, via `pointer: coarse`, independent of width. Today
   `isCompact` mixes "narrow" and "touch". Done for the site pages next to the rail (`main.css`), not for the old part.
 - **List and detail side by side** from 992 px, for tablets and desktops alike (`SiteSplit.vue`, the detail is a child route of its list). Done
-  for the modules, planned for schedule, tasks, archive and reduction.
+  for the modules, and in the schedule with the selected observation at the side. Planned for tasks, archive and reduction.
 
 ## Sites
 

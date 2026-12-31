@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: on tablets and in other large windows the navigation of a site is a rail at the left instead of the bar at the bottom, on the pages behind a service (a
   task, a module, a night) too. In landscape the overview shows the latest image next to the status lines.
 - App: in windows from 992 x 600 px, such as a tablet in landscape, the modules of a site stay next to the one that is open.
+  In the schedule the selected observation is next to the night instead of below it, and rotating keeps both in place.
 
 ### Changed
 
