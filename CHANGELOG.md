@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - App: larger buttons on the pages of a site on tablets. On the start screen, "Add a site" is at the list there instead of in the corner.
 - "Open" and "Close" of a roof need a second tap, like the commands that move a telescope.
+- Adding an XMPP login to a known site only needs the username, its domain is shown behind it. A full JID still works, also on another domain.
 
 ### Fixed
 

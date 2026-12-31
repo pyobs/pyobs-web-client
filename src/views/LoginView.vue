@@ -4,13 +4,14 @@ import { useRouter, useRoute } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import { useXmpp } from '@/composables/useXmpp'
-import { useSiteList } from '@/composables/useSiteList'
+import { fullJid, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import ConnectionsView from '@/views/ConnectionsView.vue'
 import EditConnectionView from '@/views/EditConnectionView.vue'
 import EditSiteView from '@/views/EditSiteView.vue'
+import LoginNameInput from '@/components/LoginNameInput.vue'
 import PrivacyLink from '@/components/PrivacyLink.vue'
 import { modulesPath, shellSite } from '@/features/hub/siteNav'
 import { cameFromBelow, goUp } from '@/utils/navigateBack'
@@ -40,7 +41,13 @@ function openEditSite(domain: string) {
 const { getForceSecure, setForceSecure, getPort, setPort } = useServerConfig()
 const { getPassword, setPassword } = useCredentialStore()
 
-const jid = ref('')
+// "Add login" on a site's Modules page (`?site=<domain>`): the form, for a login on that site.
+const wantedSite = typeof route.query.site === 'string' ? route.query.site : ''
+const typed = ref('')
+const jid = computed<string>({
+  get: () => fullJid(typed.value, wantedSite),
+  set: (value) => (typed.value = value),
+})
 const password = ref('')
 const rememberPassword = ref(false)
 const loading = ref(false)
@@ -58,11 +65,14 @@ const passwordInput = ref<HTMLInputElement | null>(null)
 
 function goToPassword() {
   if (!jid.value) return
+  // The whole JID in the field, for password managers: a username alone would look the same for two sites.
+  typed.value = jid.value
   step.value = 'password'
   nextTick(() => passwordInput.value?.focus())
 }
 
 function goBackToJid() {
+  if (wantedSite && typed.value.endsWith(`@${wantedSite}`)) typed.value = typed.value.slice(0, -wantedSite.length - 1)
   step.value = 'jid'
 }
 
@@ -176,10 +186,7 @@ if (typeof wantedLogin === 'string' && wantedLogin) {
     // Once connected it can come up for a moment, before handleLogin() has left this address: not to log in again.
   } else if (status.value !== 'connected') void onConnectFromConnections(wantedLogin)
 }
-// "Add login" there: the form, for a login on that site.
-const wantedSite = route.query.site
-const jidExample = typeof wantedSite === 'string' && wantedSite ? `user@${wantedSite}` : 'user@xmpp.example.com'
-if (typeof wantedSite === 'string' && wantedSite) screen.value = 'login'
+if (wantedSite) screen.value = 'login'
 </script>
 
 <template>
@@ -279,12 +286,13 @@ if (typeof wantedSite === 'string' && wantedSite) screen.value = 'login'
 
           <!-- JID -->
           <div v-show="step === 'jid'" class="mb-3">
-            <label class="form-label text-muted" style="font-size:0.8rem">XMPP JID</label>
-            <input
-              v-model="jid"
-              type="text"
-              class="form-control form-control-sm bg-dark border-secondary text-light"
-              :placeholder="jidExample"
+            <label class="form-label text-muted" for="xmppLogin" style="font-size:0.8rem">{{ wantedSite ? 'Username, or full JID' : 'XMPP JID' }}</label>
+            <LoginNameInput
+              id="xmppLogin"
+              v-model="typed"
+              small
+              :site="wantedSite"
+              :placeholder="wantedSite ? 'username' : 'user@xmpp.example.com'"
               autocomplete="username"
               :disabled="loading"
               @keydown.enter.prevent="goToPassword"
