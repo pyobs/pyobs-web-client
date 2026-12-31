@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import { goBackBy } from '@/utils/historyPaths'
 
 // The "Back" buttons of the site pages. The buttons and Android's back share one history, so a button goes back in it
 // where that leads to the right page, and otherwise replaces the current page. It never adds a step, so the two can't
@@ -19,6 +20,20 @@ export function goUp(router: Router, parent: string, ...also: string[]): void {
   const back = previous()
   if (back !== null && [parent, ...also].some((path) => pathOf(back) === pathOf(path))) router.back()
   else void router.replace(parent)
+}
+
+// From a list with its detail next to it: both are left at once. After rotating a tablet the list (`own`) can also be in the history below the
+// detail, and would come up again with Android's back.
+export async function leaveSplit(router: Router, own: string, parent: string, ...also: string[]): Promise<void> {
+  for (;;) {
+    const back = pathOf(previous() ?? '')
+    if (back !== own && !back.startsWith(`${own}/`)) break
+    const position: unknown = window.history.state?.position
+    await goBackBy(router, 1)
+    // Refused
+    if (window.history.state?.position === position) return
+  }
+  goUp(router, parent, ...also)
 }
 
 // Whether the last page is one below `path`.

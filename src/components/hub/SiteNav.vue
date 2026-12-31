@@ -19,6 +19,8 @@ function open(entry: SiteNavEntry): void {
   // From a page behind a service (only the rail is there): first back to the service, or the page and its list would stay in the history.
   else
     void leavePage(async () => {
+      // Opened next to its list, there is only the overview below.
+      if (entry.tab !== 'overview' && stepsBackTo((path) => tabAt(path) === 'overview') === 1) return router.replace(entry.path)
       const steps = stepsBackTo((path) => tabAt(path) !== undefined)
       if (steps !== null) await goBackBy(router, steps)
       if (router.currentRoute.value.path !== entry.path) await move(entry)

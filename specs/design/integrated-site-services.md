@@ -56,7 +56,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   keyboard doesn't count. The old XMPP part (`AppLayout.vue`) has its own switch at 992 px (`isCompact`).
 - **Touch target size by input type**, via `pointer: coarse`, independent of width. Today
   `isCompact` mixes "narrow" and "touch". Done for the site pages next to the rail (`main.css`), not for the old part.
-- **Planned:** split views (list and detail) from 992 px, for tablets and desktops alike.
+- **List and detail side by side** from 992 px, for tablets and desktops alike (`SiteSplit.vue`, the detail is a child route of its list). Done
+  for the modules, planned for schedule, tasks, archive and reduction.
 
 ## Sites
 
