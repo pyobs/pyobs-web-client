@@ -6,6 +6,7 @@ import { parseMeritPlot, type MeritPlot } from './meritPlot'
 import { parseVisibility, type Visibility } from './visibility'
 import type { Site } from './night'
 import { byStart, OBSERVED_STATES, parseFrames, parseObservation, parseObservationPage, type Frames, type Observation, type ObservationPage } from './observations'
+import { parseReservation, parseReservationPage, type Reservation, type ReservationBody } from './reservations'
 import { parseMe, parseProjects, type Me, type ProjectChoice } from './newTask'
 
 // The part of the portal's REST API the task screens use (pyobs-portal `api/`): tasks of a project, one task, a
@@ -126,9 +127,9 @@ export async function request<T>(
   api: PortalAdapter,
   path: string,
   parse: (raw: unknown) => T | null,
-  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; params?: Record<string, string>; timeoutMs?: number; image?: boolean } = {},
+  options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; params?: Record<string, string>; timeoutMs?: number; image?: boolean } = {},
 ): Promise<TaskResult<T>> {
-  const write = options.method === 'POST' || options.method === 'PATCH'
+  const write = options.method !== undefined && options.method !== 'GET'
   let response
   try {
     response = await api.request(path, { ...options, timeoutMs: options.timeoutMs ?? PORTAL_TIMEOUT_MS })
@@ -149,7 +150,8 @@ export async function request<T>(
   if (response.status === 405) return { ok: false, error: { kind: 'unsupported' } }
   if (response.status === 400) return { ok: false, error: { kind: 'invalid', fields: flattenErrors(response.data) } }
   if (response.status === 0) return { ok: false, error: { kind: write ? 'unknown' : 'unavailable' } }
-  if (!response.available) {
+  // 204 has no body, the answer to a DELETE.
+  if (!response.available && response.status !== 204) {
     // Not JSON: for a write that came back 2xx the change may well be done.
     return { ok: false, error: { kind: write && response.status >= 200 && response.status < 300 ? 'unknown' : 'unavailable' } }
   }
@@ -416,6 +418,24 @@ export function fetchSite(api: PortalAdapter): Promise<TaskResult<{ site: Site }
 // A write: no answer is `unknown`, and nothing here sends it again.
 export function cancelObservation(api: PortalAdapter, id: number): Promise<TaskResult<Observation>> {
   return request(api, `observations/${id}/cancel/`, parseObservation, { method: 'POST' })
+}
+
+// All reservations, past ones too, as the portal has them: by start, the oldest first.
+export function listReservations(api: PortalAdapter): Promise<TaskResult<Reservation[]>> {
+  return allPages((page) => request(api, 'reservations/', parseReservationPage, { params: page > 1 ? { all: 'true', page: String(page) } : { all: 'true' } }))
+}
+
+export function createReservation(api: PortalAdapter, body: ReservationBody): Promise<TaskResult<Reservation>> {
+  return request(api, 'reservations/', parseReservation, { method: 'POST', body })
+}
+
+// Only the fields given are sent.
+export function patchReservation(api: PortalAdapter, id: number, body: ReservationBody): Promise<TaskResult<Reservation>> {
+  return request(api, `reservations/${id}/`, parseReservation, { method: 'PATCH', body })
+}
+
+export function deleteReservation(api: PortalAdapter, id: number): Promise<TaskResult<true>> {
+  return request(api, `reservations/${id}/`, () => true as const, { method: 'DELETE' })
 }
 
 // How many frames the archive has for an observation, asked for on demand.

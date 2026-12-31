@@ -88,7 +88,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
       "client_id": "pyobs-app"
     },
     "services": [
-      { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
+      { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/", "reservations": true },
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
       { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
       { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 },
@@ -107,6 +107,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   `archive` or a `pipeline` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
   server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.
   `login` (`image` only, default `false`) says that the service wants the login token.
+  `reservations` (`portal` only, default `false`) says that the telescope can be reserved: the bar gets the entry "Reserved" and the schedule marks
+  reserved time. It has to match the portal's `RESERVATIONS_ENABLED`, since a portal with reservations switched off answers with an empty list.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
   apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
 - **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,

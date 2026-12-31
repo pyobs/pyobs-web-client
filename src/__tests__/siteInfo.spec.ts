@@ -172,4 +172,12 @@ describe('fetchSiteInfo', () => {
     }
     expect(fetch).not.toHaveBeenCalled()
   })
+
+  it('takes reservations of a portal only if they are exactly true', () => {
+    const portal = (reservations: unknown, type = 'portal') =>
+      parseSiteInfo({ version: 1, services: [{ type, url: 'https://observe.site.example/', reservations }] }, 'site.example').site?.services[0]
+    expect(portal(true)).toEqual({ type: 'portal', url: 'https://observe.site.example/', reservations: true })
+    for (const value of [false, 1, 'true', undefined]) expect(portal(value)).not.toHaveProperty('reservations')
+    expect(portal(true, 'admin')).not.toHaveProperty('reservations')
+  })
 })

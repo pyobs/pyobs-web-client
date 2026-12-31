@@ -1,5 +1,6 @@
 import type { Band, Night } from './night'
 import type { Observation } from './observations'
+import type { Reservation } from './reservations'
 
 // Where things are on the schedule's timeline, which runs down. The scale is stretched where a short observation needs
 // room for its text and folded where nothing happens in daylight, so everything goes through `yOf`. No Vue.
@@ -27,13 +28,17 @@ export type Block = {
   tapTop: number
   tapHeight: number
 }
-export type Fold = { top: number; height: number; from: number; to: number }
+// `reserved`: the reason, if the time isn't free but reserved.
+export type Fold = { top: number; height: number; from: number; to: number; reserved?: string }
+// A reservation, behind the observations: a running one isn't aborted, so they can overlap. `label` is false where a fold says it.
+export type ReservedBand = { reservation: Reservation; top: number; height: number; label: boolean; warmUp: { top: number; height: number } | null }
 export type Timeline = {
   height: number
   blocks: Block[]
   hours: { t: number; y: number }[]
   bands: { top: number; height: number; level: Band['level'] }[]
   folds: Fold[]
+  reserved: ReservedBand[]
   yOf: (t: number) => number
   timeAt: (y: number) => number
 }
@@ -79,7 +84,7 @@ function assignLanes(spans: Span[]): void {
   close()
 }
 
-export function layoutTimeline(observations: Observation[], night: Night, sky: Band[], now: number): Timeline {
+export function layoutTimeline(observations: Observation[], night: Night, sky: Band[], now: number, reservations: Reservation[] = []): Timeline {
   const spans: Span[] = observations
     .map((obs) => {
       const end = isRunning(obs, now) ? Math.max(obs.end, now) : obs.end
@@ -94,10 +99,20 @@ export function layoutTimeline(observations: Observation[], night: Night, sky: B
   })
   assignLanes(spans)
 
+  // The warm-up can reach into the reservation before, it is only drawn after it.
+  const reserved: { r: Reservation; warm: number; from: number; to: number }[] = []
+  for (const r of [...reservations].sort((a, b) => a.start - b.start)) {
+    const clip = (t: number) => Math.min(Math.max(t, night.start), night.end)
+    const from = clip(r.start)
+    const to = clip(r.end)
+    const warm = Math.min(from, Math.max(clip(r.blockedStart), reserved.at(-1)?.to ?? night.start))
+    if (to > warm) reserved.push({ r, warm, from, to })
+  }
+
   const daylight = sky.filter((b) => b.level === 'day')
   const inNight = (t: number) => t > night.start && t < night.end
   const times = [
-    ...new Set([night.start, night.end, ...spans.flatMap((s) => [s.from, s.to]), ...daylight.flatMap((b) => [b.from, b.to]).filter(inNight)]),
+    ...new Set([night.start, night.end, ...spans.flatMap((s) => [s.from, s.to]), ...reserved.flatMap((r) => [r.warm, r.from, r.to]), ...daylight.flatMap((b) => [b.from, b.to]).filter(inNight)]),
   ].sort((a, b) => a - b)
   const index = new Map(times.map((t, i) => [t, i]))
 
@@ -105,14 +120,14 @@ export function layoutTimeline(observations: Observation[], night: Night, sky: B
   const folded: number[] = []
   const heights = times.slice(0, -1).map((from, i) => {
     const to = times[i + 1]!
-    const free = !spans.some((s) => s.from < to && s.to > from)
+    const free = !spans.some((s) => s.from < to && s.to > from) && !reserved.some((r) => r.warm < to && r.from > from)
     if (free && to - from > FOLD_AFTER_MS && daylight.some((b) => b.from <= from && b.to >= to)) {
       folded.push(i)
       return FOLD_HEIGHT
     }
     return ((to - from) / 60_000) * PX_PER_MINUTE
   })
-  for (const s of spans) {
+  for (const s of [...spans, ...reserved.filter((r) => r.to > r.from)]) {
     const a = index.get(s.from)!
     const b = index.get(s.to)!
     let height = 0
@@ -140,13 +155,23 @@ export function layoutTimeline(observations: Observation[], night: Night, sky: B
     }
   })
 
-  const folds = folded.map((i): Fold => ({ top: ys[i]!, height: FOLD_HEIGHT, from: times[i]!, to: times[i + 1]! }))
+  const folds = folded.map((i): Fold => {
+    const inside = reserved.find((r) => r.from <= times[i]! && r.to >= times[i + 1]!)
+    return { top: ys[i]!, height: FOLD_HEIGHT, from: times[i]!, to: times[i + 1]!, ...(inside ? { reserved: inside.r.reason } : {}) }
+  })
+  const bands = reserved.map(({ r, warm, from, to }): ReservedBand => ({
+    reservation: r,
+    top: yOf(from),
+    height: yOf(to) - yOf(from),
+    label: to > from && !folds.some((f) => f.from === from),
+    warmUp: from > warm ? { top: yOf(warm), height: yOf(from) - yOf(warm) } : null,
+  }))
   const hours: { t: number; y: number }[] = []
   for (let t = Math.ceil(night.start / 3_600_000) * 3_600_000; t < night.end; t += 3_600_000) {
     if (!folds.some((f) => f.from < t && t < f.to)) hours.push({ t, y: yOf(t) })
   }
   return {
-    height, blocks, hours, folds, yOf, timeAt,
+    height, blocks, hours, folds, reserved: bands, yOf, timeAt,
     bands: sky.map((b) => ({ top: yOf(b.from), height: yOf(b.to) - yOf(b.from), level: b.level })),
   }
 }

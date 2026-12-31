@@ -17,7 +17,7 @@ export class TokenDestinationError extends Error {
 }
 
 export type KeycloakRequest = {
-  method?: 'GET' | 'POST' | 'PATCH'
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   body?: unknown
   // Gives up after this long (per attempt). The answer is then `{ status: 0, available: false, timedOut: true }`.
   timeoutMs?: number
