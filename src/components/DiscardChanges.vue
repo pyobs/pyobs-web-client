@@ -11,8 +11,11 @@ onMounted(() => {
   before = document.activeElement
   keep.value?.focus()
 })
+// Back to where the focus was, but not to a text field on a touch screen: that would open the on-screen keyboard again.
 onUnmounted(() => {
-  if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+  if (!(before instanceof HTMLElement) || !before.isConnected) return
+  if (before.matches('input, textarea') && window.matchMedia('(pointer: coarse)').matches) return
+  before.focus({ preventScroll: true })
 })
 </script>
 

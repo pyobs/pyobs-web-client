@@ -707,6 +707,29 @@ test("Android's back asks too, stays on the page, and leads where it would have"
   await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
 })
 
+test('with a keyboard the focus goes back to the field after the question', async ({ page }) => {
+  await openTaskFromList(page)
+  await page.getByLabel('Priority').fill('7')
+  await page.evaluate('history.back()')
+  await page.getByTestId('discard-no').click()
+  await expect(page.getByLabel('Priority')).toBeFocused()
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test('the question does not open the keyboard again', async ({ page }) => {
+    await openTaskFromList(page)
+    expect(await page.evaluate("matchMedia('(pointer: coarse)').matches")).toBe(true)
+    const priority = page.getByLabel('Priority')
+    await priority.fill('7')
+    await page.evaluate('history.back()')
+    await page.getByTestId('discard-no').tap()
+    await expect(page.getByTestId('discard-changes')).toHaveCount(0)
+    await expect(priority).toHaveValue('7')
+    await expect(priority).not.toBeFocused()
+  })
+})
+
 test('saving one part of a task keeps what was typed in the target', async ({ page }) => {
   await openTaskFromList(page)
   const name = page.getByTestId('portal-target-form').getByLabel('Name')
