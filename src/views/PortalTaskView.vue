@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
+import DiscardChanges from '@/components/DiscardChanges.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
 import SkyImage from '@/components/portal/SkyImage.vue'
@@ -40,19 +41,25 @@ import { bodyOfTask } from '@/features/portal/meritPlot'
 import { solarOffsetOf } from '@/features/portal/solar'
 import { isDate } from '@/features/portal/night'
 import { positionOf } from '@/features/portal/visibility'
+import { readTask } from '@/features/portal/readTask'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
 import { goUp } from '@/utils/navigateBack'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
-// One task: name, priority, duration and active, and the fields of its target, can be changed here.
+// One task: name, priority, duration and active, and the fields of its target, can be changed here. In wide windows it is next to
+// the list, which has the way back then (SiteSplit.vue, with a page of its own for each task).
 const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
+const site = domain.value
+const { layout } = useBreakpoint()
 const { hasArchive } = useArchive(String(route.params.domain))
-const code = computed(() => String(route.params.task))
+const code = String(route.params.task)
 // Opened from the schedule: back to the night it was in.
 const back = computed(() => {
   const list = `/portal/${encodeURIComponent(domain.value)}`
@@ -70,6 +77,12 @@ const saving = ref(false)
 const notice = ref<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null)
 const fieldErrors = ref<Record<string, string[]>>({})
 
+// Also for the list, even if another task was opened in the meantime.
+function show(now: PortalTask): void {
+  task.value = now
+  readTask.value = { domain: site, task: now }
+}
+
 async function load(): Promise<void> {
   loading.value = true
   const api = await portalAdapterOf(domain.value)
@@ -78,10 +91,10 @@ async function load(): Promise<void> {
     loading.value = false
     return
   }
-  const result = await fetchTask(api, code.value)
+  const result = await fetchTask(api, code)
   loading.value = false
   if (result.ok) {
-    task.value = result.value
+    show(result.value)
     draft.value = draftOf(result.value)
     error.value = null
     void loadSchemas(api)
@@ -132,7 +145,7 @@ async function saveTarget(next: PortalObject | null): Promise<void> {
   if (!result) targetNotice.value = { tone: 'danger', text: 'This site has no portal for this app.' }
   else if (result.ok) {
     // Only the task, not the form above: what was typed there and not saved stays.
-    task.value = result.value
+    show(result.value)
     targetNotice.value = { tone: 'success', text: 'Target saved.' }
   } else if (result.error.kind === 'invalid') {
     const messages = Object.values(result.error.fields).flat()
@@ -167,7 +180,7 @@ async function saveList(kind: 'constraints' | 'merits', entries: PortalObject[])
   if (!result) say('danger', 'This site has no portal for this app.')
   else if (result.ok) {
     // Only the task, not the forms: what was typed in the other list and not saved stays.
-    task.value = result.value
+    show(result.value)
     say('success', `${kind === 'merits' ? 'Merits' : 'Constraints'} saved.`)
   } else if (result.error.kind === 'invalid') {
     const messages = Object.values(result.error.fields).flat()
@@ -202,7 +215,7 @@ async function saveScript(script: Record<string, unknown>): Promise<void> {
   scriptBusy.value = false
   if (!result) say('danger', 'This site has no portal for this app.')
   else if (result.ok) {
-    task.value = result.value
+    show(result.value)
     say('success', 'Script saved.')
   } else if (result.error.kind === 'invalid') {
     const messages = Object.values(result.error.fields).flat()
@@ -224,7 +237,7 @@ async function saveScript(script: Record<string, unknown>): Promise<void> {
 
 // The duration the portal estimates for the script being edited goes into the duration field of the form above (and is
 // saved with it, after the usual confirmation), not straight into the task.
-const { note: estimateNote, run: runEstimate, reset: resetEstimate } = usePortalEstimate(domain)
+const { note: estimateNote, run: runEstimate } = usePortalEstimate(domain)
 function estimateFor(script: Record<string, unknown>): void {
   const current = task.value
   if (!current) return
@@ -242,17 +255,9 @@ onMounted(() => {
   void load()
   notice.value = arrival()
 })
-// A duplicate opens the new task on the same screen.
-watch(code, () => {
-  notice.value = arrival()
-  fieldErrors.value = {}
-  targetNotice.value = null
-  listNotice.value = null
-  scriptNotice.value = null
-  resetEstimate()
-  copying.value = false
-  void load()
-})
+// An answer that comes when the page is gone doesn't open anything.
+let gone = false
+onUnmounted(() => (gone = true))
 
 const copying = ref(false)
 const copy = ref<CopyDraft>({ id: '', name: '' })
@@ -278,12 +283,16 @@ function copyMessages(field: 'id' | 'name'): string[] {
 }
 
 async function openCopy(id: string): Promise<void> {
-  await router.push({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { copied: '1' } })
+  if (gone) return
+  const go = layout.value === 'split' ? router.replace : router.push
+  await leaveFreely(() => go({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { copied: '1' } }))
 }
 
 async function duplicate(): Promise<void> {
   const source = task.value
   if (!source || !canCopy.value) return
+  // Asked before the copy exists: it opens at once, and is made from the saved task.
+  if (!(await ask('The copy is made from the saved task and opens at once. What you changed here is not saved.'))) return
   copyBusy.value = true
   copyNotice.value = null
   copyServer.value = {}
@@ -312,6 +321,10 @@ const local = computed(() => draftErrors(draft.value, restrictions.value?.maxPri
 const changes = computed(() => (task.value ? changedFields(task.value, draft.value) : {}))
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 const canSave = computed(() => dirty.value && Object.keys(local.value).length === 0 && !saving.value)
+
+// The other parts of the page keep their own drafts and say whether they have changes. With an error there is no form any more.
+const sections = reactive({ target: false, constraints: false, merits: false, script: false })
+const { asking, answer, ask, leaveFreely } = useUnsavedChanges(() => error.value === null && (dirty.value || Object.values(sections).some(Boolean)))
 
 function messages(field: string): string[] {
   const own = local.value[field as keyof TaskDraft]
@@ -346,7 +359,7 @@ async function save(): Promise<void> {
   if (!result) {
     notice.value = { tone: 'danger', text: 'This site has no portal for this app.' }
   } else if (result.ok) {
-    task.value = result.value
+    show(result.value)
     draft.value = draftOf(result.value)
     notice.value = {
       tone: 'success',
@@ -390,12 +403,12 @@ const targetLine = computed(() => {
 
 <template>
   <div
-    class="vh-100 overflow-auto text-light p-3"
+    class="screen vh-100 overflow-auto text-light p-3"
     style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="goUp(router, back)" />
+        <BackButton v-if="layout !== 'split'" @click="goUp(router, back)" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ task?.name || code }}</h1>
       </div>
 
@@ -461,6 +474,7 @@ const targetLine = computed(() => {
           :active="task.active"
           :required="!!restrictions"
           @save="saveTarget"
+          @unsaved="sections.target = $event"
         />
         <div v-if="targetNotice" class="alert mb-3 small" :class="`alert-${targetNotice.tone}`" role="status" data-testid="portal-target-notice">
           {{ targetNotice.text }}
@@ -490,6 +504,7 @@ const targetLine = computed(() => {
           :active="task.active"
           testid="portal-constraints"
           @save="saveList('constraints', $event)"
+          @unsaved="sections.constraints = $event"
         />
         <TypedListForm
           v-if="meritSchemas && restrictionsAsked"
@@ -503,6 +518,7 @@ const targetLine = computed(() => {
           :active="task.active"
           testid="portal-merits"
           @save="saveList('merits', $event)"
+          @unsaved="sections.merits = $event"
         />
         <div v-if="listNotice" class="alert mb-3 small" :class="`alert-${listNotice.tone}`" role="status" data-testid="portal-list-notice">
           {{ listNotice.text }}
@@ -526,6 +542,7 @@ const targetLine = computed(() => {
           testid="portal-script"
           @save="saveScript"
           @edit="estimateFor"
+          @unsaved="sections.script = $event"
         />
         <div v-if="scriptNotice" class="alert mb-3 small" :class="`alert-${scriptNotice.tone}`" role="status" data-testid="portal-script-notice">
           {{ scriptNotice.text }}
@@ -580,5 +597,6 @@ const targetLine = computed(() => {
         </dl>
       </template>
     </div>
+    <DiscardChanges v-if="asking !== null" :text="asking" @answer="answer" />
   </div>
 </template>

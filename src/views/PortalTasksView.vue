@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import { useChosenInView } from '@/composables/useChosenInView'
 import { useSites } from '@/composables/useSites'
+import { leavePage } from '@/composables/useUnsavedChanges'
 import { listTasks, type PortalTask, type TaskError } from '@/features/portal/api'
+import { isDate } from '@/features/portal/night'
+import { readTask, withRead } from '@/features/portal/readTask'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
-import { leave } from '@/utils/navigateBack'
+import { goUp, leave, leaveSplit } from '@/utils/navigateBack'
 import { siteHome } from '@/features/hub/siteNav'
 
-// The tasks the portal shows this user, by project, read-only. Needs a Keycloak login, not XMPP.
+// The tasks the portal shows this user, by project, read-only. Needs a Keycloak login, not XMPP. In wide windows the open
+// task is next to it (SiteSplit.vue).
 const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
+const base = computed(() => `/portal/${encodeURIComponent(domain.value)}`)
 const siteName = computed(() => useSites().getSite(domain.value).site?.name ?? domain.value)
 
 const tasks = ref<PortalTask[]>([])
@@ -31,7 +38,10 @@ async function load(reset: boolean): Promise<void> {
     loading.value = false
     return
   }
-  if (reset) page = 1
+  if (reset) {
+    page = 1
+    read.value = new Map()
+  }
   const result = await listTasks(api, { all: showInactive.value, page })
   loading.value = false
   if (!result.ok) {
@@ -53,10 +63,20 @@ function setInactive(value: boolean): void {
 }
 onMounted(() => void load(true))
 
+// The task next to the list, and what its page has read or saved.
+const { layout } = useBreakpoint()
+const chosen = computed(() => (route.name === 'portal-task' ? String(route.params.task) : undefined))
+const read = ref(new Map<string, PortalTask>())
+watch(readTask, (now) => {
+  if (now?.domain === domain.value) read.value = new Map(read.value).set(now.task.id, now.task)
+})
+const listed = computed(() => withRead(tasks.value, read.value, chosen.value))
+const { root, onScroll } = useChosenInView(() => chosen.value, () => listed.value.length)
+
 const groups = computed(() => {
   const needle = search.value.trim().toLowerCase()
   const byProject = new Map<string, PortalTask[]>()
-  for (const t of tasks.value) {
+  for (const t of listed.value) {
     if (needle && !`${t.id} ${t.name}`.toLowerCase().includes(needle)) continue
     byProject.set(t.project, [...(byProject.get(t.project) ?? []), t])
   }
@@ -64,20 +84,36 @@ const groups = computed(() => {
 })
 
 function open(task: PortalTask): void {
-  void router.push(`/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(task.id)}`)
+  if (task.id === chosen.value) return
+  const page = `${base.value}/tasks/${encodeURIComponent(task.id)}`
+  // Next to the list another task replaces the one before, so that "Back" doesn't lead through all that were looked at.
+  void (layout.value === 'split' ? router.replace(page) : router.push(page))
+}
+
+function back(): void {
+  const home = siteHome(domain.value)
+  if (layout.value !== 'split') return void leave(router, home)
+  // Opened from the schedule: back to the night it was in. Or from the last observations.
+  const night = chosen.value === undefined ? undefined : route.query.schedule
+  const below = chosen.value === undefined ? undefined : `${base.value}/`
+  const last = () => (night === undefined ? leave(router, home, below) : goUp(router, `${base.value}/schedule${isDate(night) ? `?night=${night}` : ''}`))
+  void leavePage(() => leaveSplit(router, base.value, last, `${base.value}/tasks/`))
 }
 </script>
 
 <template>
   <div
-    class="vh-100 overflow-auto text-light p-3"
+    ref="root"
+    class="screen vh-100 overflow-auto text-light p-3"
     style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important; padding-bottom: calc(1rem + env(safe-area-inset-bottom) + var(--site-nav, 0px)) !important"
+    @wheel.passive="onScroll"
+    @touchmove.passive="onScroll"
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="leave(router, siteHome(domain))" />
+        <BackButton @click="back" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Tasks · {{ siteName }}</h1>
-        <RouterLink :to="`/portal/${encodeURIComponent(domain)}/tasks/new`" class="btn btn-outline-primary btn-sm text-nowrap" style="min-height: 36px" data-testid="portal-new-task">
+        <RouterLink :to="`${base}/tasks/new`" :replace="layout === 'split'" class="btn btn-outline-primary btn-sm text-nowrap" style="min-height: 36px" data-testid="portal-new-task">
           <i class="bi bi-plus-lg me-1"></i>New
         </RouterLink>
         <button
@@ -125,6 +161,8 @@ function open(task: PortalTask): void {
             class="pyobs-card mb-2 d-flex align-items-center gap-2"
             style="min-height: 56px; cursor: pointer"
             role="button"
+            data-entry
+            :aria-current="task.id === chosen ? 'page' : undefined"
             :data-testid="`portal-task-${task.id}`"
             @click="open(task)"
           >

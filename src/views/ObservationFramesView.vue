@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import FrameRow from '@/components/portal/FrameRow.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { useSites } from '@/composables/useSites'
@@ -13,7 +14,7 @@ import { formatUtc, stateLabel, stateTone, type Observation } from '@/features/p
 import { lengthText } from '@/features/portal/timeline'
 
 // The frames of one observation in the archive. The observation comes from the portal, its frames are found by number, time
-// and site. Read-only.
+// and site. Read-only. In wide windows next to the list, which has the way back then (SiteSplit.vue).
 const route = useRoute()
 const router = useRouter()
 const domain = String(route.params.domain)
@@ -21,6 +22,7 @@ const id = Number(route.params.id)
 const base = `/portal/${encodeURIComponent(domain)}`
 const siteName = computed(() => useSites().getSite(domain).site?.name ?? domain)
 const { getArchive } = useArchive(domain)
+const { layout } = useBreakpoint()
 
 const obs = ref<Observation | null>(null)
 const name = ref('')
@@ -106,7 +108,7 @@ function leave(): void {
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="leave" />
+        <BackButton v-if="layout !== 'split'" @click="leave" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Frames · {{ title }}</h1>
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
       </div>

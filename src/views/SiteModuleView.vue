@@ -7,6 +7,7 @@ import ProcessControls from '@/components/admin/ProcessControls.vue'
 import ProcessLogs from '@/components/admin/ProcessLogs.vue'
 import ConnectCard from '@/components/modules/ConnectCard.vue'
 import ModuleWidgets from '@/components/modules/ModuleWidgets.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useXmpp } from '@/composables/useXmpp'
@@ -14,6 +15,7 @@ import { formatUptime } from '@/features/admin/format'
 import { logsPath, modulesPath, reservationsPath } from '@/features/hub/siteNav'
 import { SEEN_AFTER_CONNECT_S, SEEN_AFTER_START_S } from '@/features/modules/mergeModules'
 import { modulePage } from '@/features/modules/modulePage'
+import { useOpenModule } from '@/features/modules/openModule'
 import { useSiteModules } from '@/features/modules/useSiteModules'
 import { widgetsForModule } from '@/moduleWidgets'
 import { goUp } from '@/utils/navigateBack'
@@ -21,6 +23,7 @@ import { goUp } from '@/utils/navigateBack'
 // One module of a site: its controls, if it is on XMPP, and its process, if web-admin has it. Either works while the other is down.
 // Two kinds of "Stop" meet here: that of a roof halts the roof, that of its process leaves it without control. So the process has a
 // section of its own that is folded up while there is something to operate, and its buttons say what they are for.
+// Next to the list (`split`) it leaves to the list what that has too: "Back", the choice of a module, connecting and signing in.
 const route = useRoute()
 const router = useRouter()
 const domain = String(route.params.domain).toLowerCase()
@@ -28,25 +31,11 @@ const { modules, status } = useXmpp()
 const { admin, hasAdmin, notice, ageOf, here, connectedForS, hostsAway, merged } = useSiteModules(domain, { live: false })
 const siteName = computed(() => useSiteList().findSite(domain)?.label || useSites().getSite(domain).site?.name || domain)
 
+const { layout } = useBreakpoint()
+const split = computed(() => layout.value === 'split')
+
 const param = (name: string): string => String(route.params[name] ?? '')
-const host = computed(() => param('host'))
-const user = computed(() => param('user').toLowerCase())
-// The account of the process in the address, once known: when the admin login ends, the controls must stay.
-const known = ref<{ process: string; user: string } | null>(null)
-const address = computed(() => (host.value ? `${host.value}/${param('module')}` : ''))
-const item = computed(() => {
-  const byProcess = host.value ? merged.value.find((m) => m.process?.host === host.value && m.process.name === param('module')) : undefined
-  const account = host.value ? (known.value?.process === address.value ? known.value.user : '') : user.value
-  return byProcess ?? (account ? merged.value.find((m) => m.user === account) : undefined) ?? null
-})
-watch(
-  item,
-  (m) => {
-    if (host.value && m?.process && m.user) known.value = { process: address.value, user: m.user }
-  },
-  { immediate: true },
-)
-const title = computed(() => item.value?.name ?? (host.value ? param('module') : param('user')))
+const { host, item, name: title } = useOpenModule(merged)
 
 // ── The menu in the title: all modules of the list
 const choices = computed(() => [...merged.value].sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key)))
@@ -97,11 +86,13 @@ watch(hasWidgets, (now, before) => (hadControls = now || (before ?? false)), { i
 // Open when there is nothing to operate, or the process needs it. It never folds up by itself: the controls may come back while
 // somebody reads the logs.
 const open = ref(false)
+const screen = ref<HTMLElement | null>(null)
 const settled = computed(() => !here.value || online.value !== null || !waiting.value)
 watch(
   () => [item.value?.key, process.value !== null && (!alive.value || (settled.value && !hasWidgets.value))] as const,
   ([key, needed], before) => {
     if (before && key !== before[0] && before[0] !== undefined) {
+      if (screen.value) screen.value.scrollTop = 0
       open.value = false
       lost.value = false
     }
@@ -119,14 +110,14 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <div class="screen text-light">
+  <div ref="screen" class="screen text-light">
     <div class="mx-auto" style="max-width: 800px">
       <header class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))" />
-        <select v-if="item" class="form-select bg-dark border-secondary text-light target" aria-label="Module" :value="item.key" @change="choose">
+        <BackButton v-if="!split" @click="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))" />
+        <select v-if="item && !split" class="form-select bg-dark border-secondary text-light target" aria-label="Module" :value="item.key" @change="choose">
           <option v-for="m in choices" :key="m.key" :value="m.key">{{ m.name }}{{ twice(m.name) && m.process ? ` (${m.process.hostLabel})` : '' }}</option>
         </select>
-        <h1 v-else class="h6 mb-0 flex-grow-1 text-truncate">{{ title }}</h1>
+        <component :is="split ? 'h2' : 'h1'" v-else class="h6 mb-0 flex-grow-1 text-truncate title-line" data-testid="module-title">{{ title }}</component>
       </header>
 
       <section aria-label="Controls" data-testid="module-controls" class="mb-3">
@@ -134,6 +125,7 @@ const summary = computed(() => {
           The connection was lost. A command sent just before may still have been carried out.
         </p>
         <ModuleWidgets v-if="online && hasWidgets" :key="online.jid" :module="online" :tab="param('tab')" @select="selectTab" />
+        <p v-else-if="!here && split" class="small text-muted mb-0">Not connected, so there are no controls.</p>
         <ConnectCard v-else-if="!here" :domain="domain" text="Connect to see what the module does, and to control it." />
         <p v-else class="small text-muted mb-0">{{ noControls }}</p>
       </section>
@@ -154,7 +146,7 @@ const summary = computed(() => {
           </p>
           <template v-else-if="notice === 'signIn'">
             <p class="small text-muted mb-2">Sign in to see and control the process.</p>
-            <AccountSection :return-to="route.fullPath" />
+            <AccountSection v-if="!split" :return-to="route.fullPath" />
           </template>
           <p v-else-if="notice === 'forbidden'" class="small text-muted mb-2">Your account has no admin access at {{ siteName }}.</p>
           <p v-else-if="notice === 'down'" class="alert alert-warning py-2 small mb-2">Admin is not available at {{ siteName }} right now.</p>
@@ -191,6 +183,11 @@ const summary = computed(() => {
 }
 .target {
   min-height: 44px;
+}
+/* As high as the header of the list next to it. */
+h2.title-line {
+  padding-left: 0.5rem;
+  line-height: 44px;
 }
 select.target {
   max-width: 24rem;

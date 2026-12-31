@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
-import { useSiteList } from '@/composables/useSiteList'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import { fullJid, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { useRouter } from 'vue-router'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
 import AccountSection from '@/components/AccountSection.vue'
+import LoginNameInput from '@/components/LoginNameInput.vue'
 
 // "Sites", the offline-usable app start screen: the saved sites (addable without ever connecting),
 // each with its XMPP logins underneath (a site needs none), each login showing whether a password is
@@ -17,6 +19,7 @@ import AccountSection from '@/components/AccountSection.vue'
 
 const emit = defineEmits<{ connect: [jid: string]; edit: [jid: string]; 'edit-site': [domain: string] }>()
 
+const { layout } = useBreakpoint()
 const { sites, logins, loginsOf, addSite, addLogin } = useSiteList()
 const { getPassword, setPassword } = useCredentialStore()
 const { getSite, refreshSite, ensureSite } = useSites()
@@ -53,12 +56,14 @@ function siteName(domain: string, label?: string): string {
 }
 
 const showAddSheet = ref(false)
-// A domain adds a site, a JID adds the login and its site.
-const newEntry = ref('')
+// A domain adds a site, a JID adds the login and its site. For a site of the list (`addTo`) the username is enough.
+const typed = ref('')
+const addTo = ref('')
+const newEntry = computed(() => fullJid(typed.value, addTo.value))
 const newLabel = ref('')
 const newPassword = ref('')
 
-const isJid = computed(() => newEntry.value.includes('@'))
+const isJid = computed(() => addTo.value !== '' || newEntry.value.includes('@'))
 function domainOfEntry(entry: string): string {
   const e = entry.trim()
   return (e.includes('@') ? (Strophe.getDomainFromJid(e) ?? '') : e).toLowerCase()
@@ -70,15 +75,16 @@ function loadNewSite() {
   void refreshSite(domainOfEntry(newEntry.value))
 }
 
-function openAddSheet(prefill = '') {
-  newEntry.value = prefill
+function openAddSheet(site = '') {
+  addTo.value = site
+  typed.value = ''
   newLabel.value = ''
   newPassword.value = ''
   showAddSheet.value = true
 }
 
 async function confirmAdd() {
-  const entry = newEntry.value.trim()
+  const entry = newEntry.value
   const domain = domainOfEntry(entry)
   if (!entry || !domain) return
   await ensureSite(domain)
@@ -179,7 +185,7 @@ async function confirmAdd() {
         type="button"
         class="btn btn-link btn-sm text-muted w-100 text-start"
         style="min-height:44px; padding-left:16px; font-size:0.8rem; border-top:1px solid #2d3035; border-radius:0"
-        @click="openAddSheet('@' + site.domain)"
+        @click="openAddSheet(site.domain)"
       >
         <i class="bi bi-plus-lg me-1"></i>Add XMPP login
       </button>
@@ -190,8 +196,14 @@ async function confirmAdd() {
     </p>
 
     <!-- Kept as a fallback next to the list itself (not just the FAB) since
-         a plain link is easier to find without touch-target guessing. -->
-    <button type="button" class="btn btn-link btn-sm text-muted p-0" style="font-size:0.8rem" @click="openAddSheet()">
+         a plain link is easier to find without touch-target guessing. In wide
+         windows it is the only one: the corner is too far from the list. -->
+    <button
+      type="button"
+      :class="layout === 'phone' ? 'btn btn-link btn-sm text-muted p-0' : 'btn btn-outline-primary'"
+      :style="layout === 'phone' ? 'font-size:0.8rem' : 'min-height:44px'"
+      @click="openAddSheet()"
+    >
       <i class="bi bi-plus-lg me-1"></i>Add a site
     </button>
 
@@ -200,6 +212,7 @@ async function confirmAdd() {
     <AccountSection class="mt-4 mb-5" />
 
     <button
+      v-if="layout === 'phone'"
       type="button"
       class="d-flex align-items-center justify-content-center"
       style="position:fixed; right:20px; bottom:max(28px, env(safe-area-inset-bottom)); width:56px; height:56px; border-radius:28px; background:#0d6efd; color:#fff; border:none; box-shadow:0 6px 16px rgba(0,0,0,0.35)"
@@ -218,22 +231,16 @@ async function confirmAdd() {
       <div class="w-100 p-4" style="background:#1a1d21; padding-bottom:calc(1.5rem + env(safe-area-inset-bottom)); border:1px solid #2d3035; border-top-left-radius:20px; border-top-right-radius:20px">
         <div class="mx-auto mb-3" style="width:36px; height:4px; border-radius:2px; background:#495057"></div>
         <div class="text-light fw-semibold text-center mb-3" style="font-size:1.05rem">{{ isJid ? 'New XMPP login' : 'New site' }}</div>
-        <label class="form-label text-muted" style="font-size:0.78rem">Domain or XMPP JID</label>
-        <input
-          v-model="newEntry"
-          type="text"
-          class="form-control bg-dark border-secondary text-light mb-2"
-          placeholder="monet.example.com or user@monet.example.com"
-          autocapitalize="none"
-          autocorrect="off"
-          @change="loadNewSite"
-        />
+        <label class="form-label text-muted" for="newEntry" style="font-size:0.78rem">{{ addTo ? 'Username, or full JID' : 'Domain or XMPP JID' }}</label>
+        <div class="mb-2">
+          <LoginNameInput id="newEntry" v-model="typed" :site="addTo" :placeholder="addTo ? 'username' : 'monet.example.com or user@monet.example.com'" @change="loadNewSite" />
+        </div>
         <p v-if="newSiteFile" class="text-info mb-2" style="font-size:0.72rem">
           <i class="bi bi-check-circle me-1"></i>
           Found {{ newSiteFile.name || 'site information' }}
           <span v-if="newSiteFile.services.length">({{ newSiteFile.services.map((s) => s.type).join(', ') }})</span>
         </p>
-        <p v-else-if="newEntry.trim()" class="text-muted mb-2" style="font-size:0.72rem">
+        <p v-else-if="newEntry" class="text-muted mb-2" style="font-size:0.72rem">
           No site information yet. A site without it still works for XMPP.
         </p>
         <label class="form-label text-muted" style="font-size:0.78rem">Label <span class="text-secondary">(optional)</span></label>
@@ -261,7 +268,7 @@ async function confirmAdd() {
           <i class="bi bi-info-circle me-1"></i>
           Server and VFS settings can be added after via ⋯. Remembering passwords needs the native app.
         </p>
-        <button type="button" class="btn btn-primary w-100 mb-2" :disabled="!newEntry.trim()" @click="confirmAdd">Add</button>
+        <button type="button" class="btn btn-primary w-100 mb-2" :disabled="!newEntry" @click="confirmAdd">Add</button>
         <button type="button" class="btn btn-link w-100 text-muted" @click="showAddSheet = false">Cancel</button>
       </div>
     </div>

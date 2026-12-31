@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { liveText } from '@/composables/useModuleStates'
 import type { Group, MergedModule } from '@/features/modules/mergeModules'
 import { modulePage } from '@/features/modules/modulePage'
@@ -13,6 +14,8 @@ const props = defineProps<{
   live: boolean
   // The site has more than one host.
   hosts: boolean
+  // The key of the module that is open next to the list.
+  chosen?: string
 }>()
 const router = useRouter()
 
@@ -46,11 +49,35 @@ function dot(m: MergedModule): string {
   return { attention: '#dc3545', busy: '#ffca6a', idle: '#198754' }[m.group]
 }
 
-const open = (m: MergedModule): void => void router.push(modulePage(props.domain, m))
+// Next to the list another module replaces the one before, so that "Back" doesn't lead through all that were looked at.
+const { layout } = useBreakpoint()
+function open(m: MergedModule): void {
+  if (m.key === props.chosen) return
+  const page = modulePage(props.domain, m)
+  void (layout.value === 'split' ? router.replace(page) : router.push(page))
+}
+
+// The open module stays in view while the list grows, since the hosts answer one after the other. Not any more once somebody scrolls.
+const root = ref<HTMLElement | null>(null)
+let scrolled = false
+function onScroll(): void {
+  scrolled = true
+}
+watch(
+  () => [props.chosen, props.modules.length, props.hosts] as const,
+  async ([key], before) => {
+    if (key !== before?.[0]) scrolled = false
+    if (!key || scrolled) return
+    if (key !== before?.[0] && props.modules.find((m) => m.key === key)?.group === 'deactivated') unfolded.value = true
+    await nextTick()
+    root.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-  <div class="d-flex flex-column gap-3">
+  <div ref="root" class="d-flex flex-column gap-3" @wheel.passive="onScroll" @touchmove.passive="onScroll">
     <section v-for="g in groups" :key="g.group" :data-testid="`modules-${g.group}`">
       <h2 class="title" :class="g.group">
         <button v-if="g.group === 'deactivated'" type="button" class="fold" :aria-expanded="unfolded" @click="unfolded = !unfolded">
@@ -59,7 +86,15 @@ const open = (m: MergedModule): void => void router.push(modulePage(props.domain
         <template v-else>{{ g.title }}<span v-if="g.group === 'attention'" class="count">{{ g.rows.length }}</span></template>
       </h2>
       <div v-if="g.group !== 'deactivated' || unfolded" class="list" :class="g.group">
-        <button v-for="m in g.rows" :key="m.key" type="button" class="line" :class="{ stale: m.stale }" @click="open(m)">
+        <button
+          v-for="m in g.rows"
+          :key="m.key"
+          type="button"
+          class="line"
+          :class="{ stale: m.stale }"
+          :aria-current="m.key === chosen ? 'page' : undefined"
+          @click="open(m)"
+        >
           <span class="status-dot flex-shrink-0" :style="{ background: dot(m) }"></span>
           <span class="names">
             <span class="d-block text-truncate">{{ m.name }}</span>
@@ -124,6 +159,8 @@ const open = (m: MergedModule): void => void router.push(modulePage(props.domain
   gap: 0.6rem;
   width: 100%;
   min-height: 52px;
+  /* Scrolled to, it isn't below the bars of the system. */
+  scroll-margin: calc(0.5rem + env(safe-area-inset-top)) 0 calc(0.5rem + env(safe-area-inset-bottom));
   padding: 0.35rem 1rem;
   border: 0;
   background: none;
@@ -132,6 +169,10 @@ const open = (m: MergedModule): void => void router.push(modulePage(props.domain
 }
 .line + .line {
   border-top: 1px solid #2d3035;
+}
+.line[aria-current] {
+  background-color: #0d6efd30;
+  box-shadow: inset 3px 0 #6ea8fe;
 }
 .line.stale {
   opacity: 0.5;

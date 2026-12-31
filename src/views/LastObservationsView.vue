@@ -3,16 +3,19 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import { useChosenInView } from '@/composables/useChosenInView'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { useSites } from '@/composables/useSites'
 import { fetchTask, lastObservations, LAST_DAYS, type TaskError } from '@/features/portal/api'
 import { formatUtc, mayHaveFrames, stateLabel, stateTone, type Observation } from '@/features/portal/observations'
 import { lengthText } from '@/features/portal/timeline'
-import { leave } from '@/utils/navigateBack'
+import { leave, leaveSplit } from '@/utils/navigateBack'
 import { siteHome } from '@/features/hub/siteNav'
 
 // What the telescope of a site observed last. A tap leads to the frames, or to the task if the site has no archive.
+// In wide windows the frames are next to it (SiteSplit.vue).
 const COUNT = 10
 const route = useRoute()
 const router = useRouter()
@@ -48,13 +51,27 @@ async function load(): Promise<void> {
 onMounted(() => void load())
 
 const nameOf = (o: Observation): string => names.value.get(o.task) ?? (o.task || `Observation ${o.id}`)
+const framesHere = (o: Observation): boolean => hasArchive.value && mayHaveFrames(o)
 const target = (o: Observation): string | null =>
-  hasArchive.value && mayHaveFrames(o) ? `${base}/observations/${o.id}/frames` : o.task ? `${base}/tasks/${encodeURIComponent(o.task)}` : null
-const goBack = (): void => leave(router, siteHome(domain))
+  framesHere(o) ? `${base}/observations/${o.id}/frames` : o.task ? `${base}/tasks/${encodeURIComponent(o.task)}` : null
+
+// The observation whose frames are next to the list.
+const { layout } = useBreakpoint()
+const split = computed(() => layout.value === 'split')
+const chosen = computed(() => (route.name === 'observation-frames' ? String(route.params.id) : undefined))
+const { root, onScroll } = useChosenInView(() => chosen.value, () => list.value?.length ?? 0)
+
+function goBack(): void {
+  const home = siteHome(domain)
+  if (!split.value) return void leave(router, home)
+  // The frames may have been opened from a task or the schedule.
+  const below = chosen.value === undefined ? undefined : `${base}/`
+  void leaveSplit(router, `${base}/observations`, () => leave(router, home, below))
+}
 </script>
 
 <template>
-  <div class="screen text-light">
+  <div ref="root" class="screen text-light" @wheel.passive="onScroll" @touchmove.passive="onScroll">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
         <BackButton @click="goBack" />
@@ -67,13 +84,16 @@ const goBack = (): void => leave(router, siteHome(domain))
       <p v-else-if="loading && !list" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
       <p v-else-if="list?.length === 0" class="text-muted small" data-testid="last-empty">Nothing was observed in the last {{ LAST_DAYS[LAST_DAYS.length - 1] }} days.</p>
 
-      <div v-if="list?.length" class="pyobs-card py-0">
+      <div v-if="list?.length" class="pyobs-card py-0 overflow-hidden">
         <component
           :is="target(o) ? 'RouterLink' : 'div'"
           v-for="(o, i) in list"
           :key="o.id"
           :to="target(o) ?? undefined"
-          class="d-flex align-items-center gap-2 py-2 text-reset text-decoration-none"
+          :replace="target(o) ? split && framesHere(o) : undefined"
+          data-entry
+          :aria-current="String(o.id) === chosen ? 'page' : undefined"
+          class="entry d-flex align-items-center gap-2 py-2 text-reset text-decoration-none"
           :class="{ 'border-top': i > 0 }"
           style="min-height: 56px"
           data-testid="last-observation"
@@ -107,6 +127,12 @@ const goBack = (): void => leave(router, siteHome(domain))
   width: 44px;
   height: 44px;
   padding: 0;
+}
+/* Up to the edges of the card. */
+.entry[aria-current] {
+  margin: 0 -0.75rem;
+  padding-right: 0.75rem;
+  padding-left: 0.75rem;
 }
 .border-top {
   border-color: #2d3035 !important;

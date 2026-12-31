@@ -76,6 +76,21 @@ test('a site can be added by domain, without any XMPP login', async ({ page }) =
   // No login yet: the site offers to add one, and there is nothing to sign in with.
   await expect(site.getByRole('button', { name: 'Add XMPP login' })).toBeVisible()
   await expect(site.getByTitle('Edit XMPP login')).toHaveCount(0)
+
+  // The username is enough there.
+  await site.getByRole('button', { name: 'Add XMPP login' }).click()
+  await expect(page.getByText('New XMPP login')).toBeVisible()
+  await expect(page.getByTestId('login-domain')).toHaveText('@site.example')
+  const add = page.getByRole('button', { name: 'Add', exact: true })
+  await expect(add).toBeDisabled()
+  await page.getByLabel('Username, or full JID').fill('someone')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/add-login.png` })
+  await add.click()
+  await expect(site).toContainText('someone@site.example')
+  // Not the next time, for a new site.
+  await page.getByRole('button', { name: 'Add a site' }).first().click()
+  await expect(page.getByTestId('login-domain')).toHaveCount(0)
+  await expect(entry).toHaveValue('')
 })
 
 test('removing a site takes its XMPP login with it', async ({ page }) => {

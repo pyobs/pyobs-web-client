@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import SchemaForm from '@/components/portal/SchemaForm.vue'
 import type { PortalObject } from '@/features/portal/api'
@@ -38,7 +38,7 @@ const props = defineProps<{
   bounds?: Bounds
   unknownMessage?: string
 }>()
-const emit = defineEmits<{ save: [entries: PortalObject[]]; draft: [entries: PortalObject[]] }>()
+const emit = defineEmits<{ save: [entries: PortalObject[]]; draft: [entries: PortalObject[]]; unsaved: [unsaved: boolean] }>()
 
 // What the forms make of the stored list is the baseline: a default the form fills in is not a change.
 const baseline = computed(() => normalizeList(props.entries, props.schemas, props.prefix))
@@ -68,6 +68,11 @@ const picked = ref('')
 const choice = computed(() => (free.value.includes(picked.value) ? picked.value : (free.value[0] ?? '')))
 
 watch(draft, () => props.live && emit('draft', cloneJson(draft.value)), { deep: true, immediate: true })
+
+// Whether something was changed that would be lost, for the page. The required entries added at the start are not the user's.
+const unsaved = computed(() => !sameList(startList(), draft.value))
+watch(unsaved, (is) => emit('unsaved', is), { immediate: true })
+onBeforeUnmount(() => emit('unsaved', false))
 
 const confirming = ref(false)
 // Anything typed after "Save" means the list was not what will be sent.

@@ -192,4 +192,16 @@ describe('TaskScriptForm', () => {
     await click(q('[data-testid="s-save"]'))
     expect(q('[data-testid="portal-confirm"]').textContent).toContain('This task is active')
   })
+
+  it('says whether something would be lost, YAML with a mistake in it too, and no longer when it is gone', async () => {
+    const unsaved: boolean[] = []
+    const { q } = mount({ class: 'my.own.Script' }, undefined, { onUnsaved: (is: boolean) => unsaved.push(is) })
+    await later()
+    expect(unsaved).toEqual([false])
+    await type(q('textarea') as HTMLTextAreaElement, 'class: [')
+    expect(unsaved).toEqual([false, true])
+    app!.unmount()
+    app = null
+    expect(unsaved.at(-1)).toBe(false)
+  })
 })

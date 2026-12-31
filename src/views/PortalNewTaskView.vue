@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
+import DiscardChanges from '@/components/DiscardChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
 import SkyImage from '@/components/portal/SkyImage.vue'
 import SunImage from '@/components/portal/SunImage.vue'
@@ -12,6 +13,7 @@ import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { createTask, fetchMe, fetchProjects, fetchTask, type PortalObject, type TaskError } from '@/features/portal/api'
 import {
   blankNewTask,
@@ -27,6 +29,7 @@ import { validateScript, type Validation } from '@/features/portal/script'
 import { shortClass } from '@/features/portal/targetForm'
 import { solarOffsetOf } from '@/features/portal/solar'
 import { positionOf } from '@/features/portal/visibility'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { CODE_MAX, NAME_MAX } from '@/features/portal/taskForm'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
 import { goUp } from '@/utils/navigateBack'
@@ -36,6 +39,7 @@ import { goUp } from '@/utils/navigateBack'
 const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
+const { layout } = useBreakpoint()
 
 const data = usePortalEditorData()
 const { schemas, pickerSchemas, constraintSchemas, meritSchemas, scriptTree, moduleRefs, restrictions, restrictionsAsked, constraintLimits, meritLimits } = data
@@ -49,6 +53,13 @@ const constraints = ref<PortalObject[]>([])
 const merits = ref<PortalObject[]>([])
 const target = ref<PortalObject | null | undefined>(null)
 const script = ref<Record<string, unknown> | undefined>(undefined)
+
+// The form before anything was typed, with the project if there is only one. The parts below it say themselves whether they have changes.
+const untouched = ref(JSON.stringify(draft.value))
+const sections = reactive({ target: false, constraints: false, merits: false, script: false })
+const { asking, answer, leaveFreely } = useUnsavedChanges(
+  () => error.value === null && (JSON.stringify(draft.value) !== untouched.value || Object.values(sections).some(Boolean)),
+)
 
 async function load(): Promise<void> {
   loading.value = true
@@ -67,6 +78,7 @@ async function load(): Promise<void> {
   // Without an answer about the user every project is offered and the portal judges.
   projects.value = me.ok ? writableProjects(list.value, me.value) : list.value
   if (projects.value.length === 1) draft.value.project = projects.value[0]!.code
+  untouched.value = JSON.stringify(draft.value)
   error.value = null
 }
 onMounted(() => void load())
@@ -114,8 +126,11 @@ const busy = ref(false)
 const notice = ref<{ tone: 'warning' | 'danger'; text: string } | null>(null)
 const FIELDS = ['id', 'name', 'project', 'priority', 'duration']
 
-// Replaces the form: "Back" from the new task must not lead to it.
-const open = (id: string) => router.replace({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } })
+// Replaces the form: "Back" from the new task must not lead to it. Not if the form was left before the answer came.
+let gone = false
+onUnmounted(() => (gone = true))
+const open = async (id: string) =>
+  gone ? undefined : leaveFreely(() => router.replace({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } }))
 
 async function create(): Promise<void> {
   const sent = body.value
@@ -155,10 +170,10 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
 </script>
 
 <template>
-  <div class="vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
+  <div class="screen vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
+        <BackButton v-if="layout !== 'split'" @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">New task</h1>
       </div>
 
@@ -226,6 +241,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           :required="!!restrictions"
           live
           @draft="target = $event"
+          @unsaved="sections.target = $event"
         />
         <SkyImage v-if="position" :ra="position.ra" :dec="position.dec" testid="new-sky" />
         <SunImage v-if="sun" :offset="sun" testid="new-sun" />
@@ -249,6 +265,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           testid="new-constraints"
           @draft="constraints = $event"
+          @unsaved="sections.constraints = $event"
         />
         <TypedListForm
           v-if="meritSchemas && restrictionsAsked"
@@ -261,6 +278,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           testid="new-merits"
           @draft="merits = $event"
+          @unsaved="sections.merits = $event"
         />
         <TaskScriptForm
           v-if="scriptTree"
@@ -271,6 +289,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           testid="new-script"
           @draft="script = $event"
+          @unsaved="sections.script = $event"
           @edit="estimateFor"
         />
         <MeritPlot
@@ -293,5 +312,6 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
         </div>
       </template>
     </div>
+    <DiscardChanges v-if="asking !== null" :text="asking" @answer="answer" />
   </div>
 </template>

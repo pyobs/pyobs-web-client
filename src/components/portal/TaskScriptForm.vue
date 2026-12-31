@@ -46,7 +46,7 @@ const props = withDefaults(
   { debounceMs: 400 },
 )
 // `edit`: the script was changed (after the debounce), for what depends on it (the estimated duration).
-const emit = defineEmits<{ save: [script: Record<string, unknown>]; edit: [script: Record<string, unknown>]; draft: [script: Record<string, unknown> | undefined] }>()
+const emit = defineEmits<{ save: [script: Record<string, unknown>]; edit: [script: Record<string, unknown>]; draft: [script: Record<string, unknown> | undefined]; unsaved: [unsaved: boolean] }>()
 
 const env = computed<ScriptEnvironment>(() => ({ tree: props.tree, moduleRefs: props.moduleRefs }))
 const leaves = computed(() => scriptLeaves(props.tree))
@@ -201,6 +201,11 @@ watch(
   (text) => emit('draft', text ? (JSON.parse(text) as Record<string, unknown>) : undefined),
   { immediate: true },
 )
+// Whether something was changed that would be lost, for the page. YAML with a mistake in it isn't in the draft yet.
+const unsaved = computed(() => dirty.value || !!rawError.value)
+watch(unsaved, (is) => emit('unsaved', is), { immediate: true })
+onBeforeUnmount(() => emit('unsaved', false))
+
 const confirming = ref(false)
 watch(draft, () => (confirming.value = false), { deep: true })
 

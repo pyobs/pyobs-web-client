@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import type { PortalObject } from '@/features/portal/api'
 import {
@@ -19,13 +19,14 @@ import {
 // `isNew`: the target is a blank one of another class, every field has to be filled in and all of them are sent.
 const props = defineProps<{ target: PortalObject; fields: TargetField[]; busy?: boolean; active?: boolean; isNew?: boolean; was?: string; live?: boolean }>()
 // `live`: no Save; the target goes out as `draft` once it is filled in (undefined before).
-const emit = defineEmits<{ save: [target: PortalObject]; draft: [target: PortalObject | undefined] }>()
+const emit = defineEmits<{ save: [target: PortalObject]; draft: [target: PortalObject | undefined]; unsaved: [unsaved: boolean] }>()
 
 const draft = ref<TargetDraft>(targetDraftOf(props.target, props.fields))
-// A new target (after a save or a reload) replaces what was typed.
+// A new target from the portal replaces what was typed, but only when its content differs: a save of another part of the task gives a
+// new task object with the target unchanged, and what was typed here must stay.
 watch(
-  () => props.target,
-  (target) => (draft.value = targetDraftOf(target, props.fields)),
+  () => JSON.stringify(props.target),
+  () => (draft.value = targetDraftOf(props.target, props.fields)),
 )
 
 const errors = computed(() => targetErrors(props.target.class, props.fields, draft.value))
@@ -44,6 +45,11 @@ watch(
   (text) => emit('draft', text ? (JSON.parse(text) as PortalObject) : undefined),
   { immediate: true },
 )
+
+// Whether something was typed that would be lost, for the page.
+const unsaved = computed(() => JSON.stringify(draft.value) !== JSON.stringify(targetDraftOf(props.target, props.fields)))
+watch(unsaved, (is) => emit('unsaved', is), { immediate: true })
+onBeforeUnmount(() => emit('unsaved', false))
 
 const confirming = ref(false)
 // Anything typed (or a new target) after "Save target" means the list was not what will be sent.

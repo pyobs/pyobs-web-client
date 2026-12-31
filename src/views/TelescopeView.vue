@@ -201,14 +201,32 @@ function permitted(method: string): boolean {
 
 type MotionAction = 'init' | 'park' | 'stop_motion'
 
-const motionRunning = ref<Record<string, MotionAction>>({}) // jid -> action in flight
+// jid -> Init or Park, which a telescope may only answer when it has stopped moving. So Stop doesn't wait for them.
+const motionRunning = ref<Record<string, 'init' | 'park'>>({})
+const stopping = ref<Record<string, number>>({}) // jid -> Stop commands in flight
 const motionErrors = ref<Record<string, string>>({}) // jid -> last error, if any
+
+async function move(mod: DeepReadonly<PyobsModule>, action: 'init' | 'park') {
+  if (!confirmArm.confirm(action)) return
+  motionRunning.value = { ...motionRunning.value, [mod.jid]: action }
+  await runMotion(mod, action)
+  const next = { ...motionRunning.value }
+  delete next[mod.jid]
+  motionRunning.value = next
+}
+
+async function stop(mod: DeepReadonly<PyobsModule>) {
+  confirmArm.disarm()
+  const count = (by: number) => (stopping.value = { ...stopping.value, [mod.jid]: (stopping.value[mod.jid] ?? 0) + by })
+  count(1)
+  await runMotion(mod, 'stop_motion')
+  count(-1)
+}
 
 async function runMotion(mod: DeepReadonly<PyobsModule>, action: MotionAction) {
   const schema = mod.interfaces['IMotion']?.commands[action] as CommandSchema | undefined
   if (!schema) return
 
-  motionRunning.value = { ...motionRunning.value, [mod.jid]: action }
   motionErrors.value = { ...motionErrors.value, [mod.jid]: '' }
   try {
     const result = await executeMethod(mod.fullJid, action, schema.params.map(() => null), schema)
@@ -220,10 +238,6 @@ async function runMotion(mod: DeepReadonly<PyobsModule>, action: MotionAction) {
     }
   } catch (e) {
     motionErrors.value = { ...motionErrors.value, [mod.jid]: String(e) }
-  } finally {
-    const next = { ...motionRunning.value }
-    delete next[mod.jid]
-    motionRunning.value = next
   }
 }
 
@@ -474,7 +488,7 @@ const trackBodySchema = computed(
         :class="confirmArm.isArmed('init') ? 'btn-warning' : 'btn-outline-secondary'"
         :disabled="!!motionRunning[currentModule.jid] || !permitted('init')"
         :title="permitted('init') ? undefined : NOT_PERMITTED_TITLE"
-        @click="confirmArm.confirm('init') && runMotion(currentModule, 'init')"
+        @click="move(currentModule, 'init')"
       >
         <span v-if="motionRunning[currentModule.jid] === 'init'" class="spinner-border spinner-border-sm me-1" role="status"></span>
         {{ confirmArm.isArmed('init') ? 'Confirm Init?' : 'Init' }}
@@ -485,7 +499,7 @@ const trackBodySchema = computed(
         :class="confirmArm.isArmed('park') ? 'btn-warning' : 'btn-outline-secondary'"
         :disabled="!!motionRunning[currentModule.jid] || !permitted('park')"
         :title="permitted('park') ? undefined : NOT_PERMITTED_TITLE"
-        @click="confirmArm.confirm('park') && runMotion(currentModule, 'park')"
+        @click="move(currentModule, 'park')"
       >
         <span v-if="motionRunning[currentModule.jid] === 'park'" class="spinner-border spinner-border-sm me-1" role="status"></span>
         {{ confirmArm.isArmed('park') ? 'Confirm Park?' : 'Park' }}
@@ -493,11 +507,11 @@ const trackBodySchema = computed(
       <button
         type="button"
         class="btn btn-outline-danger btn-sm flex-fill"
-        :disabled="!!motionRunning[currentModule.jid] || !permitted('stop_motion')"
+        :disabled="!permitted('stop_motion')"
         :title="permitted('stop_motion') ? undefined : NOT_PERMITTED_TITLE"
-        @click="runMotion(currentModule, 'stop_motion')"
+        @click="stop(currentModule)"
       >
-        <span v-if="motionRunning[currentModule.jid] === 'stop_motion'" class="spinner-border spinner-border-sm me-1" role="status"></span>
+        <span v-if="stopping[currentModule.jid]" class="spinner-border spinner-border-sm me-1" role="status"></span>
         Stop
       </button>
     </div>

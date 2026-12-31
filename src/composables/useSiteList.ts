@@ -53,6 +53,12 @@ export function domainOf(jid: string): string {
   return ((jid ? Strophe.getDomainFromJid(jid) : null) ?? '').toLowerCase()
 }
 
+// What was typed as a login: on a known site the username is enough. With an "@" it is a full JID, which may be on another domain.
+export function fullJid(typed: string, site: string): string {
+  const name = typed.trim()
+  return name && site && !name.includes('@') ? `${name}@${site}` : name
+}
+
 function parseSite(value: unknown): Site | null {
   if (!isObject(value) || typeof value.domain !== 'string' || !value.domain) return null
   return {

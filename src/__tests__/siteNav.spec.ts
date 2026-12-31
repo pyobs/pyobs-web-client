@@ -41,34 +41,49 @@ describe('entries of the bar', () => {
 })
 
 describe('back', () => {
-  const router = { back: vi.fn(), replace: vi.fn() }
+  // The page is there as soon as it is asked for.
+  let arrived = () => {}
+  const router = {
+    go: vi.fn((_steps: number) => arrived()),
+    replace: vi.fn(),
+    afterEach: (then: () => void) => {
+      arrived = then
+      return () => {}
+    },
+  }
   const from = (back: unknown) => {
-    router.back.mockClear()
+    router.go.mockClear()
     router.replace.mockClear()
     window.history.replaceState({ back }, '')
     return router as unknown as Router
   }
-  const went = () => (router.back.mock.calls.length ? 'back' : router.replace.mock.calls[0]?.[0])
+  const went = () => (router.go.mock.calls[0]?.[0] === -1 ? 'back' : router.replace.mock.calls[0]?.[0])
   afterEach(() => window.history.replaceState(null, ''))
 
-  it('from a detail page: back in the history only if that is its page', () => {
-    goUp(from('/portal/a/schedule?night=2026-12-22'), '/portal/a/schedule')
+  it('from a detail page: back in the history only if that is its page', async () => {
+    await goUp(from('/portal/a/schedule?night=2026-12-22'), '/portal/a/schedule')
     expect(went()).toBe('back')
-    goUp(from('/portal/a/tasks/M31'), '/portal/a')
+    await goUp(from('/portal/a/tasks/M31'), '/portal/a')
     expect(went()).toBe('/portal/a')
-    goUp(from('/reservations/a'), '/xmpp/a', '/logs/a', '/reservations/a')
+    await goUp(from('/reservations/a'), '/xmpp/a', '/logs/a', '/reservations/a')
     expect(went()).toBe('back')
-    goUp(from(null), '/portal/a')
+    await goUp(from(null), '/portal/a')
     expect(went()).toBe('/portal/a')
   })
-  it('from a service: to the overview or the page outside, not to another service or the sign-in', () => {
+  it('from a service: to the overview or the page outside, not to another service or the sign-in', async () => {
     for (const back of ['/site/a', '/more', '/', '/hub']) {
-      leave(from(back), '/site/a')
+      await leave(from(back), '/site/a')
       expect(went(), back).toBe('back')
     }
     for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/xmpp/a', '/logs/a', '/reservations/a', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
-      leave(from(back), '/site/a')
+      await leave(from(back), '/site/a')
       expect(went(), String(back)).toBe('/site/a')
     }
+  })
+  it('from a detail next to its list: also to the page of the same service it was opened from', async () => {
+    await leave(from('/portal/a/schedule'), '/site/a', '/portal/a/')
+    expect(went()).toBe('back')
+    await leave(from('/portal/b/schedule'), '/site/a', '/portal/a/')
+    expect(went()).toBe('/site/a')
   })
 })

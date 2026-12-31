@@ -6,15 +6,17 @@ import AccountSection from '@/components/AccountSection.vue'
 import ModulesMenu from '@/components/hub/ModulesMenu.vue'
 import ConnectCard from '@/components/modules/ConnectCard.vue'
 import SiteModuleList from '@/components/modules/SiteModuleList.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useXmpp } from '@/composables/useXmpp'
-import { hasOverview, siteHome } from '@/features/hub/siteNav'
+import { hasOverview, logsPath, modulesPath, reservationsPath, siteHome } from '@/features/hub/siteNav'
+import { useOpenModule } from '@/features/modules/openModule'
 import { useSiteModules } from '@/features/modules/useSiteModules'
-import { goUp } from '@/utils/navigateBack'
+import { goUp, leaveSplit } from '@/utils/navigateBack'
 
 // The modules of a site: their processes from web-admin (Keycloak login), and what they do from XMPP. Either may be missing or down,
-// and neither waits for the other.
+// and neither waits for the other. In wide windows the open module is next to it (SiteSplit.vue).
 const route = useRoute()
 const router = useRouter()
 const domain = String(route.params.domain).toLowerCase()
@@ -31,6 +33,16 @@ onMounted(() => void refreshStale(domain).then(() => (looked.value = true)))
 // Without XMPP in the site file or a login there is nothing to connect to, if web-admin has a list.
 const canConnect = computed(() => !here.value && (!processes.value || loginsOf(domain).length > 0 || getSite(domain).site?.xmpp !== undefined))
 
+const { item: chosen } = useOpenModule(merged)
+const { layout } = useBreakpoint()
+function back(): void {
+  const home = siteHome(domain)
+  if (layout.value !== 'split') return void goUp(router, home)
+  // The module next to the list may have been opened from the logs or a reservation.
+  const also = chosen.value ? [logsPath(domain), reservationsPath(domain)] : []
+  void leaveSplit(router, modulesPath(domain), () => goUp(router, home, ...also))
+}
+
 const only = ref('')
 const manyHosts = computed(() => processes.value && admin.hosts.value.length > 1)
 const shown = computed(() => (only.value && manyHosts.value ? merged.value.filter((m) => m.process?.host === only.value) : merged.value))
@@ -40,7 +52,7 @@ const shown = computed(() => (only.value && manyHosts.value ? merged.value.filte
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="goUp(router, siteHome(domain))" />
+        <BackButton @click="back" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Modules, {{ name }}</h1>
         <button
           v-if="hasAdmin"
@@ -100,7 +112,7 @@ const shown = computed(() => (only.value && manyHosts.value ? merged.value.filte
           </button>
         </div>
 
-        <SiteModuleList v-if="shown.length" data-testid="modules-list" :domain="domain" :modules="shown" :live="here" :hosts="manyHosts" />
+        <SiteModuleList v-if="shown.length" data-testid="modules-list" :domain="domain" :modules="shown" :live="here" :hosts="manyHosts" :chosen="chosen?.key" />
         <p v-else-if="here || (processes && notice === 'none')" class="text-muted small" data-testid="modules-list">No modules online.</p>
       </template>
     </div>

@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import { goBackBy } from '@/utils/historyPaths'
 
 // The "Back" buttons of the site pages. The buttons and Android's back share one history, so a button goes back in it
 // where that leads to the right page, and otherwise replaces the current page. It never adds a step, so the two can't
@@ -15,19 +16,34 @@ const SIGN_IN = /^\/(account|auth)(\/|$)/
 export const overviewPath = (domain: string): string => `/site/${encodeURIComponent(domain)}`
 
 // From a detail page to the page it belongs to. `also`: other pages it can be opened from.
-export function goUp(router: Router, parent: string, ...also: string[]): void {
+export async function goUp(router: Router, parent: string, ...also: string[]): Promise<void> {
   const back = previous()
-  if (back !== null && [parent, ...also].some((path) => pathOf(back) === pathOf(path))) router.back()
-  else void router.replace(parent)
+  if (back !== null && [parent, ...also].some((path) => pathOf(back) === pathOf(path))) await goBackBy(router, 1)
+  else await router.replace(parent)
+}
+
+// From a list with its detail next to it: both are left at once, `leaveIt` does the last step. After rotating a tablet the list (`own`, and
+// its details below `details`) can also be in the history below the detail, and would come up again with Android's back.
+export async function leaveSplit(router: Router, own: string, leaveIt: () => Promise<void>, details = `${own}/`): Promise<void> {
+  for (;;) {
+    const back = pathOf(previous() ?? '')
+    if (back !== own && !back.startsWith(details)) break
+    const position: unknown = window.history.state?.position
+    await goBackBy(router, 1)
+    // Refused
+    if (window.history.state?.position === position) return
+  }
+  await leaveIt()
 }
 
 // Whether the last page is one below `path`.
 export const cameFromBelow = (path: string): boolean => previous()?.startsWith(`${path}/`) ?? false
 
 // From the main page of a service: to where it was opened from (the overview, the menu of the XMPP part), else to `fallback`.
-export function leave(router: Router, fallback: string): void {
+// `below`: also to the pages below this path, for a detail next to its list that was opened from one of them.
+export async function leave(router: Router, fallback: string, below?: string): Promise<void> {
   const back = previous()
-  const usable = back !== null && !SIGN_IN.test(pathOf(back)) && (!SITE_PAGE.test(back) || pathOf(back) === fallback)
-  if (usable) router.back()
-  else void router.replace(fallback)
+  const usable = back !== null && !SIGN_IN.test(pathOf(back)) && (!SITE_PAGE.test(back) || pathOf(back) === fallback || (below !== undefined && back.startsWith(below)))
+  if (usable) await goBackBy(router, 1)
+  else await router.replace(fallback)
 }

@@ -71,9 +71,5 @@ export function usePortalEstimate(domain: Ref<string>) {
       note.value = { tone: 'muted', text: `Duration estimated from the script. ${hint}` }
     }
   }
-  const reset = (): void => {
-    round++
-    note.value = null
-  }
-  return { note, run, reset }
+  return { note, run }
 }

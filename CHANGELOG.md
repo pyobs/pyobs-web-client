@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-31
+
+### Added
+
+- App: leaving a task, or a new one that has been started, with unsaved changes asks before they are lost, also with Android's back. Duplicating a changed
+  task asks before the copy is made.
+- App: on tablets and in other large windows the navigation of a site is a rail at the left instead of the bar at the bottom, on the pages behind a service (a
+  task, a module, a night) too. In landscape the overview shows the latest image next to the status lines.
+- App: in windows from 992 x 600 px, such as a tablet in landscape, the modules of a site stay next to the one that is open, and so do its
+  tasks, last observations and reduced nights.
+  In the schedule the selected observation is next to the night instead of below it, and rotating keeps both in place.
+
+### Changed
+
+- App: larger buttons on the pages of a site on tablets. On the start screen, "Add a site" is at the list there instead of in the corner.
+- "Open" and "Close" of a roof need a second tap, like the commands that move a telescope.
+- Adding an XMPP login to a known site only needs the username, its domain is shown behind it. A full JID still works, also on another domain.
+
+### Fixed
+
+- "Stop" of a roof and a telescope was disabled until "Open", "Close", "Init" or "Park" had been answered, which can be after the whole movement. Now it can
+  be used at any time.
+- App: saving one part of a task, e.g. its priority, no longer resets what was typed in the target and not saved yet.
+
 ## [0.32.0] - 2026-12-31
 
 ### Added
