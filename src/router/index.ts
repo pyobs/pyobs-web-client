@@ -203,22 +203,22 @@ const router = createRouter({
     {
       path: '/xmpp/:domain',
       name: 'site-modules',
-      component: () => import('@/views/SiteModulesView.vue'),
+      component: () => import('@/views/SiteModulesLayout.vue'),
       meta: { siteTab: 'xmpp', standalone: true, appOnly: true },
+      // One module of a site: its controls (XMPP) and its process (web-admin), specs/plans/2026-12-27-modules-and-admin.md. The second
+      // address is for a module that web-admin doesn't know, or that was opened by its XMPP account. No `siteTab`: no bar on phones.
+      children: (
+        [
+          ['process/:host/:module', 'site-process'],
+          ['account/:user', 'site-account'],
+        ] as const
+      ).map(([path, name]) => ({
+        path: `${path}/:tab?`,
+        name,
+        component: () => import('@/views/SiteModuleView.vue'),
+        meta: { siteTab: undefined, siteSection: 'xmpp' as const },
+      })),
     },
-    // One module of a site: its controls (XMPP) and its process (web-admin), specs/plans/2026-12-27-modules-and-admin.md. The second
-    // address is for a module that web-admin doesn't know, or that was opened by its XMPP account.
-    ...(
-      [
-        ['process/:host/:module', 'site-process'],
-        ['account/:user', 'site-account'],
-      ] as const
-    ).map(([path, name]) => ({
-      path: `/xmpp/:domain/${path}/:tab?`,
-      name,
-      component: () => import('@/views/SiteModuleView.vue'),
-      meta: { siteSection: 'xmpp' as const, standalone: true, appOnly: true },
-    })),
     // The start screen of a signed-in user without XMPP: one card per site. App only.
     {
       path: '/hub',

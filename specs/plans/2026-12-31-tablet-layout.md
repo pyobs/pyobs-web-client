@@ -1,6 +1,6 @@
 # Plan: Tablet layout
 
-Status: **in progress**. Steps 1 and 2 are implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
+Status: **in progress**. Steps 1 to 3 are implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
 
 Repos: pyobs-web-client only.
 
@@ -128,11 +128,11 @@ One PR per step, each can be released on its own.
 
 **3. Modules side by side.** Then try it at MONET North before going on.
 
-- [ ] `SiteSplit.vue`: list, detail, the hint without a selection.
-- [ ] Child routes for `site-process` and `site-account`. `meta` of the parent is inherited, so check bar and guards on phones.
-- [ ] `navigateBack.ts`: see "Back".
-- [ ] The list isn't mounted behind a detail on phones, or it would keep asking web-admin.
-- [ ] Changing the module resets "Confirm restart?" and never sends a command to the module before.
+- [x] `SiteSplit.vue`: list, detail, the hint without a selection.
+- [x] Child routes for `site-process` and `site-account`. They inherit the `meta` of the list, so they clear `siteTab`, or phones would get the bar.
+- [x] `navigateBack.ts`: see "Back" (`leaveSplit`). Android's own back still shows the list without a selection once, if the module was opened in portrait.
+- [x] The list isn't mounted behind a detail on phones, or it would keep asking web-admin.
+- [x] Changing the module resets "Confirm restart?" and never sends a command to the module before.
 - [ ] Camera, telescope and video at 572 px (992 px window) and 896 px (tablet).
 
 **4. Schedule.**
