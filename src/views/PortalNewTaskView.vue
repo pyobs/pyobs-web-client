@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
+import DiscardChanges from '@/components/DiscardChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
 import SkyImage from '@/components/portal/SkyImage.vue'
 import SunImage from '@/components/portal/SunImage.vue'
@@ -12,6 +13,7 @@ import TaskScriptForm from '@/components/portal/TaskScriptForm.vue'
 import TypedListForm from '@/components/portal/TypedListForm.vue'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { usePortalEditorData, usePortalEstimate } from '@/composables/usePortalEditorData'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { createTask, fetchMe, fetchProjects, fetchTask, type PortalObject, type TaskError } from '@/features/portal/api'
 import {
   blankNewTask,
@@ -50,6 +52,13 @@ const merits = ref<PortalObject[]>([])
 const target = ref<PortalObject | null | undefined>(null)
 const script = ref<Record<string, unknown> | undefined>(undefined)
 
+// The form before anything was typed, with the project if there is only one. The parts below it say themselves whether they have changes.
+const untouched = ref(JSON.stringify(draft.value))
+const sections = reactive({ target: false, constraints: false, merits: false, script: false })
+const { asking, answer, leaveFreely } = useUnsavedChanges(
+  () => error.value === null && (JSON.stringify(draft.value) !== untouched.value || Object.values(sections).some(Boolean)),
+)
+
 async function load(): Promise<void> {
   loading.value = true
   const api = await portalAdapterOf(domain.value)
@@ -67,6 +76,7 @@ async function load(): Promise<void> {
   // Without an answer about the user every project is offered and the portal judges.
   projects.value = me.ok ? writableProjects(list.value, me.value) : list.value
   if (projects.value.length === 1) draft.value.project = projects.value[0]!.code
+  untouched.value = JSON.stringify(draft.value)
   error.value = null
 }
 onMounted(() => void load())
@@ -115,7 +125,8 @@ const notice = ref<{ tone: 'warning' | 'danger'; text: string } | null>(null)
 const FIELDS = ['id', 'name', 'project', 'priority', 'duration']
 
 // Replaces the form: "Back" from the new task must not lead to it.
-const open = (id: string) => router.replace({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } })
+const open = (id: string) =>
+  leaveFreely(() => router.replace({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } }))
 
 async function create(): Promise<void> {
   const sent = body.value
@@ -226,6 +237,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           :required="!!restrictions"
           live
           @draft="target = $event"
+          @unsaved="sections.target = $event"
         />
         <SkyImage v-if="position" :ra="position.ra" :dec="position.dec" testid="new-sky" />
         <SunImage v-if="sun" :offset="sun" testid="new-sun" />
@@ -249,6 +261,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           testid="new-constraints"
           @draft="constraints = $event"
+          @unsaved="sections.constraints = $event"
         />
         <TypedListForm
           v-if="meritSchemas && restrictionsAsked"
@@ -261,6 +274,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           testid="new-merits"
           @draft="merits = $event"
+          @unsaved="sections.merits = $event"
         />
         <TaskScriptForm
           v-if="scriptTree"
@@ -271,6 +285,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
           live
           testid="new-script"
           @draft="script = $event"
+          @unsaved="sections.script = $event"
           @edit="estimateFor"
         />
         <MeritPlot
@@ -293,5 +308,6 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
         </div>
       </template>
     </div>
+    <DiscardChanges v-if="asking !== null" :text="asking" @answer="answer" />
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import SchemaForm from '@/components/portal/SchemaForm.vue'
 import type { PortalObject } from '@/features/portal/api'
@@ -23,7 +23,7 @@ const props = defineProps<{
   live?: boolean
 }>()
 // `live`: no Save; the target goes out as `draft` once a picker is chosen where one is needed (undefined before).
-const emit = defineEmits<{ save: [target: PortalObject]; draft: [target: PortalObject | undefined] }>()
+const emit = defineEmits<{ save: [target: PortalObject]; draft: [target: PortalObject | undefined]; unsaved: [unsaved: boolean] }>()
 
 const FIELD_IGNORED = ['class', 'picker']
 const objectSchema = computed(() => ({ ...props.schema, type: props.schema.type ?? 'object' }))
@@ -82,6 +82,11 @@ watch(
   (text) => emit('draft', text ? (JSON.parse(text) as PortalObject) : undefined),
   { immediate: true },
 )
+
+// Whether something was typed that would be lost, for the page.
+const unsaved = computed(() => !sameScript(baseline.value, draft.value))
+watch(unsaved, (is) => emit('unsaved', is), { immediate: true })
+onBeforeUnmount(() => emit('unsaved', false))
 
 const confirming = ref(false)
 watch(draft, () => (confirming.value = false), { deep: true })

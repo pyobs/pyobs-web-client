@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
 import TargetForm from '@/components/portal/TargetForm.vue'
 import TargetSchemaForm from '@/components/portal/TargetSchemaForm.vue'
@@ -23,7 +23,7 @@ const props = defineProps<{
   // none, undefined while it is not filled in) and no confirmation is asked.
   live?: boolean
 }>()
-const emit = defineEmits<{ save: [target: PortalObject | null]; draft: [target: PortalObject | null | undefined] }>()
+const emit = defineEmits<{ save: [target: PortalObject | null]; draft: [target: PortalObject | null | undefined]; unsaved: [unsaved: boolean] }>()
 
 const NONE = '__none__'
 const current = computed(() => (props.target ? shortClass(props.target.class) : ''))
@@ -51,6 +51,12 @@ watch(
 const formTarget = computed(() => blank.value ?? props.target)
 const formSchema = computed(() => (formTarget.value ? props.schemas[shortClass(formTarget.value.class)] : undefined))
 const fields = computed(() => (formTarget.value ? targetFieldsOf(formTarget.value.class, formSchema.value) : null))
+
+// Whether something was picked or typed that would be lost, for the page.
+const typed = ref(false)
+const unsaved = computed(() => picked.value !== '' || typed.value)
+watch(unsaved, (is) => emit('unsaved', is), { immediate: true })
+onBeforeUnmount(() => emit('unsaved', false))
 </script>
 
 <template>
@@ -86,6 +92,7 @@ const fields = computed(() => (formTarget.value ? targetFieldsOf(formTarget.valu
         :live="live"
         @save="emit('save', $event)"
         @draft="emit('draft', $event)"
+        @unsaved="typed = $event"
       />
       <TargetSchemaForm
         v-else
@@ -100,6 +107,7 @@ const fields = computed(() => (formTarget.value ? targetFieldsOf(formTarget.valu
         :live="live"
         @save="emit('save', $event)"
         @draft="emit('draft', $event)"
+        @unsaved="typed = $event"
       />
     </template>
     <p v-else-if="target" class="small text-warning" data-testid="target-unknown">
