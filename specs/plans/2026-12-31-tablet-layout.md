@@ -1,6 +1,6 @@
 # Plan: Tablet layout
 
-Status: **in progress**. Steps 1 to 3 are implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
+Status: **in progress**. Steps 1 to 4 are implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
 
 Repos: pyobs-web-client only.
 
@@ -137,7 +137,8 @@ One PR per step, each can be released on its own.
 
 **4. Schedule.**
 
-- [ ] Panel at the side. The timeline keeps its place when a selection is made or the tablet is rotated.
+- [x] Panel at the side, its place is kept free without a selection. The timeline keeps its place when a selection is made or the tablet is rotated.
+      A selected observation stays in view, unless somebody has scrolled away from it.
 
 **5. Tasks, archive, reduction.**
 

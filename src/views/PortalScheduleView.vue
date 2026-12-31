@@ -6,6 +6,7 @@ import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import NightTimeline from '@/components/portal/NightTimeline.vue'
 import ObservationPanel from '@/components/portal/ObservationPanel.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
@@ -19,10 +20,13 @@ import { leave } from '@/utils/navigateBack'
 import { hasReservations, reservationsPath, siteHome } from '@/features/hub/siteNav'
 
 // What the telescope of a site does in one night, as the portal knows it. Read-only. Needs a Keycloak login, not XMPP.
+// The selected observation is below the timeline, in wide windows next to it. Its place there is kept free, so that the timeline doesn't change.
 const route = useRoute()
 const router = useRouter()
 const domain = String(route.params.domain)
 const base = `/portal/${encodeURIComponent(domain)}`
+const { layout } = useBreakpoint()
+const split = computed(() => layout.value === 'split')
 const siteName = computed(() => useSites().getSite(domain).site?.name ?? domain)
 
 const schedule = createSchedule({ getApi: () => portalAdapterOf(domain), date: isDate(route.query.night) ? route.query.night : null, hasReservations: () => hasReservations(useSites().getSite(domain).site) })
@@ -99,8 +103,8 @@ const problem = computed(() => {
 </script>
 
 <template>
-  <div class="screen text-light d-flex flex-column">
-    <div class="w-100 mx-auto d-flex flex-column flex-grow-1" style="max-width: 720px; min-height: 0">
+  <div class="screen text-light" :class="{ split }">
+    <div class="main d-flex flex-column">
       <header class="px-2 pb-2">
         <div class="d-flex align-items-center gap-2 mb-2">
           <BackButton @click="leave(router, siteHome(domain))" />
@@ -145,8 +149,11 @@ const problem = computed(() => {
         @select="(id) => (selected = selected === id ? null : id)"
         @reservation="router.push(reservationsPath(domain))"
       />
+    </div>
+    <div class="side">
       <ObservationPanel
         v-if="current"
+        :beside="split"
         :obs="current"
         :name="nameOf(current)"
         :project="projectName(current)"
@@ -160,17 +167,59 @@ const problem = computed(() => {
         @task="openTask(current)"
         @frames="router.push(`${base}/observations/${current.id}/frames`)"
       />
+      <p v-else-if="split && shown.length" class="hint text-muted" data-testid="schedule-hint">Choose an observation</p>
     </div>
   </div>
 </template>
 
 <style scoped>
 .screen {
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  padding-top: calc(0.5rem + env(safe-area-inset-top));
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--site-nav, 0px));
   background-color: #111316;
+}
+.main,
+.side {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.main {
+  flex: 1 1 0;
+  min-height: 0;
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+}
+/* The timeline keeps some of the height. */
+.side {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  /* of the height below the status bar */
+  max-height: calc(0.6 * (100% - 0.5rem - env(safe-area-inset-top)));
+}
+.split {
+  flex-direction: row;
+}
+.split .main {
+  max-width: none;
+  min-width: 0;
+}
+.split .side {
+  flex: none;
+  width: 340px;
+  max-height: none;
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+  border-left: 1px solid #2d3035;
+}
+.hint {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
 }
 .icon {
   flex: none;
