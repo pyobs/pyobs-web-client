@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
 import SkyImage from '@/components/portal/SkyImage.vue'
@@ -157,7 +158,7 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
   <div class="vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)">Back</button>
+        <BackButton @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">New task</h1>
       </div>
 

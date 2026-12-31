@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { App } from '@capacitor/app'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import NightTimeline from '@/components/portal/NightTimeline.vue'
 import ObservationPanel from '@/components/portal/ObservationPanel.vue'
@@ -102,9 +103,8 @@ const problem = computed(() => {
     <div class="w-100 mx-auto d-flex flex-column flex-grow-1" style="max-width: 720px; min-height: 0">
       <header class="px-2 pb-2">
         <div class="d-flex align-items-center gap-2 mb-2">
-          <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 44px" @click="leave(router, siteHome(domain))">Back</button>
+          <BackButton @click="leave(router, siteHome(domain))" />
           <h1 class="h6 mb-0 flex-grow-1 text-truncate">Schedule · {{ siteName }}</h1>
-          <RouterLink :to="base" replace class="btn btn-outline-secondary btn-sm d-flex align-items-center" style="min-height: 44px">Tasks</RouterLink>
           <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="schedule.reload()"><i class="bi bi-arrow-clockwise"></i></button>
         </div>
         <div v-if="night" class="d-flex align-items-center gap-2">

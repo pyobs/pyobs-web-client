@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import FrameRow from '@/components/portal/FrameRow.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useArchive } from '@/composables/useArchive'
@@ -105,7 +106,7 @@ function leave(): void {
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="leave">Back</button>
+        <BackButton @click="leave" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Frames · {{ title }}</h1>
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
       </div>

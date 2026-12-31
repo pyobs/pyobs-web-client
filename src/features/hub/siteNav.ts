@@ -11,9 +11,9 @@ import { overviewPath } from '@/utils/navigateBack'
 import type { SiteInfo } from '@/utils/siteInfo'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 
-// The bar at the bottom of a site's pages: the overview, the modules (web-admin and XMPP), and one entry per service in the
-// site file.
-export type SiteTab = 'overview' | 'xmpp' | 'logs' | 'portal' | 'reservations' | 'archive' | 'reduction' | 'weather' | 'webcams'
+// The bar at the bottom of a site's pages. Its entries are what one can do there, not the services behind them: the portal is
+// behind several, the modules are both web-admin and XMPP. The site file decides which ones a site has.
+export type SiteTab = 'overview' | 'logs' | 'xmpp' | 'schedule' | 'tasks' | 'reservations' | 'archive' | 'reduction' | 'weather' | 'webcams'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
 
 declare module 'vue-router' {
@@ -46,11 +46,12 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
   const xmpp = site?.xmpp !== undefined || useSiteList().loginsOf(domain).length > 0
   const all: (SiteNavEntry & { shown: boolean })[] = [
     { tab: 'overview', label: 'Overview', icon: 'bi-speedometer2', path: overviewPath(domain), shown: true },
-    { tab: 'xmpp', label: 'Modules', icon: 'bi-joystick', path: modulesPath(domain), shown: xmpp || has('admin') },
     // From web-admin or, without it, from the modules themselves.
     { tab: 'logs', label: 'Logs', icon: 'bi-journal-text', path: logsPath(domain), shown: xmpp || has('admin') },
-    { tab: 'portal', label: 'Portal', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
-    // "Reservations" is too wide for the bar.
+    { tab: 'xmpp', label: 'Modules', icon: 'bi-joystick', path: modulesPath(domain), shown: xmpp || has('admin') },
+    { tab: 'schedule', label: 'Schedule', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
+    { tab: 'tasks', label: 'Tasks', icon: 'bi-list-task', path: `/portal/${d}`, shown: portal },
+    // "Reservation" is too wide for the bar.
     { tab: 'reservations', label: 'Reserved', icon: 'bi-bookmark', path: reservationsPath(domain), shown: hasReservations(site, allowed) },
     // The observations whose frames it shows come from the portal.
     { tab: 'archive', label: 'Archive', icon: 'bi-images', path: `/portal/${d}/observations`, shown: portal && has('archive', 'any') },

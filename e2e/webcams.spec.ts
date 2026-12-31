@@ -160,7 +160,7 @@ test('a site without webcams has no entry in the bar', async ({ page }) => {
   await mockSite(page, { webcams: false, signedIn: true })
   await page.goto('/hub')
   await page.getByTestId(`hub-card-${SITE}`).click({ timeout: 15000 })
-  await expect(page.getByTestId('site-nav-portal')).toBeVisible()
+  await expect(page.getByTestId('site-nav-schedule')).toBeVisible()
   await expect(page.getByTestId('site-nav-webcams')).toHaveCount(0)
   await page.goto(`/webcams/${SITE}`)
   await expect(page.getByTestId('webcam-none')).toHaveText('MONET North has no webcams.')

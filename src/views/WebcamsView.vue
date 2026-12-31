@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { App } from '@capacitor/app'
+import BackButton from '@/components/BackButton.vue'
 import WebcamImage from '@/components/webcams/WebcamImage.vue'
 import { useSites } from '@/composables/useSites'
 import { CHOICES, loadChoice, saveChoice, webcamsOf } from '@/features/webcams/webcams'
@@ -63,7 +64,7 @@ const goBack = (): void => leave(router, siteHome(domain))
   <div class="screen text-light">
     <div class="wide mx-auto">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goBack">Back</button>
+        <BackButton @click="goBack" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Webcams · {{ siteName }}</h1>
       </div>
       <template v-if="webcams.length">

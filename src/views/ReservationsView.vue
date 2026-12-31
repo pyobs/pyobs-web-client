@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { App } from '@capacitor/app'
+import BackButton from '@/components/BackButton.vue'
 import ReservationCard from '@/components/portal/ReservationCard.vue'
 import ReservationForm from '@/components/portal/ReservationForm.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
@@ -110,7 +111,7 @@ async function remove(): Promise<TaskResult<unknown>> {
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <header class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="edit ? closeForm() : leave(router, siteHome(domain))">Back</button>
+        <BackButton @click="edit ? closeForm() : leave(router, siteHome(domain))" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ form === 'new' ? 'New reservation' : form === 'change' ? 'Change reservation' : 'Reservations' }} · {{ siteName }}</h1>
         <template v-if="!edit">
           <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="reservations.reload()"><i class="bi bi-arrow-clockwise"></i></button>

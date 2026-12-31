@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import ModulesMenu from '@/components/hub/ModulesMenu.vue'
 import ConnectCard from '@/components/modules/ConnectCard.vue'
@@ -39,7 +40,7 @@ const shown = computed(() => (only.value && manyHosts.value ? merged.value.filte
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goUp(router, siteHome(domain))">Back</button>
+        <BackButton @click="goUp(router, siteHome(domain))" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Modules, {{ name }}</h1>
         <button
           v-if="hasAdmin"

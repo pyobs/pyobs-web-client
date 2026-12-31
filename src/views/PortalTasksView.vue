@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import { useSites } from '@/composables/useSites'
 import { listTasks, type PortalTask, type TaskError } from '@/features/portal/api'
@@ -74,11 +75,8 @@ function open(task: PortalTask): void {
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="leave(router, siteHome(domain))">Back</button>
+        <BackButton @click="leave(router, siteHome(domain))" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Tasks · {{ siteName }}</h1>
-        <RouterLink :to="`/portal/${encodeURIComponent(domain)}/schedule`" replace class="btn btn-outline-secondary btn-sm" style="min-height: 36px" data-testid="portal-schedule-link">
-          Schedule
-        </RouterLink>
         <RouterLink :to="`/portal/${encodeURIComponent(domain)}/tasks/new`" class="btn btn-outline-primary btn-sm text-nowrap" style="min-height: 36px" data-testid="portal-new-task">
           <i class="bi bi-plus-lg me-1"></i>New
         </RouterLink>
