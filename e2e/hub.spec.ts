@@ -707,6 +707,19 @@ test("Android's back asks too, stays on the page, and leads where it would have"
   await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
 })
 
+test('saving one part of a task keeps what was typed in the target', async ({ page }) => {
+  await openTaskFromList(page)
+  const name = page.getByTestId('portal-target-form').getByLabel('Name')
+  await name.fill('M31 core')
+  await page.getByLabel('Priority').fill('7')
+  await page.getByTestId('portal-save').click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-notice')).toContainText('Saved')
+  await expect(name).toHaveValue('M31 core')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByTestId('discard-changes')).toBeVisible()
+})
+
 test('going straight to another task asks too', async ({ page }) => {
   await openTaskFromList(page)
   // No page has such a link yet.

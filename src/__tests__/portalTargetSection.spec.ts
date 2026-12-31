@@ -227,4 +227,18 @@ describe('api: targets, pickers and estimate', () => {
     await choose(q('[data-testid="target-class"]'), 'SiderealTarget')
     expect(unsaved.at(-1)).toBe(false)
   })
+
+  it('keeps what was typed when the same target comes again, and takes another one', async () => {
+    const { current, el } = mount(sidereal)
+    const input = [...el.querySelectorAll('input')].find((i) => i.value === 'M31')!
+    await type(input, 'M31 core')
+    current.value = { ...sidereal }
+    await nextTick()
+    await nextTick()
+    expect(input.value).toBe('M31 core')
+    current.value = { ...sidereal, name: 'M33' }
+    await nextTick()
+    await nextTick()
+    expect(input.value).toBe('M33')
+  })
 })

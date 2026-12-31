@@ -22,10 +22,11 @@ const props = defineProps<{ target: PortalObject; fields: TargetField[]; busy?: 
 const emit = defineEmits<{ save: [target: PortalObject]; draft: [target: PortalObject | undefined]; unsaved: [unsaved: boolean] }>()
 
 const draft = ref<TargetDraft>(targetDraftOf(props.target, props.fields))
-// A new target (after a save or a reload) replaces what was typed.
+// A new target from the portal replaces what was typed, but only when its content differs: a save of another part of the task gives a
+// new task object with the target unchanged, and what was typed here must stay.
 watch(
-  () => props.target,
-  (target) => (draft.value = targetDraftOf(target, props.fields)),
+  () => JSON.stringify(props.target),
+  () => (draft.value = targetDraftOf(props.target, props.fields)),
 )
 
 const errors = computed(() => targetErrors(props.target.class, props.fields, draft.value))

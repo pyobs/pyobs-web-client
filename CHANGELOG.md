@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: leaving a task, or a new one that has been started, with unsaved changes asks before they are lost, also with Android's back. Duplicating a changed
   task asks before the copy is made.
 
+### Fixed
+
+- App: saving one part of a task, e.g. its priority, no longer resets what was typed in the target and not saved yet.
+
 ## [0.32.0] - 2026-12-31
 
 ### Added
