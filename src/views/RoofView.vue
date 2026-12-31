@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted, type DeepReadonly } from 'vue'
+import { useConfirmArm } from '@/composables/useConfirmArm'
 import { useXmpp, type PyobsModule } from '@/composables/useXmpp'
 import type { CommandSchema } from '@/pyobs-codec'
 import { isMethodPermitted, NOT_PERMITTED_TITLE } from '@/utils/acl'
@@ -72,14 +73,36 @@ function permitted(action: Action): boolean {
   return isMethodPermitted(currentModule.value?.permittedMethods, action)
 }
 
-const running = ref<Record<string, Action>>({}) // jid -> action currently in flight
+// Open and Close move the roof, so they need a second tap, like the telescope's (#38). By module, so that it can't count for another one.
+const confirmArm = useConfirmArm()
+const keyOf = (mod: DeepReadonly<PyobsModule>, action: Action): string => `${mod.jid} ${action}`
+
+// jid -> Open or Close, which a roof only answers when it has stopped moving. So Stop doesn't wait for them.
+const running = ref<Record<string, 'init' | 'park'>>({})
+const stopping = ref<Record<string, number>>({}) // jid -> Stop commands in flight
 const errors = ref<Record<string, string>>({}) // jid -> last command's error, if any
+
+async function move(mod: DeepReadonly<PyobsModule>, action: 'init' | 'park') {
+  if (!confirmArm.confirm(keyOf(mod, action))) return
+  running.value = { ...running.value, [mod.jid]: action }
+  await run(mod, action)
+  const next = { ...running.value }
+  delete next[mod.jid]
+  running.value = next
+}
+
+async function stop(mod: DeepReadonly<PyobsModule>) {
+  confirmArm.disarm()
+  const count = (by: number) => (stopping.value = { ...stopping.value, [mod.jid]: (stopping.value[mod.jid] ?? 0) + by })
+  count(1)
+  await run(mod, 'stop_motion')
+  count(-1)
+}
 
 async function run(mod: DeepReadonly<PyobsModule>, action: Action) {
   const schema = mod.interfaces['IRoof']?.commands[action] as CommandSchema | undefined
   if (!schema) return
 
-  running.value = { ...running.value, [mod.jid]: action }
   errors.value = { ...errors.value, [mod.jid]: '' }
   try {
     // init/park take no params; stop_motion's one param (device) is optional
@@ -94,10 +117,6 @@ async function run(mod: DeepReadonly<PyobsModule>, action: Action) {
     }
   } catch (e) {
     errors.value = { ...errors.value, [mod.jid]: String(e) }
-  } finally {
-    const next = { ...running.value }
-    delete next[mod.jid]
-    running.value = next
   }
 }
 </script>
@@ -109,32 +128,34 @@ async function run(mod: DeepReadonly<PyobsModule>, action: Action) {
     <div class="d-flex gap-2 mt-2">
       <button
         type="button"
-        class="btn btn-outline-secondary btn-sm flex-fill"
+        class="btn btn-sm flex-fill"
+        :class="confirmArm.isArmed(keyOf(currentModule, 'init')) ? 'btn-warning' : 'btn-outline-secondary'"
         :disabled="!!running[currentModule.jid] || !permitted('init')"
         :title="permitted('init') ? undefined : NOT_PERMITTED_TITLE"
-        @click="run(currentModule, 'init')"
+        @click="move(currentModule, 'init')"
       >
         <span v-if="running[currentModule.jid] === 'init'" class="spinner-border spinner-border-sm me-1" role="status"></span>
-        Open
+        {{ confirmArm.isArmed(keyOf(currentModule, 'init')) ? 'Confirm open?' : 'Open' }}
       </button>
       <button
         type="button"
-        class="btn btn-outline-secondary btn-sm flex-fill"
+        class="btn btn-sm flex-fill"
+        :class="confirmArm.isArmed(keyOf(currentModule, 'park')) ? 'btn-warning' : 'btn-outline-secondary'"
         :disabled="!!running[currentModule.jid] || !permitted('park')"
         :title="permitted('park') ? undefined : NOT_PERMITTED_TITLE"
-        @click="run(currentModule, 'park')"
+        @click="move(currentModule, 'park')"
       >
         <span v-if="running[currentModule.jid] === 'park'" class="spinner-border spinner-border-sm me-1" role="status"></span>
-        Close
+        {{ confirmArm.isArmed(keyOf(currentModule, 'park')) ? 'Confirm close?' : 'Close' }}
       </button>
       <button
         type="button"
         class="btn btn-outline-danger btn-sm flex-fill"
-        :disabled="!!running[currentModule.jid] || !permitted('stop_motion')"
+        :disabled="!permitted('stop_motion')"
         :title="permitted('stop_motion') ? undefined : NOT_PERMITTED_TITLE"
-        @click="run(currentModule, 'stop_motion')"
+        @click="stop(currentModule)"
       >
-        <span v-if="running[currentModule.jid] === 'stop_motion'" class="spinner-border spinner-border-sm me-1" role="status"></span>
+        <span v-if="stopping[currentModule.jid]" class="spinner-border spinner-border-sm me-1" role="status"></span>
         Stop
       </button>
     </div>
