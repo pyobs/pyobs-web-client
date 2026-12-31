@@ -396,7 +396,7 @@ test('a card has no buttons, a tap opens the overview, and the bar leads to the 
 })
 
 test('a service opened directly leads back to the overview and the hub', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.setViewportSize({ width: 823, height: 1024 })
   await seed(page)
   await mockSites(page)
   await page.goto(`/portal/${IAG}/tasks/M31`)
@@ -637,7 +637,7 @@ test('a task is duplicated as an inactive copy, and a taken code is refused', as
   await save.click()
   await expect(page).toHaveURL(/tasks\/M31b\?copied=1/)
   await expect(page.getByTestId('portal-notice')).toContainText('inactive')
-  await expect(page.getByLabel('Active')).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Active' })).not.toBeChecked()
   expect(posts.at(-1)).toMatchObject({ id: 'M31b', name: 'Andromeda copy', project: 'galaxies', active: false })
 })
 
@@ -654,6 +654,7 @@ async function openTaskFromList(page: Page) {
 const LIST = new RegExp(`/portal/${IAG}$`)
 
 test('leaving a task asks only when something was changed, and not after saving', async ({ page }) => {
+  await page.setViewportSize({ width: 823, height: 1316 })
   await openTaskFromList(page)
   const question = page.getByTestId('discard-changes')
   const priority = page.getByLabel('Priority')
@@ -681,6 +682,7 @@ test('leaving a task asks only when something was changed, and not after saving'
 })
 
 test("Android's back asks too, stays on the page, and leads where it would have", async ({ page }) => {
+  await page.setViewportSize({ width: 823, height: 1316 })
   await openTaskFromList(page)
   const question = page.getByTestId('discard-changes')
   // a part of the page with a draft of its own
@@ -881,6 +883,127 @@ test('the rail works on a task opened directly, and rotating or the keyboard kee
   await nav(page, 'tasks').click()
   await expect(page).toHaveURL(LIST)
 })
+
+const tasks = (page: Page) => page.getByTestId('split-list')
+const markedTask = (page: Page) => tasks(page).locator('[data-entry][aria-current]')
+
+test('the list of tasks stays next to the task, with its search, and shows what was saved', async ({ page }) => {
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await seed(page)
+  await mockSites(page)
+  await page.goto('/hub')
+  await card(page, IAG).click()
+  await nav(page, 'tasks').click()
+  await expect(page.getByTestId('split-hint')).toHaveText('Choose a task')
+  await expect(markedTask(page)).toHaveCount(0)
+  await page.getByLabel('Inactive too').check()
+  await page.getByPlaceholder('Search code or name').fill('m3')
+  await page.getByTestId('portal-task-M31').click()
+  await expect(markedTask(page)).toContainText('Andromeda')
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(1)
+  await shot(page, 'tasks-split')
+
+  await page.getByLabel('Priority').fill('7')
+  // asked in the list, and by "Back", once each
+  for (const leave of [page.getByTestId('portal-task-M33'), page.getByTestId('portal-new-task'), page.getByRole('button', { name: 'Back' })]) {
+    await leave.click()
+    await page.getByTestId('discard-no').click()
+    await expect(page).toHaveURL(/tasks\/M31$/)
+    await expect(page.getByLabel('Priority')).toHaveValue('7')
+  }
+  await page.getByTestId('portal-save').click()
+  await page.getByTestId('portal-confirm-yes').click()
+  await expect(page.getByTestId('portal-task-M31')).toContainText('priority 7')
+
+  await page.getByTestId('portal-task-M33').click()
+  await expect(page).toHaveURL(/tasks\/M33$/)
+  await expect(markedTask(page)).toContainText('Triangulum')
+  await expect(page.getByLabel('Inactive too')).toBeChecked()
+  await expect(page.getByPlaceholder('Search code or name')).toHaveValue('m3')
+  await expect(page.getByTestId('portal-task-M31')).toContainText('priority 7')
+  await page.getByTestId('portal-task-M31').click()
+  await page.getByLabel('Priority').fill('8')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByTestId('discard-yes').click()
+  await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
+  await expect(page.getByTestId('discard-changes')).toHaveCount(0)
+  await page.evaluate('history.back()')
+  await expect(page).toHaveURL(/\/hub$/)
+})
+
+test('next to the list a copy is there, and an answer that comes late does not get into another task', async ({ page }) => {
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await openTaskFromList(page)
+  await page.getByTestId('portal-copy').click()
+  await page.getByLabel('New code').fill('M31d')
+  await page.getByTestId('portal-copy-save').click()
+  await expect(page).toHaveURL(/tasks\/M31d\?copied=1/)
+  await expect(markedTask(page)).toContainText('M31d')
+  await expect(markedTask(page)).toContainText('inactive')
+
+  let release = () => {}
+  const late = new Promise<void>((resolve) => (release = resolve))
+  await page.route(/\/api\/tasks\/M31\/$/, async (route) => {
+    await late
+    await route.fallback()
+  })
+  await page.getByTestId('portal-task-M31').click()
+  await page.getByTestId('portal-new-task').click()
+  await expect(page.getByTestId('new-form')).toBeVisible()
+  const answered = page.waitForResponse(/\/api\/tasks\/M31\/$/)
+  release()
+  await answered
+  await expect(page.getByTestId('new-form')).toBeVisible()
+  await expect(page.getByTestId('portal-form')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
+})
+
+test('a task opened in portrait: rotated, "Back" asks once and skips the list below it in the history', async ({ page }) => {
+  await page.setViewportSize({ width: 823, height: 1316 })
+  await openTaskFromList(page)
+  await expect(page.getByPlaceholder('Search code or name')).toHaveCount(0)
+  await page.getByLabel('Priority').fill('7')
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await expect(markedTask(page)).toContainText('Andromeda')
+  await expect(page.getByLabel('Priority')).toHaveValue('7')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByTestId('discard-yes').click()
+  await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
+  await expect(page.getByTestId('discard-changes')).toHaveCount(0)
+  await page.evaluate('history.back()')
+  await expect(page).toHaveURL(/\/hub$/)
+})
+
+test('a task opened from the schedule leads back to it, also next to the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1316, height: 823 })
+  await openTaskFromList(page)
+  await nav(page, 'schedule').click()
+  await expect(page).toHaveURL(/schedule$/)
+  // The way of "Open task".
+  await page.evaluate(`void document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/portal/${IAG}/tasks/M31?schedule=2026-12-22')`)
+  await expect(page.locator('#t-name')).toHaveValue('Andromeda')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/schedule$/)
+  await page.goto(`/portal/${IAG}/tasks/M31?schedule=2026-12-22`)
+  await expect(page.locator('#t-name')).toHaveValue('Andromeda')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/schedule\?night=2026-12-22$/)
+})
+
+for (const [width, height] of [[1316, 823], [992, 700]] as const) {
+  test(`tasks next to each other fit in ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openTaskFromList(page)
+    for (const part of ['split-list', 'split-detail']) {
+      expect(await page.getByTestId(part).locator('.screen').evaluate((e) => e.scrollWidth <= e.clientWidth), part).toBe(true)
+    }
+    await page.getByTestId('portal-new-task').click()
+    await expect(page.getByTestId('new-form')).toBeVisible()
+    expect(await page.getByTestId('split-detail').locator('.screen').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    await shot(page, `new-task-${width}`)
+  })
+}
 
 test.describe('touch targets', () => {
   test.use({ viewport: { width: 823, height: 1316 }, isMobile: true, hasTouch: true })

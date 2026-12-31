@@ -37,9 +37,10 @@ const { item: chosen } = useOpenModule(merged)
 const { layout } = useBreakpoint()
 function back(): void {
   const home = siteHome(domain)
-  if (layout.value !== 'split') goUp(router, home)
+  if (layout.value !== 'split') return void goUp(router, home)
   // The module next to the list may have been opened from the logs or a reservation.
-  else void leaveSplit(router, modulesPath(domain), home, ...(chosen.value ? [logsPath(domain), reservationsPath(domain)] : []))
+  const also = chosen.value ? [logsPath(domain), reservationsPath(domain)] : []
+  void leaveSplit(router, modulesPath(domain), () => goUp(router, home, ...also))
 }
 
 const only = ref('')

@@ -212,3 +212,32 @@ test('the bar scrolls when the services do not fit, with the open one in view', 
   }
   await shot(page, 'bar-wide')
 })
+
+test('a night next to the others, its other attempts keep it marked, and older ones stay in the list', async ({ page }) => {
+  await mockSite(page)
+  await page.setViewportSize({ width: 992, height: 700 })
+  await page.goto(`/site/${SITE}`)
+  await page.getByTestId('site-nav-reduction').click({ timeout: 15000 })
+  await expect(page.getByTestId('split-hint')).toHaveText('Choose a night')
+  const nights = page.getByTestId('reduction-night')
+  const marked = page.locator('[data-entry][aria-current]')
+  await page.getByTestId('reduction-more').click()
+  await expect(nights).toHaveCount(34)
+  await nights.nth(1).click()
+  await expect(page.getByTestId('night-failed')).toBeVisible()
+  await expect(marked).toHaveCount(1)
+  await expect(marked).toContainText('24 Dec')
+  for (const part of ['split-list', 'split-detail']) {
+    expect(await page.getByTestId(part).locator('.screen').evaluate((e) => e.scrollWidth <= e.clientWidth), part).toBe(true)
+  }
+  await shot(page, 'reduction-split')
+  await page.getByTestId('night-attempts').getByRole('link').click()
+  await expect(page.getByTestId('night-state')).toContainText('cancelled')
+  await expect(marked).toHaveCount(1)
+  await expect(marked).toContainText('24 Dec')
+  await nights.nth(33).click()
+  await expect(marked).toBeInViewport({ ratio: 1 })
+  await expect(nights).toHaveCount(34)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/\/site\//)
+})

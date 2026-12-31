@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import { useChosenInView } from '@/composables/useChosenInView'
 import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
 import { siteHome } from '@/features/hub/siteNav'
@@ -10,10 +12,11 @@ import type { TaskError } from '@/features/portal/api'
 import { formatUtc } from '@/features/portal/observations'
 import { lengthText } from '@/features/portal/timeline'
 import { listNights, type Night, type ReductionSite } from '@/features/reduction/api'
+import { openNight } from '@/features/reduction/openNight'
 import { framesText, isActive, nightText, problems, statusLabel, statusTone } from '@/features/reduction/text'
-import { leave } from '@/utils/navigateBack'
+import { leave, leaveSplit } from '@/utils/navigateBack'
 
-// The nights reduced by the pipeline of a site, newest first. Read-only.
+// The nights reduced by the pipeline of a site, newest first. Read-only. In wide windows the open one is next to it (SiteSplit.vue).
 const REFRESH_MS = 30_000
 const route = useRoute()
 const router = useRouter()
@@ -59,15 +62,30 @@ onMounted(() => {
 })
 onUnmounted(() => clearInterval(timer))
 
+// The night next to the list.
+const { layout } = useBreakpoint()
+const split = computed(() => layout.value === 'split')
+const chosen = computed(() => (route.name === 'reduction-night' ? Number(route.params.id) : undefined))
+function isOpen(n: Night): boolean {
+  const open = openNight.value
+  return open?.domain === domain && open.id === chosen.value ? open.date === n.date : n.id === chosen.value
+}
+const { root, onScroll } = useChosenInView(() => nights.value?.find(isOpen)?.date, () => nights.value?.length ?? 0)
+
+function back(): void {
+  const home = siteHome(domain)
+  void (split.value ? leaveSplit(router, `/reduction/${encodeURIComponent(domain)}`, () => leave(router, home)) : leave(router, home))
+}
+
 const path = (night: Night): string => `/reduction/${encodeURIComponent(domain)}/${night.id}`
 const details = (n: Night): string => [framesText(n), n.started && n.finished ? lengthText(n.finished - n.started) : ''].filter(Boolean).join(' · ')
 </script>
 
 <template>
-  <div class="screen text-light">
+  <div ref="root" class="screen text-light" @wheel.passive="onScroll" @touchmove.passive="onScroll">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="leave(router, siteHome(domain))" />
+        <BackButton @click="back" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Reduction · {{ siteName }}</h1>
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load()"><i class="bi bi-arrow-clockwise"></i></button>
       </div>
@@ -81,12 +99,15 @@ const details = (n: Night): string => [framesText(n), n.started && n.finished ? 
       </template>
       <p v-if="nights?.length === 0" class="text-muted small">No nights yet.</p>
 
-      <div v-if="nights?.length" class="pyobs-card py-0">
+      <div v-if="nights?.length" class="pyobs-card py-0 overflow-hidden">
         <RouterLink
           v-for="(n, i) in nights"
           :key="n.id"
           :to="path(n)"
-          class="d-flex align-items-center gap-2 py-2 text-reset text-decoration-none"
+          :replace="split"
+          data-entry
+          :aria-current="isOpen(n) ? 'page' : undefined"
+          class="entry d-flex align-items-center gap-2 py-2 text-reset text-decoration-none"
           :class="{ 'border-top': i > 0 }"
           style="min-height: 56px"
           data-testid="reduction-night"
@@ -133,6 +154,12 @@ const details = (n: Night): string => [framesText(n), n.started && n.finished ? 
   width: 44px;
   height: 44px;
   padding: 0;
+}
+/* Up to the edges of the card. */
+.entry[aria-current] {
+  margin: 0 -0.75rem;
+  padding-right: 0.75rem;
+  padding-left: 0.75rem;
 }
 .border-top {
   border-color: #2d3035 !important;

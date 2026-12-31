@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
@@ -29,6 +29,7 @@ import { validateScript, type Validation } from '@/features/portal/script'
 import { shortClass } from '@/features/portal/targetForm'
 import { solarOffsetOf } from '@/features/portal/solar'
 import { positionOf } from '@/features/portal/visibility'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { CODE_MAX, NAME_MAX } from '@/features/portal/taskForm'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
 import { goUp } from '@/utils/navigateBack'
@@ -38,6 +39,7 @@ import { goUp } from '@/utils/navigateBack'
 const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
+const { layout } = useBreakpoint()
 
 const data = usePortalEditorData()
 const { schemas, pickerSchemas, constraintSchemas, meritSchemas, scriptTree, moduleRefs, restrictions, restrictionsAsked, constraintLimits, meritLimits } = data
@@ -124,9 +126,11 @@ const busy = ref(false)
 const notice = ref<{ tone: 'warning' | 'danger'; text: string } | null>(null)
 const FIELDS = ['id', 'name', 'project', 'priority', 'duration']
 
-// Replaces the form: "Back" from the new task must not lead to it.
-const open = (id: string) =>
-  leaveFreely(() => router.replace({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } }))
+// Replaces the form: "Back" from the new task must not lead to it. Not if the form was left before the answer came.
+let gone = false
+onUnmounted(() => (gone = true))
+const open = async (id: string) =>
+  gone ? undefined : leaveFreely(() => router.replace({ path: `/portal/${encodeURIComponent(domain.value)}/tasks/${encodeURIComponent(id)}`, query: { created: '1' } }))
 
 async function create(): Promise<void> {
   const sent = body.value
@@ -166,10 +170,10 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
 </script>
 
 <template>
-  <div class="vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
+  <div class="screen vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
+        <BackButton v-if="layout !== 'split'" @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">New task</h1>
       </div>
 

@@ -1,6 +1,6 @@
 # Plan: Tablet layout
 
-Status: **in progress**. Steps 1 to 4 are implemented (2026-12-31), not released. Each step needs Tim's go-ahead.
+Status: **in progress**. All steps are implemented (2026-12-31), not released. Open: the unticked checks below.
 
 Repos: pyobs-web-client only.
 
@@ -142,9 +142,10 @@ One PR per step, each can be released on its own.
 
 **5. Tasks, archive, reduction.**
 
-- [ ] Child routes. Search, "Inactive too" and "Load more" survive choosing a task.
-- [ ] A saved or new task is updated in the list.
-- [ ] Frames follow their address, or get a `key`.
+- [x] Child routes. Search, "Inactive too" and "Load more" survive choosing a task, while the list is next to it.
+- [x] A saved or new task is updated in the list. A new one is inactive, so with "Inactive too" off it is only there while it is open.
+- [x] Each task and each observation gets a page of its own (`fresh` in `SiteSplit.vue`), so that an answer for the one before can't end up in it.
+- [x] "Back" of a task or frames opened from the schedule or a task leads there, also next to the list.
 
 **With each step:** CHANGELOG, `specs/design/integrated-site-services.md` ("Builds and layouts"). With step 2 the line in
 `specs/steering/mobile-and-desktop.md` that a touch device can be as wide as a desktop.

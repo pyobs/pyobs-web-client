@@ -11,9 +11,12 @@ import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
 import { guardRoute, shellRedirect } from './guard'
 import { hubSites } from '@/features/hub/useHubSites'
-import { inSiteShell, shellSite } from '@/features/hub/siteNav'
+import { inSiteShell, shellSite, type SiteTab } from '@/features/hub/siteNav'
 import { appFeatures } from '@/features/hub/appOnly'
 import { trackHistory } from '@/utils/historyPaths'
+
+// A page behind the list of a service, its child route (SiteSplit.vue). It inherits the list's `meta`; without `siteTab`, or phones would show the bar.
+const behind = (siteSection: SiteTab) => ({ siteTab: undefined, siteSection })
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -137,8 +140,12 @@ const router = createRouter({
     {
       path: '/portal/:domain',
       name: 'portal-tasks',
-      component: () => import('@/views/PortalTasksView.vue'),
+      component: () => import('@/views/SiteTasksLayout.vue'),
       meta: { siteTab: 'tasks', needs: ['keycloak'], standalone: true, appOnly: true },
+      children: [
+        { path: 'tasks/new', name: 'portal-new-task', component: () => import('@/views/PortalNewTaskView.vue'), meta: behind('tasks') },
+        { path: 'tasks/:task', name: 'portal-task', component: () => import('@/views/PortalTaskView.vue'), meta: behind('tasks') },
+      ],
     },
     // The schedule of a night (specs/plans/2026-12-24-portal-schedule-in-app.md).
     {
@@ -158,39 +165,19 @@ const router = createRouter({
     {
       path: '/portal/:domain/observations',
       name: 'portal-observations',
-      component: () => import('@/views/LastObservationsView.vue'),
+      component: () => import('@/views/SiteArchiveLayout.vue'),
       meta: { siteTab: 'archive', needs: ['keycloak'], standalone: true, appOnly: true },
-    },
-    {
-      path: '/portal/:domain/observations/:id(\\d+)/frames',
-      name: 'observation-frames',
-      component: () => import('@/views/ObservationFramesView.vue'),
-      meta: { siteSection: 'archive', needs: ['keycloak'], standalone: true, appOnly: true },
-    },
-    {
-      path: '/portal/:domain/tasks/new',
-      name: 'portal-new-task',
-      component: () => import('@/views/PortalNewTaskView.vue'),
-      meta: { siteSection: 'tasks', needs: ['keycloak'], standalone: true, appOnly: true },
-    },
-    {
-      path: '/portal/:domain/tasks/:task',
-      name: 'portal-task',
-      component: () => import('@/views/PortalTaskView.vue'),
-      meta: { siteSection: 'tasks', needs: ['keycloak'], standalone: true, appOnly: true },
+      children: [
+        { path: ':id(\\d+)/frames', name: 'observation-frames', component: () => import('@/views/ObservationFramesView.vue'), meta: behind('archive') },
+      ],
     },
     // The nights reduced by the site's pyobs-pipeline (specs/plans/2026-12-27-reduction-in-app.md).
     {
       path: '/reduction/:domain',
       name: 'reduction',
-      component: () => import('@/views/ReductionView.vue'),
+      component: () => import('@/views/SiteReductionLayout.vue'),
       meta: { siteTab: 'reduction', needs: ['keycloak'], standalone: true, appOnly: true },
-    },
-    {
-      path: '/reduction/:domain/:id(\\d+)',
-      name: 'reduction-night',
-      component: () => import('@/views/ReductionNightView.vue'),
-      meta: { siteSection: 'reduction', needs: ['keycloak'], standalone: true, appOnly: true },
+      children: [{ path: ':id(\\d+)', name: 'reduction-night', component: () => import('@/views/ReductionNightView.vue'), meta: behind('reduction') }],
     },
     // One site: how it is, and the bar with its services (specs/plans/2026-12-25-site-overview.md). App only.
     {
@@ -206,7 +193,7 @@ const router = createRouter({
       component: () => import('@/views/SiteModulesLayout.vue'),
       meta: { siteTab: 'xmpp', standalone: true, appOnly: true },
       // One module of a site: its controls (XMPP) and its process (web-admin), specs/plans/2026-12-27-modules-and-admin.md. The second
-      // address is for a module that web-admin doesn't know, or that was opened by its XMPP account. No `siteTab`: no bar on phones.
+      // address is for a module that web-admin doesn't know, or that was opened by its XMPP account.
       children: (
         [
           ['process/:host/:module', 'site-process'],
@@ -216,7 +203,7 @@ const router = createRouter({
         path: `${path}/:tab?`,
         name,
         component: () => import('@/views/SiteModuleView.vue'),
-        meta: { siteTab: undefined, siteSection: 'xmpp' as const },
+        meta: behind('xmpp'),
       })),
     },
     // The start screen of a signed-in user without XMPP: one card per site. App only.
