@@ -1,6 +1,6 @@
 # Plan: Reservations in the app
 
-Status: **implemented** (2026-12-31), not released. Tested on an Android phone with the 50cm's portal: create, change, delete.
+Status: **implemented** (2026-12-31), released in 0.32.0. Tested on an Android phone with the 50cm's portal: create, change, delete.
 
 Repos: pyobs-web-client, pyobs-portal (`created_by` instead of `contact`), and one line in the 50cm's site file.
 

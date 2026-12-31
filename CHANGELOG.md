@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-31
+
 ### Added
 
 - App: page for the reservations of a telescope, e.g. for public nights, with an entry of its own in the bar ("Reserved"). Everyone who is signed
