@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useCredentialStore } from '@/composables/useCredentialStore'
@@ -17,6 +18,7 @@ import AccountSection from '@/components/AccountSection.vue'
 
 const emit = defineEmits<{ connect: [jid: string]; edit: [jid: string]; 'edit-site': [domain: string] }>()
 
+const { layout } = useBreakpoint()
 const { sites, logins, loginsOf, addSite, addLogin } = useSiteList()
 const { getPassword, setPassword } = useCredentialStore()
 const { getSite, refreshSite, ensureSite } = useSites()
@@ -190,8 +192,14 @@ async function confirmAdd() {
     </p>
 
     <!-- Kept as a fallback next to the list itself (not just the FAB) since
-         a plain link is easier to find without touch-target guessing. -->
-    <button type="button" class="btn btn-link btn-sm text-muted p-0" style="font-size:0.8rem" @click="openAddSheet()">
+         a plain link is easier to find without touch-target guessing. In wide
+         windows it is the only one: the corner is too far from the list. -->
+    <button
+      type="button"
+      :class="layout === 'phone' ? 'btn btn-link btn-sm text-muted p-0' : 'btn btn-outline-primary'"
+      :style="layout === 'phone' ? 'font-size:0.8rem' : 'min-height:44px'"
+      @click="openAddSheet()"
+    >
       <i class="bi bi-plus-lg me-1"></i>Add a site
     </button>
 
@@ -200,6 +208,7 @@ async function confirmAdd() {
     <AccountSection class="mt-4 mb-5" />
 
     <button
+      v-if="layout === 'phone'"
       type="button"
       class="d-flex align-items-center justify-content-center"
       style="position:fixed; right:20px; bottom:max(28px, env(safe-area-inset-bottom)); width:56px; height:56px; border-radius:28px; background:#0d6efd; color:#fff; border:none; box-shadow:0 6px 16px rgba(0,0,0,0.35)"

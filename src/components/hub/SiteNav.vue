@@ -2,36 +2,54 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { SiteNavEntry, SiteTab } from '@/features/hub/siteNav'
+import { leavePage } from '@/composables/useUnsavedChanges'
+import { goBackBy, stepsBackTo } from '@/utils/historyPaths'
 
-// The bar at the bottom of a site's pages. Going from one service to another replaces the page, so that "Back" always
-// leads to the overview. With more services than fit, the bar scrolls sideways.
-const props = defineProps<{ entries: SiteNavEntry[]; active: SiteTab }>()
+// The navigation between a site's services, at the bottom or (`rail`) at the left. Going from one service to another replaces the page,
+// so that "Back" always leads to the overview. With more services than fit, it scrolls.
+const props = defineProps<{ entries: SiteNavEntry[]; active: SiteTab; rail?: boolean }>()
 const router = useRouter()
 
+const tabAt = (path: string): SiteTab | undefined => props.entries.find((e) => e.path === path)?.tab
+
 function open(entry: SiteNavEntry): void {
-  if (router.currentRoute.value.path === entry.path) return
-  if (props.active === 'overview') void router.push(entry.path)
+  const here = router.currentRoute.value.path
+  if (here === entry.path) return
+  if (tabAt(here)) void move(entry)
+  // From a page behind a service (only the rail is there): first back to the service, or the page and its list would stay in the history.
+  else
+    void leavePage(async () => {
+      const steps = stepsBackTo((path) => tabAt(path) !== undefined)
+      if (steps !== null) await goBackBy(router, steps)
+      if (router.currentRoute.value.path !== entry.path) await move(entry)
+    })
+}
+
+async function move(entry: SiteNavEntry): Promise<void> {
+  if (tabAt(router.currentRoute.value.path) === 'overview') await router.push(entry.path)
   else if (entry.tab === 'overview' && window.history.state?.back === entry.path) router.back()
-  else void router.replace(entry.path)
+  else await router.replace(entry.path)
 }
 
 // The active entry in the middle, as far as the bar can scroll.
 const bar = ref<HTMLElement | null>(null)
 function showActive(): void {
   const entry = bar.value?.querySelector<HTMLElement>('.active')
-  if (bar.value && entry) bar.value.scrollLeft = entry.offsetLeft - (bar.value.clientWidth - entry.offsetWidth) / 2
+  if (!bar.value || !entry) return
+  bar.value.scrollLeft = entry.offsetLeft - (bar.value.clientWidth - entry.offsetWidth) / 2
+  bar.value.scrollTop = entry.offsetTop - (bar.value.clientHeight - entry.offsetHeight) / 2
 }
 onMounted(showActive)
-watch([() => props.active, () => props.entries.length], showActive, { flush: 'post' })
+watch([() => props.active, () => props.entries.length, () => props.rail], showActive, { flush: 'post' })
 
 // A mouse wheel only turns up and down.
 function onWheel(event: WheelEvent): void {
-  if (bar.value && !event.deltaX) bar.value.scrollLeft += event.deltaY
+  if (bar.value && !props.rail && !event.deltaX) bar.value.scrollLeft += event.deltaY
 }
 </script>
 
 <template>
-  <nav class="site-nav" aria-label="Services" data-testid="site-nav">
+  <nav class="site-nav" :class="{ rail }" aria-label="Services" data-testid="site-nav">
     <div ref="bar" class="entries" data-testid="site-nav-entries" @wheel.passive="onWheel">
       <button
         v-for="e in entries"
@@ -106,6 +124,28 @@ function onWheel(event: WheelEvent): void {
 }
 .entry.active {
   color: #6ea8fe;
+}
+.rail {
+  top: 0;
+  right: auto;
+  width: var(--site-rail);
+  padding-top: calc(0.5rem + env(safe-area-inset-top));
+  padding-left: env(safe-area-inset-left);
+  border-top: 0;
+  border-right: 1px solid #2d3035;
+}
+.rail .entries {
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.rail .entry {
+  flex: 0 0 60px;
+  width: 100%;
+}
+.rail .entry.active {
+  background-color: #0d6efd20;
 }
 .entry:focus-visible {
   outline: 2px solid #6ea8fe;

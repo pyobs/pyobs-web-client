@@ -72,6 +72,12 @@ for (const [name, width, height] of [['phone', 360, 740], ['desktop', 1280, 800]
     expect(mock.previews.at(-1)!.auth).toMatch(/^Bearer /)
     expect(await picture(page).evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBe(800)
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+    // next to the status lines where there is room, below them otherwise
+    const [lines, image] = [(await page.locator('.lines').boundingBox())!, (await block(page).boundingBox())!]
+    if (name === 'desktop') {
+      expect(image.x).toBeGreaterThan(lines.x + lines.width)
+      expect(Math.abs(image.y - lines.y)).toBeLessThan(2)
+    } else expect(image.y).toBeGreaterThan(lines.y + lines.height)
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/latest-${name}.png` })
 
     // the same frame isn't loaded again, a newer one is

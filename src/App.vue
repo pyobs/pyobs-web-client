@@ -11,19 +11,29 @@ import { useAppLifecycle } from '@/composables/useAppLifecycle'
 import { useExitGuard } from '@/composables/useExitGuard'
 import { pageOfSite } from '@/router/guard'
 import { modulesPath, shellSite, useSiteNav } from '@/features/hub/siteNav'
+import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useKeyboardAvoidance } from '@/composables/useKeyboardAvoidance'
 
 const { status } = useXmpp()
 const route = useRoute()
 const router = useRouter()
 
-// The bar of a site's services, on their main pages. A large webcam and the form of a reservation have the whole screen.
-const siteEntries = useSiteNav(() => (route.meta.siteTab && !route.query.cam && !route.query.edit ? String(route.params.domain) : ''))
-// Last observations without an archive in the site file belong to the schedule.
-const siteTab = computed(() => (siteEntries.value.some((e) => e.tab === route.meta.siteTab) ? route.meta.siteTab! : 'schedule'))
-
 // The connected site, if its modules are pages of the site. When the connection is lost for good, its Modules page says so.
 const site = computed(shellSite)
+
+// The navigation between a site's services: a bar at the bottom on their main pages, in wide windows a rail at the left, on the pages
+// behind them too. The shell, events and settings belong to the modules. A large webcam and the form of a reservation have the whole
+// screen.
+const { layout } = useBreakpoint()
+const wide = computed(() => layout.value !== 'phone')
+const section = computed(() => route.meta.siteTab ?? (wide.value ? (route.meta.siteSection ?? (route.meta.standalone ? undefined : 'xmpp')) : undefined))
+const siteEntries = useSiteNav(() => {
+  if (!section.value || route.query.cam || route.query.edit) return ''
+  return route.meta.standalone ? String(route.params.domain) : site.value
+})
+const rail = computed(() => wide.value && siteEntries.value.length > 0)
+// Last observations without an archive in the site file belong to the schedule.
+const siteTab = computed(() => siteEntries.value.find((e) => e.tab === section.value)?.tab ?? 'schedule')
 watch(status, (now) => {
   if (now === 'error' && site.value && route.meta.needs?.includes('xmpp')) void router.replace(modulesPath(site.value))
 })
@@ -45,9 +55,9 @@ useKeyboardAvoidance()
 
 <template>
   <!-- Pages that work without XMPP -->
-  <div v-if="route.meta.standalone" :style="{ '--site-nav': siteEntries.length ? '57px' : '0px' }">
+  <div v-if="route.meta.standalone" :class="{ 'beside-rail': rail }" :style="{ '--site-nav': siteEntries.length && !rail ? '57px' : '0px' }">
     <RouterView />
-    <SiteNav v-if="siteEntries.length" :entries="siteEntries" :active="siteTab" />
+    <SiteNav v-if="siteEntries.length" :entries="siteEntries" :active="siteTab" :rail="rail" />
   </div>
 
   <!-- Full-screen spinner while (re)connecting — prevents login-screen flash on reload -->
@@ -63,7 +73,10 @@ useKeyboardAvoidance()
   </div>
 
   <LoginView v-else-if="status !== 'connected'" />
-  <SiteDetailLayout v-else-if="site" :domain="site" />
+  <div v-else-if="site" :class="{ 'beside-rail': rail }">
+    <SiteDetailLayout :domain="site" />
+    <SiteNav v-if="rail" :entries="siteEntries" :active="siteTab" rail />
+  </div>
   <AppLayout v-else />
 
   <!-- Guards against an accidental edge-swipe-back exiting the app from

@@ -9,6 +9,17 @@ const positionNow = (): number | null => {
   return typeof position === 'number' ? position : null
 }
 
+type Page = { ask: () => Promise<boolean>; leaveFreely: (go: () => Promise<unknown>) => Promise<void> }
+// The page that is open, if it can have unsaved changes.
+let open: Page | null = null
+
+// For a way out that takes more than one step in the history: asked once, before the first one.
+export async function leavePage(go: () => Promise<unknown>): Promise<void> {
+  if (!open) return void (await go())
+  const page = open
+  if (await page.ask()) await page.leaveFreely(go)
+}
+
 // Asks before a page with unsaved changes is left, whichever way: a link, the "Back" button, Android's back, or another item on the
 // same page. The page shows DiscardChanges.vue while `asking` is set. Only for a component that is the page of a route.
 export function useUnsavedChanges(unsaved: () => boolean) {
@@ -57,6 +68,7 @@ export function useUnsavedChanges(unsaved: () => boolean) {
     if (!failure) settled = positionNow()
   })
   onUnmounted(() => {
+    if (open === page) open = null
     stop()
     answer(false)
   })
@@ -70,6 +82,9 @@ export function useUnsavedChanges(unsaved: () => boolean) {
       allowed = false
     }
   }
+
+  const page: Page = { ask, leaveFreely }
+  open = page
 
   return { asking, answer, ask, leaveFreely }
 }
