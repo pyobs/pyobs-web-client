@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-31
+
 ### Added
 
 - App: leaving a task, or a new one that has been started, with unsaved changes asks before they are lost, also with Android's back. Duplicating a changed

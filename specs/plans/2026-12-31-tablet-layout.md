@@ -1,6 +1,6 @@
 # Plan: Tablet layout
 
-Status: **in progress**. All steps are implemented (2026-12-31), not released. Open: the unticked checks below.
+Status: **in progress**. All steps are implemented (2026-12-31), released in 0.33.0. Open: the unticked checks below.
 
 Repos: pyobs-web-client only.
 
