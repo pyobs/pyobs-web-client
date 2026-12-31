@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import { useSites } from '@/composables/useSites'
 import { useAdmin } from '@/features/admin/useAdmin'
@@ -46,7 +47,7 @@ function open(host: string, module: string): void {
   >
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 36px" @click="leave(router, siteHome(domain))">Back</button>
+        <BackButton @click="leave(router, siteHome(domain))" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">Admin · {{ siteName }}</h1>
         <RouterLink
           v-if="hasAdminFeature(domain, 'all_logs') && !hasOverview(domain)"

@@ -203,3 +203,40 @@ describe('the schedule', () => {
     expect(p.nights().length).toBe(1)
   })
 })
+
+describe('reservations in the schedule', () => {
+  const r = (id: number, start: string, end: string) => ({ id, start, end, blocked_start: start, blocked_end: end, reason: 'x', cameras_unplugged: false })
+  const night = [r(1, '2026-12-23T20:00:00Z', '2026-12-23T21:00:00Z'), r(2, '2027-01-23T20:00:00Z', '2027-01-23T21:00:00Z')]
+  const begin = (p: ReturnType<typeof portal>, has: boolean) => {
+    const s = createSchedule({ getApi: async () => p.api, date: null, hasReservations: () => has })
+    open.push(s)
+    s.start()
+    return s
+  }
+  it('are asked for only where there are any', async () => {
+    const p = portal()
+    const s = begin(p, false)
+    await settle()
+    expect(p.count('reservations/')).toBe(0)
+    expect(s.reservationsFailed.value).toBe(false)
+  })
+  it('are those of the shown night, also the ones that are over', async () => {
+    const p = portal((path) => (path === 'reservations/' ? page(night) : undefined))
+    const s = begin(p, true)
+    await settle()
+    expect(p.calls.find((c) => c.path === 'reservations/')!.params.all).toBe('true')
+    expect(s.reservations.value.map((x) => x.id)).toEqual([1])
+  })
+  it('do not take the schedule with them when they fail, and the last ones stay', async () => {
+    let broken = false
+    const p = portal((path) => (path === 'reservations/' ? (broken ? { status: 500, data: {}, available: true } : page(night)) : undefined))
+    const s = begin(p, true)
+    await settle()
+    broken = true
+    await vi.advanceTimersByTimeAsync(REFRESH_MS)
+    expect(s.error.value).toBeNull()
+    expect(s.observations.value).toHaveLength(1)
+    expect(s.reservationsFailed.value).toBe(true)
+    expect(s.reservations.value.map((x) => x.id)).toEqual([1])
+  })
+})

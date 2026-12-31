@@ -88,7 +88,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
       "client_id": "pyobs-app"
     },
     "services": [
-      { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/" },
+      { "type": "portal", "url": "https://observe.<domain>/", "api": "https://observe.<domain>/api/", "schema": "https://observe.<domain>/api/schema/", "reservations": true },
       { "type": "admin", "url": "https://admin.<domain>/", "api": "https://admin.<domain>/api/" },
       { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
       { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 },
@@ -107,6 +107,8 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   `archive` or a `pipeline` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
   server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.
   `login` (`image` only, default `false`) says that the service wants the login token.
+  `reservations` (`portal` only, default `false`) says that the telescope can be reserved: the bar gets the entry "Reserved" and the schedule marks
+  reserved time. It has to match the portal's `RESERVATIONS_ENABLED`, since a portal with reservations switched off answers with an empty list.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
   apply on top. The XMPP standard for this (XEP-0156, `/.well-known/host-meta`) is not read.
 - **Serving it:** the bare domain is the XMPP domain, so something there has to serve HTTPS: nginx,
@@ -351,8 +353,8 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
 ### Site overview and bar (2026-12-25)
 
 A card only shows how the site is, a tap opens `/site/<domain>`: the same facts, each leading to its page, and a bar at the
-bottom with an entry per service in the site file (`src/features/hub/siteNav.ts`). The bar is on the main page of each
-service, not on detail pages, and only in the app. Replaces the buttons on the card. Details in
+bottom (`src/features/hub/siteNav.ts`). Its entries are grouped by what one can do, not by service (since 2026-12-31): the portal is behind
+"Schedule", "Tasks" and "Reserved". The site file decides which ones there are. The bar is on the main page of each entry, not on detail pages, and only in the app. Replaces the buttons on the card. Details in
 `specs/plans/2026-12-25-site-overview.md`.
 
 ## Backward compatibility

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { skyBands, type Night, type Site } from '@/features/portal/night'
 import { stateLabel, type Observation } from '@/features/portal/observations'
+import type { Reservation } from '@/features/portal/reservations'
 import { clock, isRunning, isShown, layoutTimeline, lengthText, type Block, type Timeline } from '@/features/portal/timeline'
 
 // The observations of a night, time running down. Scrolls by itself: to the present when it appears, and never because
@@ -16,11 +17,12 @@ const props = defineProps<{
   selected: number | null
   // Whether every observation is in the list: only then nothing planned means free.
   complete: boolean
+  reservations?: Reservation[]
 }>()
-const emit = defineEmits<{ select: [id: number] }>()
+const emit = defineEmits<{ select: [id: number]; reservation: [id: number] }>()
 
 const bands = computed(() => skyBands(props.site, props.night))
-const line = computed<Timeline>(() => layoutTimeline(props.observations.filter((o) => isShown(o, props.now)), props.night, bands.value, props.now))
+const line = computed<Timeline>(() => layoutTimeline(props.observations.filter((o) => isShown(o, props.now)), props.night, bands.value, props.now, props.reservations))
 const nowY = computed(() => (props.now >= props.night.start && props.now < props.night.end ? line.value.yOf(props.now) : null))
 
 const box = ref<HTMLElement | null>(null)
@@ -36,10 +38,11 @@ function toNow(): void {
   if (box.value && nowY.value !== null) box.value.scrollTop = nowY.value + TOP - box.value.clientHeight / 3
   measure()
 }
-// The present, or else where the first observation begins.
+// The present, or else where the first observation or reservation begins.
 function toStart(): void {
   if (nowY.value !== null) return toNow()
-  if (box.value) box.value.scrollTop = Math.max(0, (line.value.blocks[0]?.top ?? 0) - 24)
+  const firsts = [line.value.blocks[0]?.top, line.value.reserved[0]?.warmUp?.top ?? line.value.reserved[0]?.top].filter((y) => y !== undefined)
+  if (box.value && firsts.length) box.value.scrollTop = Math.max(0, Math.min(...firsts) - 24)
   measure()
 }
 
@@ -101,8 +104,24 @@ const column = (b: Block) => ({ left: `${(100 * b.lane) / b.lanes}%`, width: `ca
         </div>
         <div class="content">
           <div v-for="f in line.folds" :key="`f${f.from}`" class="fold small text-muted" :style="{ top: px(f.top), height: px(f.height) }" data-testid="schedule-fold">
-            {{ lengthText(f.to - f.from) }}{{ complete ? ' free' : '' }}
+            <span class="text-truncate">{{ lengthText(f.to - f.from) }}{{ f.reserved !== undefined ? ` reserved: ${f.reserved}` : complete ? ' free' : '' }}</span>
           </div>
+          <template v-for="r in line.reserved" :key="`r${r.reservation.id}`">
+            <div v-if="r.warmUp" class="warm-up" :style="{ top: px(r.warmUp.top), height: px(r.warmUp.height) }" data-testid="schedule-warm-up">
+              <span class="reserved-label">Warm-up</span>
+            </div>
+            <button
+              v-if="r.height > 0"
+              type="button"
+              class="reserved"
+              :style="{ top: px(r.top), height: px(r.height) }"
+              :aria-label="`Reserved: ${r.reservation.reason}, ${clock(r.reservation.start)} to ${clock(r.reservation.end)}`"
+              :data-testid="`schedule-reserved-${r.reservation.id}`"
+              @click="emit('reservation', r.reservation.id)"
+            >
+              <span v-if="r.label" class="reserved-label">Reserved: {{ r.reservation.reason }}</span>
+            </button>
+          </template>
           <button
             v-for="b in line.blocks"
             :key="b.obs.id"
@@ -180,6 +199,43 @@ const column = (b: Block) => ({ left: `${(100 * b.lane) / b.lanes}%`, width: `ca
   align-items: center;
   justify-content: center;
   border-block: 1px dashed rgba(255, 255, 255, 0.25);
+}
+/* Hatched, so that it is never color alone. */
+.reserved,
+.warm-up {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #b58900;
+  text-align: left;
+}
+.reserved {
+  background: repeating-linear-gradient(45deg, rgba(255, 193, 7, 0.32) 0 6px, rgba(255, 193, 7, 0.1) 6px 14px);
+}
+.warm-up {
+  border-bottom: 0;
+  border-style: dashed;
+  background: repeating-linear-gradient(45deg, rgba(255, 193, 7, 0.14) 0 3px, transparent 3px 14px);
+}
+.reserved-label {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  max-width: calc(100% - 2px);
+  overflow: hidden;
+  padding: 0 7px;
+  border-radius: 2px;
+  background: #3a2f0b;
+  color: #ffe08a;
+  font-size: 0.8rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reserved:focus-visible {
+  outline: 2px solid #6ea8fe;
 }
 .tap {
   position: absolute;

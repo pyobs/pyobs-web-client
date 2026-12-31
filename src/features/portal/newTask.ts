@@ -4,7 +4,7 @@ import { CODE_MAX, NAME_MAX, PRIORITY_MAX, numberOf } from './taskForm'
 // A task made from scratch: what is typed, what is wrong with it, the body to send. No Vue in here.
 
 export type ProjectChoice = { code: string; name: string; users: string[]; public: boolean }
-export type Me = { username: string; isSuperuser: boolean; restricted: boolean }
+export type Me = { username: string; isSuperuser: boolean; restricted: boolean; canManageReservations: boolean }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -21,7 +21,7 @@ export function parseProjects(raw: unknown): ProjectChoice[] | null {
 
 export function parseMe(raw: unknown): Me | null {
   if (!isObject(raw) || typeof raw.username !== 'string') return null
-  return { username: raw.username, isSuperuser: raw.is_superuser === true, restricted: raw.restricted === true }
+  return { username: raw.username, isSuperuser: raw.is_superuser === true, restricted: raw.restricted === true, canManageReservations: raw.can_manage_reservations === true }
 }
 
 // The portal lets a task be written in a project the user is a member of (or any project for a superuser); a public

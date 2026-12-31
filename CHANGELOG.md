@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-31
+
+### Added
+
+- App: page for the reservations of a telescope, e.g. for public nights, with an entry of its own in the bar ("Reserved"). Everyone who is signed
+  in sees them, whoever may manage them in the portal can also add, change and delete them. Times are entered in the phone's time zone, with UTC next to
+  it. Where cameras will be unplugged, a button leads to the handover page. Only at sites whose site file has `"reservations": true` on
+  its `portal` service.
+- App: the schedule of a night marks reserved time and the warm-up of the cameras before it.
+
+### Changed
+
+- App: the bar of a site is grouped by what one can do, not by service: "Portal" is now "Schedule" and "Tasks", and "Logs" comes right after
+  "Overview".
+- "Back" in the header of a page is an arrow now, the same on every page and larger to tap.
+
 ## [0.31.0] - 2026-12-31
 
 ### Added

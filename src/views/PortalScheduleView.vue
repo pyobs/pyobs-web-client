@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { App } from '@capacitor/app'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import NightTimeline from '@/components/portal/NightTimeline.vue'
 import ObservationPanel from '@/components/portal/ObservationPanel.vue'
@@ -15,7 +16,7 @@ import { mayHaveFrames, type Observation } from '@/features/portal/observations'
 import { isShown, projectColor } from '@/features/portal/timeline'
 import { createSchedule } from '@/features/portal/useSchedule'
 import { leave } from '@/utils/navigateBack'
-import { siteHome } from '@/features/hub/siteNav'
+import { hasReservations, reservationsPath, siteHome } from '@/features/hub/siteNav'
 
 // What the telescope of a site does in one night, as the portal knows it. Read-only. Needs a Keycloak login, not XMPP.
 const route = useRoute()
@@ -24,8 +25,8 @@ const domain = String(route.params.domain)
 const base = `/portal/${encodeURIComponent(domain)}`
 const siteName = computed(() => useSites().getSite(domain).site?.name ?? domain)
 
-const schedule = createSchedule({ getApi: () => portalAdapterOf(domain), date: isDate(route.query.night) ? route.query.night : null })
-const { site, night, isTonight, observations, rest, restDate, names, projects, superuser, error, fetchedAt, loading, date } = schedule
+const schedule = createSchedule({ getApi: () => portalAdapterOf(domain), date: isDate(route.query.night) ? route.query.night : null, hasReservations: () => hasReservations(useSites().getSite(domain).site) })
+const { site, night, isTonight, observations, reservations, reservationsFailed, rest, restDate, names, projects, superuser, error, fetchedAt, loading, date } = schedule
 
 const now = ref(Date.now())
 let clockTimer: ReturnType<typeof setInterval> | undefined
@@ -102,9 +103,8 @@ const problem = computed(() => {
     <div class="w-100 mx-auto d-flex flex-column flex-grow-1" style="max-width: 720px; min-height: 0">
       <header class="px-2 pb-2">
         <div class="d-flex align-items-center gap-2 mb-2">
-          <button type="button" class="btn btn-outline-secondary btn-sm" style="min-height: 44px" @click="leave(router, siteHome(domain))">Back</button>
+          <BackButton @click="leave(router, siteHome(domain))" />
           <h1 class="h6 mb-0 flex-grow-1 text-truncate">Schedule · {{ siteName }}</h1>
-          <RouterLink :to="base" replace class="btn btn-outline-secondary btn-sm d-flex align-items-center" style="min-height: 44px">Tasks</RouterLink>
           <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="schedule.reload()"><i class="bi bi-arrow-clockwise"></i></button>
         </div>
         <div v-if="night" class="d-flex align-items-center gap-2">
@@ -125,8 +125,9 @@ const problem = computed(() => {
         <p v-else-if="error" class="text-warning small mb-0 mt-2" data-testid="schedule-error">
           {{ problem }}<template v-if="fetchedAt"> Last data {{ formatAge((now - fetchedAt) / 1000) }}.</template>
         </p>
-        <p v-else-if="fetchedAt !== null && shown.length === 0" class="text-muted small mb-0 mt-2" data-testid="schedule-empty">Nothing planned or observed in this night.</p>
+        <p v-else-if="fetchedAt !== null && shown.length === 0 && reservations.length === 0 && !reservationsFailed" class="text-muted small mb-0 mt-2" data-testid="schedule-empty">Nothing planned or observed in this night.</p>
         <p v-else-if="fetchedAt === null" class="text-muted small mb-0 mt-2"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
+        <p v-if="reservationsFailed && !error" class="text-warning small mb-0 mt-1" data-testid="schedule-reservations-failed">Reservations could not be loaded.</p>
       </header>
 
       <NightTimeline
@@ -139,8 +140,10 @@ const problem = computed(() => {
         :name-of="nameOf"
         :color-of="colorOf"
         :selected="selected"
-        :complete="superuser === true"
+        :complete="superuser === true && !reservationsFailed"
+        :reservations="reservations"
         @select="(id) => (selected = selected === id ? null : id)"
+        @reservation="router.push(reservationsPath(domain))"
       />
       <ObservationPanel
         v-if="current"

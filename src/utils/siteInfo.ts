@@ -13,8 +13,9 @@ import { isLocalDomain, localStackPort } from '@/utils/localStack'
 // asked if the login server lists its domain (utils/sharedService.ts).
 
 // `name` and `interval` (seconds) are for webcams, a site can have several. `site` is for a shared service: the SITEID in
-// the FITS headers of this site. `login` is for an `image` service: it wants the login token.
-export type SiteService = { type: string; url: string; api?: string; schema?: string; name?: string; interval?: number; site?: string; login?: true }
+// the FITS headers of this site. `login` is for an `image` service: it wants the login token. `reservations` is for a `portal`
+// that has them switched on.
+export type SiteService = { type: string; url: string; api?: string; schema?: string; name?: string; interval?: number; site?: string; login?: true; reservations?: true }
 
 const SHARED_TYPES = ['archive', 'pipeline']
 
@@ -138,10 +139,11 @@ export function parseSiteInfo(
     const label = text(entry.name)
     const siteId = shared ? text(entry.site) : undefined
     const login = type === 'image' && entry.login === true
+    const reservations = type === 'portal' && entry.reservations === true
     const interval = typeof entry.interval === 'number' && Number.isFinite(entry.interval) && entry.interval > 0 ? entry.interval : undefined
     site.services.push({
       type, url, ...(api ? { api } : {}), ...(schema ? { schema } : {}), ...(label ? { name: label } : {}), ...(interval ? { interval } : {}), ...(siteId ? { site: siteId } : {}),
-      ...(login ? { login } : {}),
+      ...(login ? { login } : {}), ...(reservations ? { reservations } : {}),
     })
   }
 

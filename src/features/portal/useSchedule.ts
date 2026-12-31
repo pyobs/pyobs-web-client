@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
 import type { PortalAdapter } from './adapter'
-import { fetchMe, fetchProjects, fetchSite, fetchTaskNames, listObservationsBetween, type TaskError, type TaskName } from './api'
+import { fetchMe, fetchProjects, fetchSite, fetchTaskNames, listObservationsBetween, listReservations, type TaskError, type TaskName } from './api'
 import { nightAt, nightOf, stepDate, tonight, type Night, type Site } from './night'
 import { NIGHT_STATES, SCHEDULE_STATES, type Observation } from './observations'
+import type { Reservation } from './reservations'
 import { GRACE_MS } from './timeline'
 
 // The observations of one night, read again while the screen is shown. The caller says when it is in the background
@@ -15,6 +16,8 @@ type Options = {
   getApi: () => Promise<PortalAdapter | null>
   // The night to begin with (`2026-12-23`), null for tonight.
   date: string | null
+  // Whether the telescope can be reserved, asked when the site is known.
+  hasReservations?: () => boolean
 }
 
 export function createSchedule(options: Options) {
@@ -27,6 +30,9 @@ export function createSchedule(options: Options) {
   // What of the last night still runs or is planned, while "tonight" is already the next one.
   const rest = ref<Observation[]>([])
   const restDate = ref('')
+  // Of all nights. Without an answer the last ones stay.
+  const allReservations = ref<Reservation[]>([])
+  const reservationsFailed = ref(false)
   const names = ref(new Map<string, TaskName>())
   const projects = ref<{ code: string; name: string }[]>([])
   // Null until known. Others than superusers don't see everything.
@@ -86,13 +92,16 @@ export function createSchedule(options: Options) {
     // Between sunrise and noon the last night isn't over yet.
     const last = nightAt(site.value, now)
     const hasRest = isTonight.value && last.date !== shown.date
-    const [main, left] = await Promise.all([
+    const [main, left, reserved] = await Promise.all([
       listObservationsBetween(api, NIGHT_STATES, shown.start, shown.end),
       hasRest ? listObservationsBetween(api, SCHEDULE_STATES, now - GRACE_MS, shown.start) : null,
+      options.hasReservations?.() ? listReservations(api) : null,
     ])
     if (started !== generation) return null
     if (!main.ok) return main.error
     observations.value = main.value
+    if (reserved?.ok) allReservations.value = reserved.value
+    reservationsFailed.value = reserved !== null && !reserved.ok
     // Without an answer the hint is just not there.
     rest.value = left?.ok ? left.value.filter((o) => o.start >= last.start && (o.state === 'in_progress' || o.end > now)) : []
     restDate.value = last.date
@@ -146,8 +155,14 @@ export function createSchedule(options: Options) {
     void load()
   }
 
+  // The ones of the shown night, with their warm-up.
+  const reservations = computed(() => {
+    const n = night.value
+    return n ? allReservations.value.filter((r) => r.blockedStart < n.end && r.end > n.start) : []
+  })
+
   return {
-    site, night, isTonight, observations, rest, restDate, names, projects, superuser, error, fetchedAt, loading,
+    site, night, isTonight, observations, reservations, reservationsFailed, rest, restDate, names, projects, superuser, error, fetchedAt, loading,
     // The night as the address of the screen has it, null for tonight.
     date: computed(() => (isTonight.value ? null : (night.value?.date ?? selected.value))),
     show,

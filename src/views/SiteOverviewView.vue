@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import LatestImage from '@/components/hub/LatestImage.vue'
 import { archiveImages } from '@/composables/useArchive'
@@ -106,7 +107,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
       <div class="d-flex align-items-center gap-2 mb-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm target" @click="leave(router, '/hub')">Back</button>
+        <BackButton @click="leave(router, '/hub')" />
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
         <span v-if="place" class="small text-nowrap" :title="place.phase">
           <i class="bi me-1" :class="place.icon"></i>{{ place.time }} <span class="text-muted">{{ place.phase }}</span>
@@ -121,12 +122,12 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
       <p v-else-if="!known && looked" class="text-muted small" data-testid="overview-unknown">This site has no overview in this app.</p>
 
       <div v-if="known" class="pyobs-card py-0">
-        <RouterLink v-if="paths.has('portal')" :to="paths.get('portal')!" class="line" data-testid="overview-observation">
+        <RouterLink v-if="paths.has('schedule')" :to="paths.get('schedule')!" class="line" data-testid="overview-observation">
           <i class="bi bi-binoculars text-secondary"></i>
           <span class="what" :class="{ 'text-warning': observationLine?.tone === 'warning' }">{{ observationLine?.text ?? 'Schedule' }}</span>
           <i class="bi bi-chevron-right text-secondary"></i>
         </RouterLink>
-        <RouterLink v-if="last && paths.has('portal')" :to="observations" class="line" data-testid="overview-last">
+        <RouterLink v-if="last && paths.has('schedule')" :to="observations" class="line" data-testid="overview-last">
           <i class="bi bi-clock-history text-secondary"></i>
           <span class="what">Last: {{ last.name }}, {{ stateLabel(last.obs.state) }} <span class="text-muted">{{ formatAge((now - last.obs.end) / 1000) }}</span></span>
           <i class="bi bi-chevron-right text-secondary"></i>

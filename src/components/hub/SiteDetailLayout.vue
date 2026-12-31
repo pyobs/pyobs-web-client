@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BackButton from '@/components/BackButton.vue'
 import { modulesPath } from '@/features/hub/siteNav'
 import { goUp } from '@/utils/navigateBack'
 
@@ -17,7 +18,7 @@ const title = computed(() => TITLES[String(route.name)] ?? '')
 <template>
   <div class="site-detail vh-100 d-flex flex-column text-light">
     <header class="d-flex align-items-center gap-2 px-2 pb-2">
-      <button type="button" class="btn btn-outline-secondary btn-sm target" @click="goUp(router, modulesPath(props.domain))">Back</button>
+      <BackButton @click="goUp(router, modulesPath(props.domain))" />
       <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ title }}</h1>
     </header>
     <main class="flex-grow-1 overflow-auto px-3 pt-2">

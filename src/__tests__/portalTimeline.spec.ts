@@ -106,3 +106,70 @@ describe('the timeline', () => {
     expect(projectColor(-1)).toBe('#6c757d')
   })
 })
+
+describe('reserved time', () => {
+  const SKY_DATE = '2026-12-23'
+  const reservation = (id: number, start: string, end: string, warm = 0) => ({
+    id, start: Date.parse(start), end: Date.parse(end), blockedStart: Date.parse(start) - warm * 60_000, blockedEnd: Date.parse(end),
+    reason: `R${id}`, createdBy: null, camerasUnplugged: warm > 0,
+  })
+  const layout = (list: Observation[], reserved: ReturnType<typeof reservation>[], date = SKY_DATE) => {
+    const night = nightOf(SITE, date)
+    return { night, line: layoutTimeline(list, night, skyBands(SITE, night), NOW, reserved) }
+  }
+  const monotonic = ({ night, line }: ReturnType<typeof layout>) => {
+    for (let t = night.start, last = -1; t <= night.end; t += 60_000) {
+      const y = line.yOf(t)
+      expect(y).toBeGreaterThan(last)
+      last = y
+    }
+  }
+
+  it('lies behind an observation that still runs, in one column, with the warm-up before it', () => {
+    const { night, line } = layout([obs(1, '2026-12-24T03:50:00Z', 60, 'completed')], [reservation(7, '2026-12-24T04:00:00Z', '2026-12-24T06:00:00Z', 45)])
+    expect(line.blocks[0]!.lanes).toBe(1)
+    const [band] = line.reserved
+    expect(band!.top).toBeCloseTo(line.yOf(Date.parse('2026-12-24T04:00:00Z')))
+    expect(band!.top + band!.height).toBeCloseTo(line.yOf(Date.parse('2026-12-24T06:00:00Z')))
+    expect(band!.warmUp!.top).toBeCloseTo(line.yOf(Date.parse('2026-12-24T03:15:00Z')))
+    expect(band!.warmUp!.top + band!.warmUp!.height).toBeCloseTo(band!.top)
+    monotonic({ night, line })
+  })
+  it('of some minutes still has room for its text', () => {
+    const l = layout([], [reservation(7, '2026-12-24T04:00:00Z', '2026-12-24T04:03:00Z')])
+    expect(l.line.reserved[0]).toMatchObject({ height: MIN_BLOCK, label: true, warmUp: null })
+    monotonic(l)
+  })
+  it('in daylight is folded and says why, not that it is free', () => {
+    const night = nightOf(SITE, SKY_DATE)
+    const day = skyBands(SITE, night).filter((b) => b.level === 'day').sort((a, b) => b.to - b.from - (a.to - a.from))[0]!
+    const from = new Date(day.from + 600_000).toISOString()
+    const l = layout([], [reservation(7, from, new Date(day.from + 600_000 + 2 * 3_600_000).toISOString())])
+    const fold = l.line.folds.find((f) => f.reserved !== undefined)!
+    expect(fold).toMatchObject({ reserved: 'R7', height: FOLD_HEIGHT })
+    expect(fold.to - fold.from).toBe(2 * 3_600_000)
+    expect(l.line.reserved[0]!.label).toBe(false)
+    monotonic(l)
+  })
+  it('over noon is in both nights, each with its part', () => {
+    const { start, end } = nightOf(SITE, SKY_DATE)
+    const long = reservation(7, new Date(end - 3_600_000).toISOString(), new Date(end + 7_200_000).toISOString(), 45)
+    const first = layout([], [long])
+    expect(first.line.reserved[0]!.top + first.line.reserved[0]!.height).toBeCloseTo(first.line.height)
+    const second = layout([], [long], '2026-12-24')
+    expect(second.night.start).toBe(end)
+    expect(second.line.reserved[0]).toMatchObject({ top: 0, warmUp: null })
+    expect(layout([], [reservation(8, new Date(start - 7_200_000).toISOString(), new Date(start).toISOString())]).line.reserved).toEqual([])
+  })
+  it('only the warm-up is in this night: no empty band, no label', () => {
+    const { end } = nightOf(SITE, SKY_DATE)
+    const l = layout([], [reservation(7, new Date(end).toISOString(), new Date(end + 3_600_000).toISOString(), 45)])
+    expect(l.line.reserved[0]).toMatchObject({ height: 0, label: false })
+    expect(l.line.reserved[0]!.warmUp!.height).toBeGreaterThan(0)
+  })
+  it('a warm-up during the reservation before begins after it', () => {
+    const { line } = layout([], [reservation(8, '2026-12-24T05:15:00Z', '2026-12-24T06:00:00Z', 45), reservation(7, '2026-12-24T04:00:00Z', '2026-12-24T05:00:00Z')])
+    expect(line.reserved.map((r) => r.reservation.id)).toEqual([7, 8])
+    expect(line.reserved[1]!.warmUp!.top).toBeCloseTo(line.reserved[0]!.top + line.reserved[0]!.height)
+  })
+})

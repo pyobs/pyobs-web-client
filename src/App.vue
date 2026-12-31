@@ -17,10 +17,10 @@ const { status } = useXmpp()
 const route = useRoute()
 const router = useRouter()
 
-// The bar of a site's services, on their main pages. A large webcam has the whole screen.
-const siteEntries = useSiteNav(() => (route.meta.siteTab && !route.query.cam ? String(route.params.domain) : ''))
-// Last observations without an archive in the site file belong to the portal.
-const siteTab = computed(() => (siteEntries.value.some((e) => e.tab === route.meta.siteTab) ? route.meta.siteTab! : 'portal'))
+// The bar of a site's services, on their main pages. A large webcam and the form of a reservation have the whole screen.
+const siteEntries = useSiteNav(() => (route.meta.siteTab && !route.query.cam && !route.query.edit ? String(route.params.domain) : ''))
+// Last observations without an archive in the site file belong to the schedule.
+const siteTab = computed(() => (siteEntries.value.some((e) => e.tab === route.meta.siteTab) ? route.meta.siteTab! : 'schedule'))
 
 // The connected site, if its modules are pages of the site. When the connection is lost for good, its Modules page says so.
 const site = computed(shellSite)

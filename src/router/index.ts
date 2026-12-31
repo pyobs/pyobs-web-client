@@ -137,16 +137,23 @@ const router = createRouter({
       path: '/portal/:domain',
       name: 'portal-tasks',
       component: () => import('@/views/PortalTasksView.vue'),
-      meta: { siteTab: 'portal', needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteTab: 'tasks', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     // The schedule of a night (specs/plans/2026-12-24-portal-schedule-in-app.md).
     {
       path: '/portal/:domain/schedule',
       name: 'portal-schedule',
       component: () => import('@/views/PortalScheduleView.vue'),
-      meta: { siteTab: 'portal', needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { siteTab: 'schedule', needs: ['keycloak'], standalone: true, appOnly: true },
     },
     // What was observed last, and its frames in the archive (specs/plans/2026-12-25-archive-frames-in-app.md).
+    // The reservations of a telescope, only at sites that have them (specs/plans/2026-12-31-reservations-in-app.md). App only.
+    {
+      path: '/reservations/:domain',
+      name: 'reservations',
+      component: () => import('@/views/ReservationsView.vue'),
+      meta: { siteTab: 'reservations', needs: ['keycloak'], standalone: true, appOnly: true },
+    },
     {
       path: '/portal/:domain/observations',
       name: 'portal-observations',

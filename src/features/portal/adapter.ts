@@ -12,7 +12,7 @@ export type PortalResponse = {
 }
 
 export type PortalRequest = {
-  method?: 'GET' | 'POST' | 'PATCH'
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   body?: unknown
   // Query parameters, added to the path by the adapter.
   params?: Record<string, string>

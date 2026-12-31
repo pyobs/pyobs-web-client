@@ -362,13 +362,13 @@ test('a card has no buttons, a tap opens the overview, and the bar leads to the 
   await expect(page.getByTestId('overview-roof')).toHaveText('Roof: closed')
   await expect(page.getByTestId('overview-modules')).toContainText('camera')
   // the modules and logs for the saved login, and one entry per service in the site file: no archive, no webcams
-  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Modules', 'Logs', 'Portal', 'Weather'])
+  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Logs', 'Modules', 'Schedule', 'Tasks', 'Weather'])
   await expect(nav(page, 'overview')).toHaveAttribute('aria-current', 'page')
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   await shot(page, 'overview')
 
   // from service to service, then back: the overview, not the service before
-  await nav(page, 'portal').click()
+  await nav(page, 'schedule').click()
   await expect(page).toHaveURL(/schedule$/)
   await nav(page, 'weather').click()
   await expect(page).toHaveURL(/site-weather/)
@@ -383,7 +383,7 @@ test('a card has no buttons, a tap opens the overview, and the bar leads to the 
   await expect(page).toHaveURL(new RegExp(`/xmpp/${IAG}$`))
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
-  await nav(page, 'portal').click()
+  await nav(page, 'schedule').click()
   await nav(page, 'overview').click()
   await expect(page).toHaveURL(new RegExp(`/site/${IAG}$`))
   // the same with Android's back
@@ -503,8 +503,7 @@ test('the tasks of a site are listed, and a task opens', async ({ page }) => {
   await mockSites(page)
   await page.goto('/hub')
   await card(page, IAG).click()
-  await page.getByTestId('site-nav-portal').click()
-  await page.getByRole('link', { name: 'Tasks' }).click()
+  await page.getByTestId('site-nav-tasks').click()
   await expect(page).toHaveURL(/\/portal\/iag50srv/)
   await expect(page.getByTestId('portal-task-M31')).toBeVisible()
   await expect(page.getByTestId('portal-task-M33')).toHaveCount(0)
@@ -663,7 +662,7 @@ test('the schedule opens at the present, and a tap leads to the task and back', 
   await mockPortalAt(page, SCHEDULE_NOW.getTime())
   await page.goto('/hub')
   await card(page, IAG).click()
-  await page.getByTestId('site-nav-portal').click()
+  await page.getByTestId('site-nav-schedule').click()
   await expect(page.getByTestId('schedule-night')).toContainText('Tonight, 23 Dec 2026')
   await expect(page.getByTestId('schedule-now')).toBeInViewport()
   const running = page.getByTestId('schedule-obs-1')
