@@ -18,9 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - App: larger buttons on the pages of a site on tablets. On the start screen, "Add a site" is at the list there instead of in the corner.
+- "Open" and "Close" of a roof need a second tap, like the commands that move a telescope.
 
 ### Fixed
 
+- "Stop" of a roof and a telescope was disabled until "Open", "Close", "Init" or "Park" had been answered, which can be after the whole movement. Now it can
+  be used at any time.
 - App: saving one part of a task, e.g. its priority, no longer resets what was typed in the target and not saved yet.
 
 ## [0.32.0] - 2026-12-31
