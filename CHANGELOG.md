@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   site without one (#153).
 - App: Events and Shell have their own entries in the bar of a site with an XMPP login. They are there without a connection too, and offer to
   connect (#157).
+- Images of cameras, videos and spectrographs are loaded without setting up VFS endpoints, if the site file has them (service `vfs`), with the
+  login of the pyobs account if it says so. Endpoints entered by hand still work and win over those of the site (#156).
 - "Login settings" in the connection indicator opens the settings of the connected XMPP login, e.g. its VFS endpoints, without disconnecting (#157).
 
 ### Changed

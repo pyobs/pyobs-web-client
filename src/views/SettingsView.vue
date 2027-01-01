@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import SiteVfsEndpoints from '@/components/SiteVfsEndpoints.vue'
 import { ref, watch } from 'vue'
 import { useVfsConfig, type VfsEndpoint } from '@/composables/useVfsConfig'
 import { appFeatures } from '@/features/hub/appOnly'
 import PrivacyLink from '@/components/PrivacyLink.vue'
 import AccountSection from '@/components/AccountSection.vue'
 
-const { vfsEndpoints, addEndpoint, updateEndpoint, removeEndpoint, hasToken } = useVfsConfig()
+const { vfsEndpoints, siteEndpoints, addEndpoint, updateEndpoint, removeEndpoint, hasToken } = useVfsConfig()
 
 // Per-root "is a token stored" flag for the list display below — fetched
 // async, never exposes the token itself. Recomputed whenever the endpoint
@@ -83,7 +84,9 @@ async function save() {
       <code>grab_data()</code>) to an HTTP base URL this browser can fetch directly.
     </p>
 
-    <p v-if="vfsEndpoints.length === 0 && editingIndex === null" class="text-muted" style="font-size:0.85rem">
+    <SiteVfsEndpoints :endpoints="siteEndpoints" />
+
+    <p v-if="vfsEndpoints.length === 0 && siteEndpoints.length === 0 && editingIndex === null" class="text-muted" style="font-size:0.85rem">
       <i class="bi bi-info-circle me-1"></i>
       No VFS endpoints configured yet.
     </p>

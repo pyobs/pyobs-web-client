@@ -5,7 +5,7 @@
 // spectrograph has no window/binning/gain/image-format controls to speak of.
 import { ref, computed, watch, onUnmounted, type DeepReadonly } from 'vue'
 import { useXmpp, type PyobsModule } from '@/composables/useXmpp'
-import { useVfsConfig } from '@/composables/useVfsConfig'
+import { useVfsFile } from '@/composables/useVfsFile'
 import { isMethodPermitted, NOT_PERMITTED_TITLE } from '@/utils/acl'
 import type { CommandSchema } from '@/pyobs-codec'
 import StatusRow from '@/components/StatusRow.vue'
@@ -13,7 +13,7 @@ import FitsCanvas from '@/components/FitsCanvas.vue'
 
 const props = defineProps<{ jid: string }>()
 const { modules, executeMethod, subscribeState } = useXmpp()
-const { resolveVfsEndpoint } = useVfsConfig()
+const { loadVfsFile } = useVfsFile()
 
 const currentModule = computed(() => modules.value.find((m) => m.jid === props.jid))
 
@@ -69,20 +69,12 @@ async function grabOne(mod: DeepReadonly<PyobsModule>, schema: CommandSchema): P
   }
 
   const path = String(result.value)
-  const resolved = await resolveVfsEndpoint(path)
-  if (!resolved) {
-    errors.value = { ...errors.value, [mod.jid]: `No VFS endpoint configured for "${path}" — add one under "Login settings" in the connection menu.` }
+  const file = await loadVfsFile(path)
+  if (!file.bytes) {
+    errors.value = { ...errors.value, [mod.jid]: file.error }
     return false
   }
-
-  const headers: HeadersInit = {}
-  if (resolved.endpoint.token) headers['Authorization'] = `Bearer ${resolved.endpoint.token}`
-  const response = await fetch(resolved.url, { headers })
-  if (!response.ok) {
-    errors.value = { ...errors.value, [mod.jid]: `Fetching spectrum failed: HTTP ${response.status}` }
-    return false
-  }
-  images.value = { ...images.value, [mod.jid]: new Uint8Array(await response.arrayBuffer()) }
+  images.value = { ...images.value, [mod.jid]: file.bytes }
   return true
 }
 

@@ -27,7 +27,7 @@
 import { ref, computed, watch, onUnmounted, type DeepReadonly } from 'vue'
 import { Strophe } from 'strophe.js'
 import { useXmpp, type PyobsModule } from '@/composables/useXmpp'
-import { useVfsConfig } from '@/composables/useVfsConfig'
+import { useVfsFile } from '@/composables/useVfsFile'
 import { allMethodsPermitted, isMethodPermitted, NOT_PERMITTED_TITLE } from '@/utils/acl'
 import {
   defaultParamValue,
@@ -41,7 +41,7 @@ import ParamForm from '@/components/ParamForm.vue'
 
 const props = defineProps<{ jid: string }>()
 const { modules, executeMethod, subscribeState, events } = useXmpp()
-const { resolveVfsEndpoint } = useVfsConfig()
+const { loadVfsFile } = useVfsFile()
 
 const currentModule = computed(() => modules.value.find((m) => m.jid === props.jid))
 
@@ -338,22 +338,12 @@ const errors = ref<Record<string, string>>({}) // jid -> last error, if any
 const images = ref<Record<string, Uint8Array>>({}) // jid -> last grabbed FITS bytes (single-shot or latest sequence grab)
 
 async function displayImageAt(mod: DeepReadonly<PyobsModule>, path: string): Promise<void> {
-  const resolved = await resolveVfsEndpoint(path)
-  if (!resolved) {
-    errors.value = { ...errors.value, [mod.jid]: `No VFS endpoint configured for "${path}" — add one under "Login settings" in the connection menu.` }
+  const file = await loadVfsFile(path)
+  if (!file.bytes) {
+    errors.value = { ...errors.value, [mod.jid]: file.error }
     return
   }
-
-  const headers: HeadersInit = {}
-  if (resolved.endpoint.token) {
-    headers['Authorization'] = `Bearer ${resolved.endpoint.token}`
-  }
-  const response = await fetch(resolved.url, { headers })
-  if (!response.ok) {
-    errors.value = { ...errors.value, [mod.jid]: `Fetching image failed: HTTP ${response.status}` }
-    return
-  }
-  images.value = { ...images.value, [mod.jid]: new Uint8Array(await response.arrayBuffer()) }
+  images.value = { ...images.value, [mod.jid]: file.bytes }
 }
 
 async function expose(mod: DeepReadonly<PyobsModule>) {

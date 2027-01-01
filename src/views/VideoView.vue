@@ -67,7 +67,9 @@ const rawPath = computed(() => {
 watch(
   rawPath,
   async (path) => {
-    const resolved = path ? await resolveVfsEndpoint(path) : null
+    const found = path ? await resolveVfsEndpoint(path) : null
+    // The pyobs login is not for streams, see below.
+    const resolved = found?.endpoint.login ? null : found
     rawUrl.value = resolved?.url
     rawToken.value = resolved?.endpoint.token
   },
@@ -158,6 +160,11 @@ watch(
     const resolved = await resolveVfsEndpoint(mjpegPath)
     if (!resolved) {
       streamError.value = `No VFS endpoint configured for "${mjpegPath}" — add one under "Login settings" in the connection menu.`
+      return
+    }
+    if (resolved.endpoint.login) {
+      // An <img> can't send it, and BaseVideo doesn't know it.
+      streamError.value = `Live video can't use your pyobs login. Add an endpoint for "${mjpegPath}" under "Login settings" in the connection menu.`
       return
     }
     if (resolved.endpoint.token) {

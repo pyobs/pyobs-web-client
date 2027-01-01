@@ -129,6 +129,22 @@ describe('parseSiteInfo', () => {
     expect(result.warnings).toHaveLength(1)
   })
 
+  it('reads the roots of the VFS, with the login if they want it', () => {
+    const cache = { type: 'vfs', root: 'cache', url: 'https://site.example/pyobs/filecache/' }
+    const services = [
+      { ...cache, login: true },
+      { ...cache, root: 'other', login: 'true' },
+      { type: 'vfs', url: cache.url },
+      { ...cache, root: 'a/b' },
+      { ...cache, url: 'https://elsewhere.example/filecache/' },
+      // `root` is for this type only
+      { type: 'image', url: 'https://site.example/latest-image/', root: 'cache' },
+    ]
+    const result = parse({ ...file, services })
+    expect(result.site?.services).toEqual([{ ...cache, login: true }, { ...cache, root: 'other' }, { type: 'image', url: 'https://site.example/latest-image/' }])
+    expect(result.warnings).toHaveLength(3)
+  })
+
   it('drops services that are not https on this domain', () => {
     const result = parse({
       ...file,

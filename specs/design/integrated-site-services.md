@@ -93,6 +93,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
       { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
       { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 },
       { "type": "image", "url": "https://<domain>/latest-image/", "login": true },
+      { "type": "vfs", "root": "cache", "url": "https://<domain>/pyobs/filecache/", "login": true },
       { "type": "archive", "url": "https://<archive>/", "api": "https://<archive>/", "site": "<SITEID>" },
       { "type": "pipeline", "url": "https://<pipeline>/", "api": "https://<pipeline>/api/", "site": "<SITEID>" }
     ]
@@ -107,7 +108,10 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored. One exception: an
   `archive` or a `pipeline` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
   server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.
-  `login` (`image` only, default `false`) says that the service wants the login token.
+  `login` (`image` and `vfs`, default `false`) says that the service wants the login token.
+  `vfs` (issue #156) says where the files of a root in the VFS of the modules can be downloaded, e.g. from an `HttpFileCache`: `root` is its name, the
+  rest of the path is added to `url`. There can be several. An endpoint entered by hand for the same root wins. The server has to allow CORS,
+  with the header `Authorization`, and let `OPTIONS` through without a login, since the app loads these files in the web view too. Live video can't use `login`.
   `reservations` (`portal` only, default `false`) says that the telescope can be reserved: the bar gets the entry "Reserved" and the schedule marks
   reserved time. It has to match the portal's `RESERVATIONS_ENABLED`, since a portal with reservations switched off answers with an empty list.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides

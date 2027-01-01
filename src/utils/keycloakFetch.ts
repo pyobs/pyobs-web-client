@@ -26,6 +26,8 @@ export type KeycloakRequest = {
   expireOnRejected?: boolean
   // The answer is an image: `data` is then a `data:` address of it, and `available` says whether it was one.
   image?: boolean
+  // The answer is a file: `data` is then a Uint8Array.
+  bytes?: boolean
 }
 
 const NO_IMAGE = { data: null, available: false }
@@ -50,11 +52,13 @@ function isTimeout(error: unknown): boolean {
 
 async function send(url: string, token: string, request: KeycloakRequest): Promise<KeycloakResponse> {
   const method = request.method ?? 'GET'
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: request.image ? '*/*' : 'application/json' }
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: request.image || request.bytes ? '*/*' : 'application/json' }
   if (request.body !== undefined) headers['Content-Type'] = 'application/json'
   const timeout = request.timeoutMs
   try {
-    if (Capacitor.isNativePlatform()) {
+    // A file is fetched by the web view in the app too: native HTTP would pass it on as base64, and FITS files are large. So its server
+    // has to allow CORS.
+    if (Capacitor.isNativePlatform() && !request.bytes) {
       // Native HTTP isn't subject to CORS.
       const res = await CapacitorHttp.request({
         url,
@@ -83,6 +87,7 @@ async function send(url: string, token: string, request: KeycloakRequest): Promi
       ...(timeout ? { signal: AbortSignal.timeout(timeout) } : {}),
     })
     if (request.image) return { status: res.status, ...(await readImage(res)) }
+    if (request.bytes) return { status: res.status, data: res.ok ? new Uint8Array(await res.arrayBuffer()) : null, available: res.ok }
     const data: unknown = await res.json().catch(() => null)
     const available = typeof data === 'object' && data !== null
     return { status: res.status, data, available }

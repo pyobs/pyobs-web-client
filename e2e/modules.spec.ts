@@ -251,6 +251,53 @@ test('a site file that comes after connecting brings the pages of the site', asy
   await expect(list(page)).toContainText('dome')
 })
 
+test('an image is loaded with the VFS endpoint of the site file and the login', async ({ page }) => {
+  const xmpp = await start(page)
+  const files = `https://${NORTH}/pyobs/filecache/`
+  await page.route(`https://${NORTH}/.well-known/pyobs.json`, (route) =>
+    route.fulfill({
+      headers: CORS,
+      json: { version: 1, name: 'North', keycloak: KEYCLOAK, xmpp: { domain: NORTH, websocket: `wss://${NORTH}/ws` }, services: [{ type: 'vfs', root: 'cache', url: files, login: true }] },
+    }),
+  )
+  xmpp[NORTH] = await mockXmpp(page, NORTH, {
+    camera: ['<interface xmlns="urn:pyobs:interface:ICamera:1" name="ICamera"/>', '<interface xmlns="urn:pyobs:interface:IData:1" name="IData"/>'].map((i) =>
+      i.replace('/>', '><command name="grab_data"><parameter name="broadcast" type="bool"/></command></interface>'),
+    ),
+  })
+  xmpp[NORTH].rpc = (_, method) => (method === 'grab_data' ? '<string>/cache/image.fits</string>' : '')
+  // 4 x 4 pixels
+  const cards = ['SIMPLE  =                    T', 'BITPIX  =                    8', 'NAXIS   =                    2', 'NAXIS1  =                    4', 'NAXIS2  =                    4', 'END']
+  const fits = Buffer.concat([Buffer.from(cards.map((c) => c.padEnd(80)).join('').padEnd(2880)), Buffer.alloc(2880, Buffer.from([0, 50, 100, 200]))])
+  const asked: (string | undefined)[] = []
+  let answer = 200
+  await page.route(`${files}**`, (route) => {
+    asked.push(`${route.request().url()} ${route.request().headers().authorization}`)
+    return answer === 200 ? route.fulfill({ headers: CORS, body: fits }) : route.fulfill({ status: answer, headers: CORS, body: '' })
+  })
+
+  await page.goto(`/login?connect=tim@${NORTH}`)
+  await login(page, 'right')
+  await expect(indicator(page)).toHaveAttribute('aria-label', /Connected/)
+  await indicator(page).click()
+  await entry(page, 'Login settings').click()
+  await expect(page.getByTestId('site-vfs-endpoint')).toContainText('From the site, with your pyobs login')
+  await expect(page.getByText('Files of the modules (cache)')).toBeVisible()
+  await page.getByTestId('site-vfs-endpoint').scrollIntoViewIfNeeded()
+  await shot(page, 'vfs-settings')
+  await back(page)
+  await page.getByText('camera', { exact: true }).first().click()
+  const expose = page.getByRole('button', { name: /Expose/ })
+  await expose.click()
+  await expect.poll(() => asked).toEqual([`${files}image.fits Bearer access-1`])
+  await expect(page.locator('canvas').first()).toBeVisible()
+  await shot(page, 'vfs-image')
+
+  answer = 401
+  await expose.click()
+  await expect(page.getByText('Your pyobs account may not load files from this site.')).toBeVisible()
+})
+
 test('the page "Sites": add a site without services, connect, edit and remove it', async ({ page }) => {
   const PLAIN = 'plain.example'
   await start(page)
