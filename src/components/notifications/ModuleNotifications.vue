@@ -107,7 +107,7 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
         <p v-else-if="login.silent" class="small text-warning mb-2">They don't come to this app at the moment. Connect once to get them again.</p>
         <p v-if="failed?.jid !== login.jid && (!off || elsewhere)" class="small text-muted mb-2">
           <template v-if="elsewhere">Connected to {{ nameOf(domainOf(connected)) }}. The app can only be connected to one site.</template>
-          <template v-else>Connect to change {{ login.types.length ? 'these' : 'them' }}.</template>
+          <template v-else>{{ login.types.length || off ? 'Connect to change these.' : 'Connect once to see and change them.' }}</template>
         </p>
         <div class="d-flex flex-wrap gap-2">
           <button type="button" class="btn btn-outline-primary btn-sm target" :disabled="connecting !== ''" @click="connectHere(login.jid)">

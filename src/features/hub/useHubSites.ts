@@ -37,7 +37,7 @@ export function useHubSites() {
 
   const sites = computed(() => domains.value.filter(siteHasService))
 
-  return { sites }
+  return { domains, sites }
 }
 
 // The entry points (More, sidebar): shown in the app when there is a site to show and the user is signed in, or

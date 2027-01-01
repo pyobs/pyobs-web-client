@@ -7,6 +7,7 @@ import ModuleNotifications from '@/components/notifications/ModuleNotifications.
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { usePushNotifications } from '@/composables/usePushNotifications'
+import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useHubSites } from '@/features/hub/useHubSites'
 import { EVENTS, type NotificationEvent, type SettingsChange } from '@/features/notifications/api'
@@ -21,7 +22,8 @@ const router = useRouter()
 const { status } = useKeycloak()
 const { registrationError, moduleSites } = usePushNotifications()
 const { states, reload, save } = usePortalNotifications()
-const { sites } = useHubSites()
+const { domains, sites } = useHubSites()
+const { loginsOf } = useSiteList()
 const { getSite, ensureSite } = useSites()
 
 const LABELS: Record<NotificationEvent, string> = { completed: 'Completed', failed: 'Failed', aborted: 'Aborted', started: 'Started' }
@@ -38,15 +40,27 @@ watch([status, () => sites.value.join()], () => status.value === 'signedIn' && v
 
 watch(moduleSites, (list) => list.forEach((domain) => void ensureSite(domain)), { immediate: true })
 
-// Sites whose portal doesn't know notifications, can't send any or refuses this account are left out.
+// Null if the portal doesn't know notifications, can't send any or refuses this account.
 function portalOf(domain: string) {
   const state = status.value === 'signedIn' ? states.value[domain] : undefined
   return !state || state.error?.kind === 'notFound' || state.error?.kind === 'noAccess' || (state.settings && !state.settings.available) ? null : state
 }
+// Why there is nothing about observations. Otherwise it would look as if the site had been forgotten.
+function missingOf(domain: string): string {
+  const state = states.value[domain]
+  if (status.value !== 'signedIn' || portalOf(domain) || (!state && loading.value)) return ''
+  if (state?.error?.kind === 'noAccess') return 'Your pyobs account has no access to the portal of this site.'
+  if (state) return "The portal of this site can't send notifications yet."
+  return getSite(domain).site ? 'This site has no portal that your pyobs account can use.' : 'The site could not be read.'
+}
+// All sites of the app. Without a pyobs login only those with an XMPP login: the others are about observations only.
 const shown = computed(() =>
-  [...new Set([...sites.value, ...moduleSites.value])]
-    .map((domain) => ({ domain, name: getSite(domain).site?.name ?? domain, portal: portalOf(domain), modules: moduleSites.value.includes(domain) }))
-    .filter((site) => site.portal || site.modules),
+  [...new Set([...domains.value, ...moduleSites.value])]
+    .map((domain) => {
+      const modules = moduleSites.value.includes(domain) || loginsOf(domain).length > 0
+      return { domain, name: getSite(domain).site?.name ?? domain, portal: portalOf(domain), missing: missingOf(domain), modules }
+    })
+    .filter((site) => status.value === 'signedIn' || site.modules),
 )
 const signedOut = computed(() => status.value === 'signedOut' && sites.value.length > 0)
 
@@ -97,9 +111,14 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
       <fieldset v-for="site in shown" :key="site.domain" :disabled="!phoneOn" class="pyobs-card site mb-3" :data-testid="`notifications-${site.domain}`">
         <label class="form-check form-switch row-switch">
           <h2 class="h6 flex-grow-1 mb-0 text-break">{{ site.name }}</h2>
-          <input class="form-check-input" type="checkbox" role="switch" :checked="siteOn(site.domain)" :data-testid="`notifications-site-${site.domain}`" @change="setSiteOn(site.domain, checked($event))" />
+          <input v-if="site.portal || site.modules || !siteOn(site.domain)" class="form-check-input" type="checkbox" role="switch" :checked="siteOn(site.domain)" :data-testid="`notifications-site-${site.domain}`" @change="setSiteOn(site.domain, checked($event))" />
         </label>
         <ModuleNotifications v-if="site.modules && !siteOn(site.domain) && phoneOn" off :domain="site.domain" class="mt-2" />
+        <template v-if="site.missing && siteOn(site.domain)">
+          <h3 class="part">Observations of your projects</h3>
+          <p class="text-muted small mb-0" data-testid="notifications-missing">{{ site.missing }}</p>
+        </template>
+        <p v-else-if="!site.portal && !site.modules && loading" class="text-muted small mb-0">Loading…</p>
         <template v-if="site.portal && siteOn(site.domain)">
           <h3 class="part">Observations of your projects</h3>
           <ServiceProblem v-if="site.portal.error" :error="site.portal.error" service="portal" missing="" />
@@ -118,7 +137,7 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
           <p v-if="notSaved === site.domain" class="text-warning small mt-2 mb-0" data-testid="notifications-not-saved">The change may not have been saved.</p>
         </template>
 
-        <ModuleNotifications v-if="site.modules && siteOn(site.domain)" :domain="site.domain" :class="{ 'mt-3': site.portal }" />
+        <ModuleNotifications v-if="site.modules && siteOn(site.domain)" :domain="site.domain" :class="{ 'mt-3': site.portal || site.missing }" />
       </fieldset>
       <p v-if="shown.length > 0" class="text-muted small">The switch at the top and those of the sites only count for this app on this phone. All others belong to your account and count wherever you use it.</p>
     </div>

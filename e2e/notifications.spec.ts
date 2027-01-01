@@ -75,7 +75,10 @@ for (const viewport of [
     await expect(page).toHaveURL(/\/notifications$/)
     const site = page.getByTestId(`notifications-${SITE}`)
     await expect(site.getByRole('heading', { name: 'MONET South' })).toBeVisible()
-    await expect(page.getByTestId(`notifications-${OLD}`)).toHaveCount(0)
+    // It can't send any, and says so.
+    await expect(page.getByTestId(`notifications-${OLD}`)).toContainText("Old site")
+    await expect(page.getByTestId(`notifications-${OLD}`)).toContainText("can't send notifications yet")
+    await expect(page.getByTestId(`notifications-site-${OLD}`)).toHaveCount(0)
     await expect(page.getByTestId('notifications-modules')).toHaveCount(0)
     await expect(site.getByLabel('Started')).not.toBeChecked()
     await expect(site.getByLabel('Failed')).toBeChecked()
@@ -184,6 +187,15 @@ test('says if the errors do not come because the phone was not registered again'
   const { part } = await withModules(page, { password: 'right' })
   await expect(part).toContainText("They don't come to this app at the moment.")
   await shot(page, 'switch-silent')
+})
+
+test('a site this app never connected to offers that', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pyobs_push_preferences', '{}'))
+  const { part } = await withModules(page, { password: 'right' })
+  await expect(part).toContainText('Connect once to see and change them.')
+  await shot(page, 'never-connected')
+  await part.getByRole('button', { name: 'Connect' }).click()
+  await expect(part.getByLabel('Errors in the log', { exact: true })).toBeChecked()
 })
 
 test('says nothing about errors that nobody selected', async ({ page }) => {
