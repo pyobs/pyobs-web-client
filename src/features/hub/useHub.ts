@@ -24,14 +24,17 @@ import {
   type RoofCache,
   type WeatherCache,
 } from '@/features/hub/hubCache'
-import { fetchRoofs } from '@/features/hub/roofApi'
+import { fetchRoofs, motionOf } from '@/features/hub/roofApi'
+import { forgetAccess, isRefused, setRefused } from '@/features/hub/siteAccess'
 import { fetchWeather, type WeatherError } from '@/features/hub/weatherApi'
 import {
   fetchCurrentAndNext,
   fetchIsSuperuser,
+  fetchStatus,
   fetchTaskName,
   type PortalError,
   type PortalObservation,
+  type TelescopeStatus,
 } from '@/features/hub/portalApi'
 import { weatherApiOf } from '@/features/weather/api'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
@@ -51,6 +54,9 @@ export function nextHubDelay(failures: number): number {
   return Math.min(HUB_POLL_MS * 2 ** Math.max(0, failures - 1), HUB_MAX_POLL_MS)
 }
 
+// The `host` of a roof that the portal told about. No host of a web-admin has an empty name.
+const FROM_PORTAL = ''
+
 export type HostState = HostCache & { error: AdminError | null }
 
 // Task names don't change, so they are asked once per site and code in an app session.
@@ -69,6 +75,10 @@ export function createSiteCard(domain: string) {
   const observation = ref<ObservationCache | null>(cached?.observation ?? null)
   const portalError = ref<PortalError | null>(null)
   let portalDenied = false
+  // What the telescope is doing, for an account without web-admin.
+  const telescope = ref<(TelescopeStatus & { at: number }) | null>(null)
+  // web-admin refused this account: not asked again until the refresh button, a new login or the next start.
+  let adminDenied = false
   // The weather part, the same way: what it said last, and why it can't say more now. No login needed.
   const weather = ref<WeatherCache | null>(cached?.weather ?? null)
   const weatherError = ref<WeatherError | null>(null)
@@ -88,6 +98,16 @@ export function createSiteCard(domain: string) {
   let active = false
   let paused = false
   let running: Promise<void> | null = null
+  // A sign-in or sign-out ends what is being read: it belongs to the login before, and its answers are dropped.
+  let session = 0
+  function endReads(): void {
+    session++
+    running = null
+  }
+  const reading = (): (() => boolean) => {
+    const mine = session
+    return () => mine === session
+  }
   let listener: { remove: () => Promise<void> } | undefined
 
   const counts = computed<ModuleCounts | null>(() => {
@@ -144,10 +164,25 @@ export function createSiteCard(domain: string) {
     }))
   }
 
+  // No admin access is normal for an observer: no failure, and the rest of the card goes on.
+  function denyAdmin(reason: AdminError): void {
+    adminDenied = true
+    setRefused(key, 'admin', true)
+    hosts.value = []
+    roofs.value = roofs.value.filter((r) => r.host === FROM_PORTAL)
+    hostsAt = 0
+    failures = 0
+    error.value = reason
+    persist()
+  }
+
   async function loadAdmin(): Promise<void> {
+    if (adminDenied) return
+    const current = reading()
     // A site with only a portal has no module counts to read (an unknown site file is asked below).
     if (useSites().getSite(key).site && !adminListed()) return
     await checkAdmin(key, { force: forceCheck })
+    if (!current()) return
     forceCheck = false
     const api = adminApi(key)
     if (!api) {
@@ -158,12 +193,15 @@ export function createSiteCard(domain: string) {
     const readHosts = async (): Promise<AdminError | null> => {
       const me = await call(endpoint(api, paths.me), parseMe, { timeoutMs: REQUEST_TIMEOUT_MS })
       if (!me.ok) return me.error
+      if (!current()) return null
       hostsAt = Date.now()
       setHosts(me.value.hosts)
       return null
     }
     if (hosts.value.length === 0) {
       const failed = await readHosts()
+      if (!current()) return
+      if (failed?.kind === 'forbidden') return denyAdmin(failed)
       if (failed) {
         error.value = failed
         failures++
@@ -173,7 +211,7 @@ export function createSiteCard(domain: string) {
       // In the background, the cached list is good enough for this round.
       hostsAt = Date.now()
       void readHosts().then((failed) => {
-        if (failed) hostsAt = 0
+        if (failed && current()) hostsAt = 0
       })
     }
 
@@ -185,6 +223,7 @@ export function createSiteCard(domain: string) {
         }),
       })),
     )
+    if (!current()) return
     const at = Date.now()
     const failed = results.filter((r) => !r.result.ok)
     hosts.value = hosts.value.map((h) => {
@@ -198,14 +237,16 @@ export function createSiteCard(domain: string) {
     if (failed.length > 0 && failed.length === results.length && results.length > 0) {
       // Every host failed alike: the site's problem (signed out, no access), not a host's.
       const first = failed[0]?.result
+      if (first && !first.ok && first.error.kind === 'forbidden') return denyAdmin(first.error)
       error.value = first && !first.ok ? first.error : null
       failures++
     } else {
       error.value = null
       failures = failed.length > 0 ? failures + 1 : 0
+      setRefused(key, 'admin', false)
     }
-    // Signed out or without access: what is in memory is old, and after a sign-out the cache was cleared on purpose.
-    if (error.value?.kind !== 'signedOut' && error.value?.kind !== 'forbidden') persist()
+    // Signed out: what is in memory is old, and the cache was cleared on purpose.
+    if (error.value?.kind !== 'signedOut') persist()
   }
 
   async function partOf(o: PortalObservation | null, api: string): Promise<ObservationPart | null> {
@@ -225,31 +266,37 @@ export function createSiteCard(domain: string) {
   async function loadPortal(): Promise<void> {
     const api = portalApiRoot()
     if (!api || portalDenied) return
+    const current = reading()
     const result = await fetchCurrentAndNext(api, Date.now())
+    if (!current()) return
     if (!result.ok) {
       portalError.value = result.error
       if (result.error === 'noAccess') portalDenied = true
       return
     }
-    const [current, next] = await Promise.all([partOf(result.value.current, api), partOf(result.value.next, api)])
+    const [now, next] = await Promise.all([partOf(result.value.current, api), partOf(result.value.next, api)])
+    if (!current()) return
     // Asked only when there is nothing to show: it words the empty answer.
     let superuser = superusers.get(key) ?? null
-    if (superuser === null && !current && !next) {
+    if (superuser === null && !now && !next) {
       const me = await fetchIsSuperuser(api)
+      if (!current()) return
       if (me.ok) {
         superuser = me.value
         superusers.set(key, me.value)
       }
     }
     portalError.value = null
-    observation.value = { current, next, superuser, at: Date.now() }
+    observation.value = { current: now, next, superuser, at: Date.now() }
     persist()
   }
 
   async function loadWeather(): Promise<void> {
     const api = weatherApiRoot()
     if (!api) return
+    const current = reading()
     const result = await fetchWeather(api)
+    if (!current()) return
     if (!result.ok) {
       weatherError.value = result.error
       return
@@ -264,8 +311,10 @@ export function createSiteCard(domain: string) {
   async function loadRoofs(): Promise<void> {
     const api = adminApi(key)
     if (!api || error.value) return
+    const current = reading()
     const names = hosts.value.map((h) => h.name)
     const results = await Promise.all(names.map(async (host) => ({ host, result: await fetchRoofs(api, host) })))
+    if (!current()) return
     const at = Date.now()
     let next = roofs.value.filter((r) => names.includes(r.host))
     for (const { host, result } of results) {
@@ -281,23 +330,48 @@ export function createSiteCard(domain: string) {
     persist()
   }
 
+  // Without web-admin the portal tells about the roof, and whether the telescope is observing for someone else. A portal without
+  // `status/` answers 404: then there is nothing to show, as before.
+  const withoutAdmin = (): boolean => isRefused(key, 'admin') || !adminListed()
+  async function loadStatus(): Promise<void> {
+    const api = portalApiRoot()
+    if (!api || portalDenied) return
+    const current = reading()
+    const result = await fetchStatus(api)
+    if (!current() || !result.ok) return
+    const at = Date.now()
+    telescope.value = { ...result.value.telescope, at }
+    if (result.value.roofs) {
+      roofs.value = result.value.roofs.map((r) => ({ name: r.name, motion: motionOf(r.state), updated: null, host: FROM_PORTAL, at }))
+    }
+    persist()
+  }
+
   async function loadOnce(): Promise<void> {
     refreshing.value = true
     // Each part on its own: a portal that doesn't answer doesn't hold up the module counts.
+    const current = reading()
     await Promise.all([
-      loadAdmin().then(() => loadRoofs().catch(() => {})),
-      loadPortal().catch(() => (portalError.value = 'unavailable')),
-      loadWeather().catch(() => (weatherError.value = 'unavailable')),
+      loadAdmin().then(async () => {
+        if (!current()) return
+        if (withoutAdmin()) return loadStatus().catch(() => {})
+        telescope.value = null
+        return loadRoofs().catch(() => {})
+      }),
+      loadPortal().catch(() => current() && (portalError.value = 'unavailable')),
+      loadWeather().catch(() => current() && (weatherError.value = 'unavailable')),
     ])
   }
 
   // One read at a time.
   function refresh(): Promise<void> {
+    const current = reading()
     running ??= loadOnce()
       .catch(() => {
-        failures++
+        if (current()) failures++
       })
       .finally(() => {
+        if (!current()) return
         loading.value = false
         refreshing.value = false
         running = null
@@ -308,8 +382,8 @@ export function createSiteCard(domain: string) {
   function schedule(): void {
     clearTimeout(timer)
     if (!active || paused) return
-    // Signed out or without access: asking again doesn't change that. Signing in starts it again.
-    if (error.value?.kind === 'signedOut' || error.value?.kind === 'forbidden') return
+    // Signed out: asking again doesn't change that. Signing in starts it again.
+    if (error.value?.kind === 'signedOut') return
     timer = setTimeout(() => void refresh().then(schedule), nextHubDelay(failures))
   }
 
@@ -336,15 +410,20 @@ export function createSiteCard(domain: string) {
 
   // After a sign-out: nothing of the last user stays in memory.
   function forget(): void {
+    endReads()
+    loading.value = false
+    refreshing.value = false
     hosts.value = []
     observation.value = null
     portalError.value = null
+    telescope.value = null
     weather.value = null
     weatherError.value = null
     roofs.value = []
     failures = 0
     hostsAt = 0
     portalDenied = false
+    adminDenied = false
   }
 
   // The refresh button.
@@ -352,16 +431,21 @@ export function createSiteCard(domain: string) {
     failures = 0
     forceCheck = true
     portalDenied = false
+    adminDenied = false
     clearTimeout(timer)
     return refresh().then(schedule)
   }
 
-  watch(useKeycloak().status, (status) => {
-    if (status === 'signedIn' && active && (error.value?.kind === 'signedOut' || portalError.value === 'signedOut')) {
-      failures = 0
-      portalDenied = false
-      void refresh().then(schedule)
-    }
+  watch(useKeycloak().status, (status, before) => {
+    if (status !== 'signedIn') return
+    const refused = error.value?.kind === 'signedOut' || portalError.value === 'signedOut'
+    // A new login, maybe of another account. What is still being read was asked without it.
+    if (before === 'signedOut') endReads()
+    else if (!refused) return
+    adminDenied = false
+    portalDenied = false
+    failures = 0
+    if (active) void refresh().then(schedule)
   })
 
   let users = 0
@@ -381,6 +465,7 @@ export function createSiteCard(domain: string) {
     error,
     observation,
     portalError,
+    telescope,
     hasPortal,
     weather,
     weatherError,
@@ -413,6 +498,7 @@ export function dropSiteCard(domain: string): void {
   cards.get(key)?.forget()
   cards.delete(key)
   removeSiteCache(key)
+  forgetAccess(key)
 }
 
 export function useSiteCard(domain: string): SiteCard {

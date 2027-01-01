@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue'
+import { ref, shallowRef, computed, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import {
@@ -7,6 +7,7 @@ import {
   type PushNotificationSchema,
   type ActionPerformed,
 } from '@capacitor/push-notifications'
+import { domainOf } from '@/composables/useSiteList'
 import { useXmpp } from '@/composables/useXmpp'
 import type { CommandSchema } from '@/pyobs-codec'
 
@@ -28,6 +29,31 @@ import type { CommandSchema } from '@/pyobs-codec'
 const token = ref<string | null>(null)
 const registrationError = ref<string | null>(null)
 const lastReceived = ref<PushNotificationSchema | null>(null)
+// The notification the user tapped last. Who sent it decides where it leads (features/notifications/usePortalNotifications.ts).
+const tapped = shallowRef<PushNotificationSchema | null>(null)
+
+// Firebase deletes the old token in the background and doesn't say when it is done. Asked too early it gives the old one again.
+const RENEW_WAIT_MS = 5_000
+let renewing: Promise<void> | null = null
+
+// A new token for this device. Messages to the old one don't arrive any more, and the senders are told that it is gone.
+function renewToken(): Promise<void> {
+  if (!token.value) return Promise.resolve()
+  renewing ??= (async () => {
+    try {
+      await PushNotifications.unregister()
+      await new Promise((resolve) => setTimeout(resolve, RENEW_WAIT_MS))
+    } finally {
+      // The new token comes to the 'registration' listener.
+      await PushNotifications.register()
+    }
+  })()
+    .catch(() => {})
+    .finally(() => {
+      renewing = null
+    })
+  return renewing
+}
 
 let initialized = false
 
@@ -123,6 +149,12 @@ const preferences = computed<string[]>(() => {
   if (fetchedPreferences.value !== null) return fetchedPreferences.value
   const cached = bareJid.value ? prefsStore.value[bareJid.value] : undefined
   return cached ?? notificationTypes.value
+})
+
+// The sites whose modules send notifications, as far as this device knows: the connected one, and those where a selection was read before.
+const moduleSites = computed<string[]>(() => {
+  const jids = [...(notificationTypes.value.length > 0 ? [bareJid.value] : []), ...Object.keys(prefsStore.value)]
+  return [...new Set(jids.map(domainOf).filter(Boolean))]
 })
 
 // Removing a saved XMPP login also forgets the locally cached selection (design question 6). The
@@ -228,14 +260,13 @@ export function usePushNotifications() {
       PushNotifications.addListener('registrationError', (err) => {
         registrationError.value = err.error || 'Push registration failed'
       })
-      // Spike-level handling only: confirm delivery and surface it for
-      // manual inspection. No routing/display logic yet — that depends on
-      // the not-yet-designed server-side alerting this is meant to unblock.
+      // The system shows it, also while the app is open (presentationOptions in capacitor.config.ts).
       PushNotifications.addListener('pushNotificationReceived', (notification: PushNotificationSchema) => {
         lastReceived.value = notification
       })
       PushNotifications.addListener('pushNotificationActionPerformed', (action: ActionPerformed) => {
         lastReceived.value = action.notification
+        tapped.value = action.notification
       })
 
       await PushNotifications.register()
@@ -244,5 +275,5 @@ export function usePushNotifications() {
     }
   }
 
-  return { token, registrationError, lastReceived, initialize, notificationTypes, preferences, setTypeEnabled }
+  return { token, registrationError, lastReceived, tapped, renewToken, initialize, notificationTypes, preferences, setTypeEnabled, moduleSites, savedPreferences: prefsStore }
 }

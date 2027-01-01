@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import FrameRow from '@/components/portal/FrameRow.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
@@ -52,7 +53,7 @@ async function load(): Promise<void> {
 async function read(started: number): Promise<typeof problem.value> {
   const [portal, archive] = await Promise.all([portalAdapterOf(domain), getArchive()])
   missing.value = !portal ? 'portal' : !archive ? 'archive' : null
-  if (!portal || !archive) return null
+  if (!portal) return null
   const found = await fetchObservation(portal, id)
   if (started !== generation) return null
   if (!found.ok) return { service: 'portal', error: found.error }
@@ -62,6 +63,7 @@ async function read(started: number): Promise<typeof problem.value> {
       if (task.ok) name.value = task.value.name
     })
   }
+  if (!archive) return null
   const filter = framesOf(found.value, archive.site)
   const [reduced, raw] = await Promise.all([listFrames(archive.api, filter, 'reduced'), listFrames(archive.api, filter, 'raw')])
   if (started !== generation) return null
@@ -95,6 +97,7 @@ async function more(): Promise<void> {
   }
 }
 onMounted(() => void load())
+useAfterSignIn(() => problem.value?.error.kind === 'signedOut', () => void load())
 
 const archiveApi = async () => (await getArchive())?.api ?? null
 const title = computed(() => name.value || obs.value?.task || `Observation ${id}`)
@@ -118,6 +121,7 @@ function leave(): void {
           <span class="badge me-2" :class="`text-bg-${stateTone(obs.state)}`">{{ stateLabel(obs.state) }}</span>
           {{ formatUtc(obs.start) }}, {{ lengthText(obs.end - obs.start) }}
         </div>
+        <div v-if="obs.failureReason" data-testid="failure-reason">Reason: {{ obs.failureReason }}</div>
         <div class="text-muted">{{ [siteName, obs.target, obs.obsnum].filter(Boolean).join(' · ') }}</div>
         <div v-if="!obs.obsnum" class="text-muted">Found by time only, frames of the observations before and after can be among them.</div>
         <a v-if="obs.archiveUrl" :href="obs.archiveUrl" target="_blank" rel="noopener noreferrer" class="d-inline-flex align-items-center target">Open in archive</a>

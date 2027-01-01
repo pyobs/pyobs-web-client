@@ -206,6 +206,14 @@ const router = createRouter({
         meta: behind('xmpp'),
       })),
     },
+    // What the portals and the modules of the sites send notifications about (specs/plans/2027-01-01-app-for-observers.md). The modules need no
+    // Keycloak login, so the page asks for it itself. App only.
+    {
+      path: '/notifications',
+      name: 'notifications',
+      component: () => import('@/views/NotificationsView.vue'),
+      meta: { standalone: true, appOnly: true },
+    },
     // The start screen of a signed-in user without XMPP: one card per site. App only.
     {
       path: '/hub',

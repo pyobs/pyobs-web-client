@@ -13,6 +13,7 @@ import {
 import { useLoginServer, type ChosenServer } from '@/composables/useLoginServer'
 import { secureStateStore } from '@/utils/secureStateStore'
 import { clearHubCache } from '@/features/hub/hubCache'
+import { runBeforeLogout } from '@/utils/beforeLogout'
 
 // Keycloak login, see specs/adrs/0003. Native: login in a Custom Tab, redirect back through the
 // custom URL scheme, tokens in secure storage. Web: full-page redirect to /auth/callback, tokens in
@@ -154,6 +155,9 @@ function isSigninResponse(url: string): boolean {
 async function finishSignin(url: string): Promise<void> {
   try {
     const user = await (await getManager()).signinRedirectCallback(url)
+    // On a phone this is always a new login, maybe of another account after the last one ended without a sign-out: nothing of that
+    // one stays. In a browser it is mostly the silent login after a reload.
+    if (Capacitor.isNativePlatform()) clearHubCache()
     setUser(user)
     error.value = ''
     returnTo = stateReturnTo(user.state)
@@ -240,14 +244,17 @@ export function useKeycloak() {
 
   async function logout(): Promise<void> {
     error.value = ''
+    await runBeforeLogout()
     remember('localStorage', USED_KEY, false)
     // The hub's cached site state needs a login to be read, so it goes with the login.
     clearHubCache()
     await refreshing?.catch(() => {})
-    if (!chosenServer()) {
+    // Until the tokens are gone, something may still be read with them, so what it left goes afterwards.
+    const done = () => {
       setUser(null)
-      return
+      clearHubCache()
     }
+    if (!chosenServer()) return done()
     try {
       await (await getManager()).signoutRedirect()
     } catch (e) {
@@ -255,7 +262,7 @@ export function useKeycloak() {
       error.value = describe(e)
       await (await getManager()).removeUser()
     }
-    setUser(null)
+    done()
   }
 
   // A valid access token, refreshed if needed (or if `refresh` is set, e.g. after a 401). null

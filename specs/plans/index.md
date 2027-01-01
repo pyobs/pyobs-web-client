@@ -122,3 +122,5 @@ Implementation plans, checklist-style.
 - [2026-12-31-reservations-in-app.md](2026-12-31-reservations-in-app.md): reservations of a telescope on a page of their own in the bar, and marked in the
   night timeline. **implemented**, released in 0.32.0
 - [2026-12-31-tablet-layout.md](2026-12-31-tablet-layout.md): a navigation rail, and list and detail side by side, on tablets. **in progress**, all steps implemented, some checks open
+- [2027-01-01-app-for-observers.md](2027-01-01-app-for-observers.md): the app for someone with portal and archive access only, and notifications about their
+  observations. **in progress**, step 1 (only what the account may use, first start) implemented

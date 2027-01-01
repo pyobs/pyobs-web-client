@@ -20,12 +20,13 @@ vi.mock('@capacitor/push-notifications', () => ({
     requestPermissions: vi.fn(),
     addListener: vi.fn(),
     register: vi.fn(),
+    unregister: vi.fn(),
   },
 }))
 
 // Imported after the mocks so usePushNotifications picks up the mocked useXmpp/Capacitor —
 // same pattern as useVfsConfig.spec.ts.
-const { usePushNotifications } = await import('../composables/usePushNotifications')
+const { usePushNotifications, clearPushPreferences } = await import('../composables/usePushNotifications')
 
 // register_push_device()'s real schema shape (pyobs-core's IPushNotifications interface) — enough
 // of PyobsModule for the registration watcher to act on, not a full fixture.
@@ -288,5 +289,41 @@ describe('usePushNotifications — notification-type preferences', () => {
     const persisted = JSON.parse(localStorage.getItem('pyobs_push_preferences')!)
     expect(persisted[jidA]).toEqual(['log_error'])
     expect(persisted[jidB]).toEqual(['module_error'])
+  })
+})
+
+describe('usePushNotifications, the sites whose modules send', () => {
+  it('has the connected one, and remembers it after the connection', async () => {
+    const { moduleSites } = usePushNotifications()
+    jid.value = 'someone@far.example/pyobs'
+    expect(moduleSites.value).not.toContain('far.example')
+    executeMethod.mockResolvedValueOnce({ success: true, value: ['log_error'] })
+    modules.value = [moduleWithPushPreferences('pushnotifier@far.example')]
+    expect(moduleSites.value).toContain('far.example')
+    await vi.waitFor(() => expect(localStorage.getItem('pyobs_push_preferences')).toContain('far.example'))
+    modules.value = []
+    jid.value = ''
+    expect(moduleSites.value).toContain('far.example')
+    clearPushPreferences('someone@far.example')
+    expect(moduleSites.value).not.toContain('far.example')
+  })
+})
+
+describe('usePushNotifications, a new token', () => {
+  it('deletes the old one first and asks for the new one a little later', async () => {
+    vi.useFakeTimers()
+    const { PushNotifications } = await import('@capacitor/push-notifications')
+    const { token, renewToken } = usePushNotifications()
+    vi.mocked(PushNotifications.register).mockClear()
+    token.value = 'old'
+    const both = Promise.all([renewToken(), renewToken()])
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(PushNotifications.unregister).toHaveBeenCalledTimes(1)
+    expect(PushNotifications.register).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(5_000)
+    await both
+    expect(PushNotifications.register).toHaveBeenCalledTimes(1)
+    token.value = null
+    vi.useRealTimers()
   })
 })

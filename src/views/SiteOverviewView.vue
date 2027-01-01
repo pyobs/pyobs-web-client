@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
@@ -14,6 +14,7 @@ import { formatAge } from '@/features/admin/format'
 import { siteAdminApi } from '@/features/admin/useAdminSite'
 import { firstOf } from '@/features/hub/latestImage'
 import { moduleImages } from '@/features/hub/moduleImages'
+import { setRefused } from '@/features/hub/siteAccess'
 import { hasOverview, siteNavEntries } from '@/features/hub/siteNav'
 import { useSiteStatus } from '@/features/hub/siteStatus'
 import { useSiteCard } from '@/features/hub/useHub'
@@ -85,10 +86,11 @@ async function loadReduction(): Promise<void> {
   const pipeline = await pipelineOf(domain)
   if (!pipeline) return
   const result = await listNights(pipeline.api, pipeline.site, 0, 1)
+  // Only the reduction's admins may see it: for everyone else its line and its page are left out.
+  if (result.ok || result.error.kind === 'noAccess') setRefused(domain, 'pipeline', !result.ok)
   if (result.ok) reduction.value = overviewLine(result.value.site, result.value.nights[0])
-  else if (result.error.kind === 'noAccess') reduction.value = { text: 'No access to the reduction for your account.', tone: 'warning' }
   // A login that has ended is said above.
-  else if (result.error.kind !== 'signedOut') reduction.value = { text: 'Reduction: no answer', tone: 'muted' }
+  else if (result.error.kind !== 'signedOut' && result.error.kind !== 'noAccess') reduction.value = { text: 'Reduction: no answer', tone: 'muted' }
 }
 const REDUCTION_CLASS = { danger: 'text-danger', warning: 'text-warning', muted: 'text-muted', plain: '' }
 
@@ -97,10 +99,20 @@ const images = async () => firstOf({ module: await moduleImages(domain), archive
 const image = ref<InstanceType<typeof LatestImage> | null>(null)
 function refresh(): void {
   void card.refresh()
+  readRest()
+}
+function readRest(): void {
   void image.value?.refresh()
   void loadLast()
   void loadReduction()
 }
+// The card does this by itself (useHub.ts). What is here may be from another account.
+watch(login, (now, before) => {
+  if (now !== 'signedIn' || before !== 'signedOut') return
+  last.value = null
+  reduction.value = null
+  readRest()
+})
 
 const needsSignIn = computed(() => login.value === 'signedOut' || error.value?.kind === 'signedOut')
 const paths = computed(() => new Map(siteNavEntries(domain, site.value).map((e) => [e.tab, e.path])))
@@ -163,7 +175,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
               <span v-for="m in failedModules" :key="m.key" class="d-block small text-danger">
                 <span v-if="m.host" class="text-muted">{{ m.host }}: </span>{{ m.name }} <span class="text-muted">({{ m.status }})</span>
               </span>
-              <span v-if="message" class="d-block small" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
+              <span v-if="message" class="d-block small text-muted">
                 {{ message }}<template v-if="counts && age"> Last data {{ age }}.</template>
               </span>
               <span v-for="host in unreadable" :key="host.name" class="d-block small text-warning">

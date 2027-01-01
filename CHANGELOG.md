@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-01
+
+### Added
+
+- App: the first start on a new device asks for the address of the telescope and signs in with the pyobs account. The XMPP login is behind "Expert login (XMPP)".
+  Devices with a saved XMPP login, or where someone has signed in before, start as before.
+- App: without admin access, a site shows its roof, and when the telescope is observing for another project or is reserved. Needs a portal with `api/status/`.
+- App: notifications when an observation of one of your projects was completed, has failed or was aborted, and if you like when it starts. Per site and project in
+  Notifications, below the pyobs account. A tap opens the observation. Needs a portal that can send them.
+- App: the page of an observation says why it has failed or was aborted. Needs a portal and a pyobs-core that know the reason.
+
+### Changed
+
+- App: a notification that arrives while the app is open is shown too.
+- App: the switches for the notifications about errors of the modules moved from Settings to Notifications. Without a connection, the page shows the last
+  choice and connects to the site with one tap.
+- App: the page of an observation shows its state also at a site without an archive.
+- App: the pages of a site show only what the account may use. Logs and Modules need admin access or a saved XMPP login for the site, Reduction needs access to
+  the pipeline. The site cards no longer say that there is no admin access.
+
+### Fixed
+
+- App: without admin access, the card and the overview of a site read the observation and the weather only once. Now they are kept up to date.
+- App: after signing in, the sites could go on saying that the login has ended until the refresh button was used. After changing the account, they could show
+  data of the account before.
+- App: the pages of tasks, last observations, frames and reduced nights went on saying that the login has ended after signing in there. Now they are read
+  again by themselves. A task whose login ends while it is saved keeps what was typed.
+
 ## [0.33.0] - 2026-12-31
 
 ### Added

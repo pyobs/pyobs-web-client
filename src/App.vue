@@ -7,6 +7,7 @@ import SiteNav from '@/components/hub/SiteNav.vue'
 import LoginView from '@/views/LoginView.vue'
 import { useXmpp } from '@/composables/useXmpp'
 import { usePushNotifications } from '@/composables/usePushNotifications'
+import { usePortalNotifications } from '@/features/notifications/usePortalNotifications'
 import { useAppLifecycle } from '@/composables/useAppLifecycle'
 import { useExitGuard } from '@/composables/useExitGuard'
 import { pageOfSite } from '@/router/guard'
@@ -33,7 +34,7 @@ const siteEntries = useSiteNav(() => {
 })
 const rail = computed(() => wide.value && siteEntries.value.length > 0)
 // Last observations without an archive in the site file belong to the schedule.
-const siteTab = computed(() => siteEntries.value.find((e) => e.tab === section.value)?.tab ?? 'schedule')
+const siteTab = computed(() => siteEntries.value.find((e) => e.tab === section.value)?.tab ?? (section.value === 'archive' ? 'schedule' : (section.value ?? 'overview')))
 watch(status, (now) => {
   if (now === 'error' && site.value && route.meta.needs?.includes('xmpp')) void router.replace(modulesPath(site.value))
 })
@@ -47,6 +48,7 @@ watch([site, () => route.name], ([domain, name]) => {
 // A no-op on the web (see usePushNotifications.ts) — safe to call
 // unconditionally regardless of login state.
 onMounted(() => usePushNotifications().initialize())
+onMounted(() => usePortalNotifications().initialize(router))
 onMounted(() => useAppLifecycle().initialize())
 
 const { showConfirmExit, cancelExit, confirmExit } = useExitGuard()

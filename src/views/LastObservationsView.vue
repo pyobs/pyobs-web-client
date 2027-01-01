@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useChosenInView } from '@/composables/useChosenInView'
 import { useArchive } from '@/composables/useArchive'
@@ -49,6 +50,7 @@ async function load(): Promise<void> {
   }
 }
 onMounted(() => void load())
+useAfterSignIn(() => error.value?.kind === 'signedOut', () => void load())
 
 const nameOf = (o: Observation): string => names.value.get(o.task) ?? (o.task || `Observation ${o.id}`)
 const framesHere = (o: Observation): boolean => hasArchive.value && mayHaveFrames(o)

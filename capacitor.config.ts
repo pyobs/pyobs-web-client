@@ -12,6 +12,8 @@ const config: CapacitorConfig = {
   // includes SecureStorage reads, i.e. saved passwords in plain text in logcat. Release APKs are
   // debug builds (RELEASING.md), so this has to be off everywhere. JS console output still logs.
   loggingBehavior: 'none',
+  // Without this, a notification that arrives while the app is open is not shown at all.
+  plugins: { PushNotifications: { presentationOptions: ['alert', 'sound'] } },
   ...(localStack ? { android: { allowMixedContent: true } } : {}),
 };
 

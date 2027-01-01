@@ -295,7 +295,7 @@ test('changing the login server on the hub says nothing about missing admin scre
   await page.getByTestId('login-server-change').click()
   await expect(card(page, IAG)).toHaveCount(0)
   await expect(page.getByText('Your login has ended')).toBeVisible()
-  await expect(page.getByText('None of your sites has admin screens')).toHaveCount(0)
+  await expect(page.getByText('None of your sites can be shown')).toHaveCount(0)
 })
 
 test('an open roof is shown as open', async ({ page }) => {
