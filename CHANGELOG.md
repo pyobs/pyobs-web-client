@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- App: on the Notifications page, a tap on the errors of the modules connects to the site, instead of a button.
+
+### Fixed
+
+- App: the sites on the Notifications page keep their places when connecting to another one, and the connected site is marked (#155).
+
 ## [0.36.0] - 2027-01-01
 
 ### Changed

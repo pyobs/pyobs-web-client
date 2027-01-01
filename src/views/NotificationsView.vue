@@ -7,8 +7,9 @@ import ModuleNotifications from '@/components/notifications/ModuleNotifications.
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { usePushNotifications } from '@/composables/usePushNotifications'
-import { useSiteList } from '@/composables/useSiteList'
+import { domainOf, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
+import { useXmpp } from '@/composables/useXmpp'
 import { useHubSites } from '@/features/hub/useHubSites'
 import { EVENTS, type NotificationEvent, type SettingsChange } from '@/features/notifications/api'
 import { phoneOn, setPhoneOn, setSiteOn, siteOn } from '@/features/notifications/switches'
@@ -25,6 +26,8 @@ const { states, reload, save } = usePortalNotifications()
 const { domains, sites } = useHubSites()
 const { loginsOf } = useSiteList()
 const { getSite, ensureSite } = useSites()
+const { status: xmppStatus, jid } = useXmpp()
+const connectedDomain = computed(() => (xmppStatus.value === 'connected' ? domainOf(jid.value) : ''))
 
 const LABELS: Record<NotificationEvent, string> = { completed: 'Completed', failed: 'Failed', aborted: 'Aborted', started: 'Started' }
 
@@ -54,8 +57,10 @@ function missingOf(domain: string): string {
   return getSite(domain).site ? 'This site has no portal that your pyobs account can use.' : 'The site could not be read.'
 }
 // All sites of the app. Without a pyobs login only those with an XMPP login: the others are about observations only.
+// The list of sites has the connected one first: here nothing may change places when connecting. Not by name, which can arrive later.
 const shown = computed(() =>
   [...new Set([...domains.value, ...moduleSites.value])]
+    .sort()
     .map((domain) => {
       const modules = moduleSites.value.includes(domain) || loginsOf(domain).length > 0
       return { domain, name: getSite(domain).site?.name ?? domain, portal: portalOf(domain), missing: missingOf(domain), modules }
@@ -111,6 +116,7 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
       <fieldset v-for="site in shown" :key="site.domain" :disabled="!phoneOn" class="pyobs-card site mb-3" :data-testid="`notifications-${site.domain}`">
         <label class="form-check form-switch row-switch">
           <h2 class="h6 flex-grow-1 mb-0 text-break">{{ site.name }}</h2>
+          <span v-if="site.domain === connectedDomain" class="badge text-bg-success" data-testid="notifications-connected">Connected</span>
           <input v-if="site.portal || site.modules || !siteOn(site.domain)" class="form-check-input" type="checkbox" role="switch" :checked="siteOn(site.domain)" :data-testid="`notifications-site-${site.domain}`" @change="setSiteOn(site.domain, checked($event))" />
         </label>
         <ModuleNotifications v-if="site.modules && !siteOn(site.domain) && phoneOn" off :domain="site.domain" class="mt-2" />

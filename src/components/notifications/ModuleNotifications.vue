@@ -14,8 +14,8 @@ import { useXmpp } from '@/composables/useXmpp'
 const props = defineProps<{ domain: string; off?: boolean }>()
 const router = useRouter()
 const { status, jid, errorMessage, connect, disconnect } = useXmpp()
-const { loginsOf, findSite } = useSiteList()
-const { getSite, ensureSite } = useSites()
+const { loginsOf } = useSiteList()
+const { ensureSite } = useSites()
 const { getPassword } = useCredentialStore()
 const { notificationTypes, preferences, setTypeEnabled, savedPreferences, moduleSends } = usePushNotifications()
 
@@ -83,46 +83,69 @@ async function connectHere(login: string): Promise<void> {
     connecting.value = ''
   }
 }
-const nameOf = (domain: string): string => findSite(domain)?.label || getSite(domain).site?.name || domain
+function tapText(login: { types: string[]; silent: boolean }): string {
+  if (props.off) return 'Tap to stop them'
+  if (login.silent) return 'Tap to get them again'
+  return login.types.length ? 'Tap to change' : 'Tap to see and change them'
+}
 const checked = (event: Event) => (event.target as HTMLInputElement).checked
 </script>
 
 <template>
   <div v-if="logins.length > 0" data-testid="notifications-modules">
     <h3 class="part">Errors of the modules</h3>
-    <div v-for="(login, i) in logins" :key="login.jid" :class="{ 'mt-3': i }" :data-testid="`module-login-${login.jid}`">
+    <div v-for="(login, i) in logins" :key="login.jid" class="position-relative" :class="{ 'mt-3': i }" :data-testid="`module-login-${login.jid}`">
       <p v-if="logins.length > 1" class="small mb-0 text-break"><template v-if="login.label">{{ login.label }}, </template>{{ login.jid }}</p>
       <label v-for="type in off ? [] : login.types" :key="type" class="form-check form-switch row-switch" :class="{ 'text-muted': !login.live }">
         <span class="flex-grow-1">{{ LABELS[type] ?? type }}</span>
         <input class="form-check-input" type="checkbox" role="switch" :disabled="!login.live" :checked="login.chosen.includes(type)" @change="setTypeEnabled(type, checked($event))" />
       </label>
 
-      <p v-if="connecting === login.jid || (login.here && !login.live && searching)" class="small text-muted mb-0" role="status">
+      <template v-if="!login.here && connecting !== login.jid">
+        <p v-if="failed?.jid === login.jid" class="small text-danger mb-0" role="alert">{{ failed.message }}</p>
+        <p v-if="off" class="small text-warning mb-0">They still come to this app.</p>
+        <p v-else-if="login.silent" class="small text-warning mb-0">They don't come to this app at the moment.</p>
+      </template>
+      <!-- One line of the same height, connected or not: the sites below must not move when this one is connected or another one takes over. -->
+      <p v-if="connecting === login.jid || (login.here && !login.live && searching)" class="line small text-muted" role="status">
         <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ login.here ? 'Reading…' : 'Connecting…' }}
       </p>
-      <p v-else-if="login.here && !login.live" class="small text-muted mb-0">The module that sends them is not there at the moment.</p>
-      <template v-else-if="!login.here">
-        <p v-if="failed?.jid === login.jid" class="small text-danger mb-2" role="alert">{{ failed.message }}</p>
-        <p v-if="off" class="small text-warning mb-2">They still come to this app. Connect once to stop them.</p>
-        <p v-else-if="login.silent" class="small text-warning mb-2">They don't come to this app at the moment. Connect once to get them again.</p>
-        <p v-if="failed?.jid !== login.jid && (!off || elsewhere)" class="small text-muted mb-2">
-          <template v-if="elsewhere">Connected to {{ nameOf(domainOf(connected)) }}. The app can only be connected to one site.</template>
-          <template v-else>{{ login.types.length || off ? 'Connect to change these.' : 'Connect once to see and change them.' }}</template>
-        </p>
-        <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-outline-primary btn-sm target" :disabled="connecting !== ''" @click="connectHere(login.jid)">
-            {{ connected ? 'Disconnect and connect here' : 'Connect' }}
-          </button>
-          <button v-if="failed?.jid === login.jid" type="button" class="btn btn-outline-secondary btn-sm target" @click="askPassword(login.jid)">Enter password</button>
-        </div>
-      </template>
+      <p v-else-if="login.here" class="line small text-muted">{{ login.live ? 'Connected' : 'The module that sends them is not there at the moment.' }}</p>
+      <!-- Its tap area is all of this login, with the switches that can't be used yet (`stretched-link`). It only connects: what they show may be old. -->
+      <button v-else type="button" class="line small stretched-link" :disabled="connecting !== ''" @click="connectHere(login.jid)">
+        {{ tapText(login) }}{{ elsewhere ? ', disconnects the other site' : connected ? ', disconnects the other login' : '' }}
+      </button>
+      <button v-if="failed?.jid === login.jid && !login.here && connecting !== login.jid" type="button" class="btn btn-outline-secondary btn-sm password" @click="askPassword(login.jid)">Enter password</button>
     </div>
   </div>
 </template>
 
 <style scoped src="./switches.css"></style>
 <style scoped>
-.target {
+.line {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+button.line {
+  color: #6ea8fe;
+}
+button.line:disabled {
+  opacity: 0.5;
+}
+button.line:focus-visible {
+  outline: 2px solid #6ea8fe;
+}
+/* Above the tap area. */
+.password {
+  position: relative;
+  z-index: 2;
   min-height: 44px;
 }
 </style>
