@@ -55,7 +55,7 @@ notification when one of their observations has finished or failed.
   PushNotifier at a site this device has never been connected to.
 - The page is offered if a portal can send, or a site has a PushNotifier. It needs no Keycloak login for the latter.
 - A portal that could not send is asked again whenever the app comes to the front.
-- Two kinds of switches are about the phone, not the account, and kept on it (`switches.ts`, after 0.34.0): one for all notifications and one per site.
+- Two kinds of switches are about this app on this phone, not the account, and kept in it (`switches.ts`, after 0.34.0): one for all notifications and one per site.
   - All off: the device is removed from the portals and its token is deleted, so nothing arrives any more, also from a PushNotifier that can't be told. On again means a
     new token, so the errors of the modules come again only after the app has been connected to the site. The page says so.
   - A site off: the device is removed from its portal. Its PushNotifier has no call to remove a device, so the app registers it again with the platform `off`: pyobs-core

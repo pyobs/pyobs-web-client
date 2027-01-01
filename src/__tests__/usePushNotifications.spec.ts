@@ -392,13 +392,23 @@ describe('usePushNotifications, the switch for the phone', () => {
     native.checkPermissions.mockResolvedValue({ receive: 'granted' })
     native.register.mockClear()
     native.unregister.mockClear()
-    const { token, initialize } = usePushNotifications()
+    const { token, initialize, moduleSends } = usePushNotifications()
     await initialize()
     expect(native.register).toHaveBeenCalledTimes(1)
     const listeners = native.addListener.mock.calls as unknown as [string, (value: unknown) => void][]
     const registered = listeners.find(([name]) => name === 'registration')![1]
     registered({ value: 't1' })
     expect(token.value).toBe('t1')
+
+    // Registered by a version of the app that took no note of it.
+    const account = 'old@far.example'
+    executeMethod.mockImplementation(async (_, method) => (method === 'get_push_preferences' ? { success: true, value: ['log_error'] } : { success: false, value: null }))
+    jid.value = `${account}/pyobs`
+    modules.value = [moduleWithPushPreferences('pushnotifier@far.example')]
+    await vi.advanceTimersByTimeAsync(0)
+    modules.value = []
+    jid.value = ''
+    expect(moduleSends(account)).toBe(true)
 
     setPhoneOn(false)
     await vi.advanceTimersByTimeAsync(0)
@@ -422,6 +432,7 @@ describe('usePushNotifications, the switch for the phone', () => {
     expect(native.register).toHaveBeenCalledTimes(2)
     registered({ value: 't2' })
     expect(token.value).toBe('t2')
+    expect(moduleSends(account)).toBe(false)
     token.value = null
     vi.unstubAllGlobals()
     vi.useRealTimers()

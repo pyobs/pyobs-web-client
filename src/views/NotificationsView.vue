@@ -16,7 +16,7 @@ import { leave } from '@/utils/navigateBack'
 
 // What the user is told about, per site, from two senders: its portal about observations (Keycloak login), and its PushNotifier module about
 // errors (XMPP login). Each keeps the settings itself, for all devices of the account, so they can only be changed while it can be reached.
-// The switch for the phone and those of the sites are this phone's own.
+// The switch at the top and those of the sites are this app's own: another one on the same phone, e.g. the Dev app, has others.
 const router = useRouter()
 const { status } = useKeycloak()
 const { registrationError, moduleSites } = usePushNotifications()
@@ -79,7 +79,7 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
 
       <section v-if="shown.length > 0" class="pyobs-card mb-3">
         <label class="form-check form-switch row-switch">
-          <span class="flex-grow-1">Notifications on this phone</span>
+          <span class="flex-grow-1">Notifications in this app</span>
           <input class="form-check-input" type="checkbox" role="switch" :checked="phoneOn" data-testid="notifications-all" @change="setPhoneOn(checked($event))" />
         </label>
         <p v-if="!phoneOn" class="text-muted small mb-0">Nothing arrives, from no site. The choices below are kept.</p>
@@ -120,7 +120,7 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
 
         <ModuleNotifications v-if="site.modules && siteOn(site.domain)" :domain="site.domain" :class="{ 'mt-3': site.portal }" />
       </fieldset>
-      <p v-if="shown.length > 0" class="text-muted small">The switch at the top and those of the sites count for this phone, all others for all devices of your account.</p>
+      <p v-if="shown.length > 0" class="text-muted small">The switch at the top and those of the sites only count for this app on this phone. All others belong to your account and count wherever you use it.</p>
     </div>
   </div>
 </template>

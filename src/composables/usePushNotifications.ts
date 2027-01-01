@@ -43,6 +43,7 @@ function renewToken(): Promise<void> {
   if (!token.value) return Promise.resolve()
   renewing ??= (async () => {
     try {
+      noteTokenGone()
       await PushNotifications.unregister()
       await new Promise((resolve) => setTimeout(resolve, RENEW_WAIT_MS))
     } finally {
@@ -77,6 +78,7 @@ async function obtainToken(): Promise<void> {
 function followSwitch(): Promise<void> {
   if (!ready) return Promise.resolve()
   if (!phoneOn.value) {
+    noteTokenGone()
     token.value = null
     registrationError.value = null
   }
@@ -228,7 +230,12 @@ const moduleSites = computed<string[]>(() => {
 // registered. An old token is worth nothing.
 function moduleSends(account: string): boolean {
   const noted = moduleDevices.value[account]
-  return noted ? noted.on && (!token.value || noted.token === token.value) : account in prefsStore.value
+  return noted ? noted.on && noted.token !== '' && (!token.value || noted.token === token.value) : account in prefsStore.value
+}
+
+// The token is about to be deleted. Accounts without a note were registered with it, or with one before.
+function noteTokenGone(): void {
+  for (const account of Object.keys(prefsStore.value)) if (!moduleDevices.value[account]) noteModuleDevice(account, '', true)
 }
 
 // Removing a saved XMPP login also forgets the locally cached selection (design question 6). The

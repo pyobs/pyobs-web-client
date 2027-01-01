@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-// Whether this phone gets notifications: a switch for all of them and one per site. They are about the phone, so they are kept here. What the
+// Whether this app on this phone gets notifications: a switch for all of them and one per site. They are about the app, so they are kept here. What the
 // account wants to be told about is kept by the senders, and doesn't change with them.
 
 const KEY = 'pyobs_push_off'
