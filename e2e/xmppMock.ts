@@ -23,6 +23,9 @@ export type XmppMock = {
   enter: (module: string) => void
   // What a module answers to a method call: the XML of the value, '' for nothing. Nobody answers without it.
   rpc?: (user: string, method: string, params: string) => string
+  // What the modules publish: the fields of a state as XML, by `<module>:<interface>`. Change one with `publish`.
+  states: Record<string, string>
+  publish: (name: string, state: string) => void
 }
 
 // Which accounts are connected right now.
@@ -35,7 +38,8 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
   let socket: WebSocketRoute | undefined
   let opened = 0
   const open = new Set<WebSocketRoute>()
-  const mock = {} as XmppMock
+  const mock = { states: {} } as XmppMock
+  const stateItems = (name: string) => `<items node="pyobs:state:${name}:1"><item id="current"><state xmlns="pyobs:state">${mock.states[name]}</state></item></items>`
   await page.routeWebSocket(`wss://${domain}/ws`, (ws) => {
     socket = ws
     opened++
@@ -73,6 +77,13 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
           `<iq xmlns="jabber:client" type="result" id="${id}" from="${name}@${domain}/pyobs"><query xmlns="http://jabber.org/protocol/disco#info">` +
             `<identity category="client" type="pyobs" name="${name}"/>${interfaces}</query></iq>`,
         )
+      } else if (/node=['"]pyobs:state:/.test(text)) {
+        const id = /id=['"]([^'"]*)/.exec(text)![1]
+        const name = /pyobs:state:([^'"]*):\d+['"]/.exec(text)![1]!
+        // Without a state the module has no such node, as before.
+        if (mock.states[name] === undefined) return
+        const answer = text.includes('<items') ? `<pubsub xmlns="http://jabber.org/protocol/pubsub">${stateItems(name)}</pubsub>` : ''
+        ws.send(`<iq xmlns="jabber:client" type="result" id="${id}" from="pubsub.${domain}">${answer}</iq>`)
       } else if (text.includes('jabber:iq:rpc') && mock.rpc) {
         const id = /id=['"]([^'"]*)/.exec(text)![1]
         const to = /to=['"]([^'"]*)/.exec(text)![1]
@@ -91,7 +102,9 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
       online.delete(user)
     })
   })
+  const { states } = mock
   return Object.assign(mock, {
+    states,
     log: (module, data, uuid = randomUUID()) =>
       socket!.send(
         `<message xmlns="jabber:client" type="headline" from="pubsub.${domain}"><event xmlns="http://jabber.org/protocol/pubsub#event">` +
@@ -99,6 +112,10 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
           JSON.stringify({ type: 'LogEvent', timestamp: 0, uuid, data }) +
           '</event></item></items></event></message>',
       ),
+    publish: (name, state) => {
+      mock.states[name] = state
+      socket!.send(`<message xmlns="jabber:client" type="headline" from="pubsub.${domain}"><event xmlns="http://jabber.org/protocol/pubsub#event">${stateItems(name)}</event></message>`)
+    },
     drop: () => socket!.close(),
     opened: () => opened,
     open: () => open.size,

@@ -251,6 +251,69 @@ test('a site file that comes after connecting brings the pages of the site', asy
   await expect(list(page)).toContainText('dome')
 })
 
+test('an exposure uses the settings of the camera, gain and offset are only sent if edited', async ({ page }) => {
+  await start(page)
+  const iface = (name: string, commands: string) => `<interface xmlns="urn:pyobs:interface:${name}:1" name="${name}">${commands}<state node="state/${name}/1"/></interface>`
+  const command = (name: string, params: Record<string, string>) =>
+    `<command name="${name}">${Object.entries(params).map(([p, type]) => `<parameter name="${p}" type="${type}"/>`).join('')}</command>`
+  const int = (name: string, value: number) => `<${name}><int>${value}</int></${name}>`
+  const list = (tag: string, values: string[]) => `<${tag}><items>${values.map((v) => `<item>${v}</item>`).join('')}</items></${tag}>`
+  const doubles = (values: number[]) => values.map((v) => `<double>${v}</double>`)
+  const device = (label: string, values: number[]) => `<state><label><string>${label}</string></label>${list('values', doubles(values))}</state>`
+  const xmpp = await mockXmpp(page, NORTH, {
+    kl4040: [
+      '<interface xmlns="urn:pyobs:interface:ICamera:1" name="ICamera"><command name="grab_data"><parameter name="broadcast" type="bool"/></command></interface>',
+      iface('IWindow', command('set_window', { left: 'int32', top: 'int32', width: 'int32', height: 'int32' })),
+      iface('IBinning', command('set_binning', { x: 'int32', y: 'int32' })),
+      iface('IExposureTime', command('set_exposure_time', { exposure_time: 'float64' })),
+      iface('IGain', command('set_gain', { gain: 'float64', device: 'int32' }) + command('set_offset', { offset: 'float64', device: 'int32' })),
+      `<capabilities xmlns="urn:pyobs:capabilities:IWindow:1">${int('full_frame_x', 0)}${int('full_frame_y', 0)}${int('full_frame_width', 4096)}${int('full_frame_height', 4096)}</capabilities>`,
+      `<capabilities xmlns="urn:pyobs:capabilities:IBinning:1">${list('binnings', [1, 2].map((b) => `<state>${int('x', b)}${int('y', b)}</state>`))}</capabilities>`,
+      `<capabilities xmlns="urn:pyobs:capabilities:IGain:1">${list('devices', [device('high', [2.8, 16.5]), device('low', [0.4, 1.2])])}</capabilities>`,
+    ],
+  })
+  const gain = (gains: number[], offsets: number[]) =>
+    `<gain>${doubles(gains)[0]}</gain><offset>${doubles(offsets)[0]}</offset>${list('gains', doubles(gains))}${list('offsets', doubles(offsets))}`
+  Object.assign(xmpp.states, {
+    'kl4040:IWindow': int('x', 0) + int('y', 0) + int('width', 4096) + int('height', 4096),
+    'kl4040:IBinning': int('x', 2) + int('y', 2),
+    'kl4040:IExposureTime': '<exposure_time><double>1.5</double></exposure_time>',
+    'kl4040:IGain': gain([16.5, 0.4], [15800, 15605]),
+  })
+  let sent: string[] = []
+  xmpp.rpc = (_, method, text) => {
+    if (!method.startsWith('set_') && method !== 'grab_data') return ''
+    sent.push([method, ...[...text.matchAll(/<(?:int|double)>([^<]*)</g)].map((m) => m[1])].join(' '))
+    return method === 'grab_data' ? '<string>/nowhere/image.fits</string>' : ''
+  }
+
+  await page.goto(`/login?connect=tim@${NORTH}`)
+  await login(page, 'right')
+  await page.getByText('kl4040', { exact: true }).first().click()
+  await expect(page.getByTestId('camera-settings-binning')).toHaveValue('2x2')
+  await expect(page.getByTestId('camera-gain-0')).toHaveValue('16.5')
+  await expect(page.getByTestId('camera-offset-1')).toHaveValue('15605')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/camera-settings.png`, fullPage: true })
+  const expose = page.getByRole('button', { name: /Expose/ })
+  await expose.click()
+  const settings = ['set_binning 2 2', 'set_window 0 0 4096 4096', 'set_exposure_time 1.5']
+  await expect.poll(() => sent).toEqual([...settings, 'grab_data'])
+
+  // An edit stays when the camera publishes something else, and is sent once.
+  sent = []
+  await page.getByTestId('camera-gain-1').selectOption('1.2')
+  await page.getByTestId('camera-offset-1').fill('15700')
+  xmpp.publish('kl4040:IGain', gain([2.8, 0.4], [15800, 15605]))
+  await expect(page.getByTestId('camera-gain-0')).toHaveValue('2.8')
+  await expect(page.getByTestId('camera-gain-1')).toHaveValue('1.2')
+  await expose.click()
+  await expect.poll(() => sent).toEqual([...settings, 'set_gain 1.2 1', 'set_offset 15700 1', 'grab_data'])
+  await expect(expose).toBeEnabled()
+  sent = []
+  await expose.click()
+  await expect.poll(() => sent).toEqual([...settings, 'grab_data'])
+})
+
 test('an image is loaded with the VFS endpoint of the site file and the login', async ({ page }) => {
   const xmpp = await start(page)
   const files = `https://${NORTH}/pyobs/filecache/`

@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Camera page: the settings are those of the camera, and follow it until they are edited. An exposure used to set gain and offset to 0, and the binning
+  to the first one of the camera. Gain and offset are only sent if they are edited, and a camera with several gains has inputs for each of them (#103).
+- Camera page: with binning, an exposure read only a part of the sensor, because the window was sent in binned pixels (#103).
 - App: the sites on the Notifications page keep their places when connecting to another one, and the connected site is marked (#155).
 
 ## [0.36.0] - 2027-01-01
