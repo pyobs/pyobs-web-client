@@ -3,6 +3,7 @@
 // functions, same 0.5/99.5 percentile defaults, same subsampling for the cuts.
 import type { CutsMode, StretchFunction } from '@/composables/useVideoSettings'
 import { DEFAULT_PERCENTILES } from '@/composables/useVideoSettings'
+import { minMaxStretch, type FitsImage } from 'pyobs-fits'
 
 export type FrameData = Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | Float32Array | Float64Array
 
@@ -139,4 +140,11 @@ export function stretchToRgba(
     out[j + 3] = 255
   }
   return [low, high]
+}
+
+// Linear stretch between the default percentiles of a FITS image, for toImageData(). With its
+// default (min to max), a few hot pixels are enough to make the rest of the image black.
+export function percentileStretch({ pixels, width, height }: FitsImage): Uint8ClampedArray {
+  const [min, max] = computeCuts(pixels, width, height, { stretch: 'linear', cuts: 'percentile' }, 'f8')
+  return minMaxStretch(pixels, { min, max })
 }
