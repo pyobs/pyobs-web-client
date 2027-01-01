@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-01
+
 ### Added
 
 - App: the first start on a new device asks for the address of the telescope and signs in with the pyobs account. The XMPP login is behind "Expert login (XMPP)".
