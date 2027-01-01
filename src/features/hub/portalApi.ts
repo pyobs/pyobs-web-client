@@ -1,4 +1,5 @@
 import { useKeycloak } from '@/composables/useKeycloak'
+import type { RoofStatus } from '@/features/hub/roofApi'
 import { keycloakFetch } from '@/utils/keycloakFetch'
 
 // The part of the portal's REST API the hub reads: the running and the next observation, task names,
@@ -129,6 +130,34 @@ export async function fetchCurrentAndNext(api: string, now: number): Promise<Por
 
 export function fetchTaskName(api: string, code: string): Promise<PortalResult<string>> {
   return get(api, `tasks/${encodeURIComponent(code)}/`, parseTaskName)
+}
+
+// What the telescope is doing, for everyone with an account (portal with `api/status/`): also when it is for a project this user may
+// not see (`task` null), and the roofs, which otherwise only web-admin knows.
+export type PortalRoof = { name: string; state: RoofStatus }
+export type TelescopeStatus = { state: 'observing' | 'reserved' | 'idle'; until: number | null; task: { id: string; name: string } | null }
+// `roofs` null: the portal can't say whether there are any.
+export type PortalStatus = { telescope: TelescopeStatus; roofs: PortalRoof[] | null }
+
+const ROOF_STATES: readonly unknown[] = ['closed', 'open', 'moving', 'error', 'unknown'] satisfies RoofStatus[]
+
+export function parseStatus(raw: unknown): PortalStatus | null {
+  if (!isObject(raw) || !isObject(raw.telescope)) return null
+  const { state, task } = raw.telescope
+  const until = time(raw.telescope.until)
+  if (state !== 'idle' && state !== 'observing' && state !== 'reserved') return null
+  if (state !== 'idle' && until === null) return null
+  const named = isObject(task) && typeof task.id === 'string' && typeof task.name === 'string' ? { id: task.id, name: task.name } : null
+  const roofs = Array.isArray(raw.roofs)
+    ? raw.roofs.flatMap((r: unknown): PortalRoof[] =>
+        isObject(r) && typeof r.name === 'string' ? [{ name: r.name, state: ROOF_STATES.includes(r.state) ? (r.state as RoofStatus) : 'unknown' }] : [],
+      )
+    : null
+  return { telescope: { state, until: state === 'idle' ? null : until, task: named }, roofs }
+}
+
+export function fetchStatus(api: string): Promise<PortalResult<PortalStatus>> {
+  return get(api, 'status/', parseStatus)
 }
 
 export function fetchIsSuperuser(api: string): Promise<PortalResult<boolean>> {

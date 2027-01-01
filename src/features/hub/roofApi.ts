@@ -38,6 +38,10 @@ export function roofStatus(motion: string | null): RoofStatus {
   return (motion !== null && MOTION_TO_ROOF[motion]) || 'unknown'
 }
 
+// The same the other way round, for a roof that the portal tells about (portalApi.ts).
+const ROOF_TO_MOTION: Record<RoofStatus, string | null> = { closed: 'parked', open: 'positioned', moving: 'slewing', error: 'error', unknown: null }
+export const motionOf = (status: RoofStatus): string | null => ROOF_TO_MOTION[status]
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

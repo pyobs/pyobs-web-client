@@ -1,6 +1,6 @@
 # Plan: The app for observers
 
-Status: **in progress**. Step 1 is implemented (2027-01-01), not released. The other steps are agreed as a plan, each one starts on its own go-ahead.
+Status: **in progress**. Steps 1 and 2 are implemented (2027-01-01), not released. The other steps are agreed as a plan, each one starts on its own go-ahead.
 
 Repos: pyobs-web-client, pyobs-portal, pyobs-core.
 
@@ -19,7 +19,7 @@ notification when one of their observations has finished or failed.
 ## Steps
 
 - [x] **1. Only what the account may use** (this repo, below).
-- [ ] **2. Simple status of the telescope** (portal): roof, and observing or idle. Someone else's private target is only "another project".
+- [x] **2. Simple status of the telescope** (portal): roof, and observing or idle. Someone else's private target is only "another project".
 - [ ] **3. Notifications** (portal): devices, settings per user (events, push, email), muted projects. Only for changes from `in_progress`. On by default:
   completed, failed, aborted. Only for members of the project, not for readers of a public one.
 - [ ] **4. Notifications** (this repo): register the device, settings page, a tap opens the observation.
@@ -34,6 +34,13 @@ notification when one of their observations has finished or failed.
 - Without admin access the site card keeps polling the portal and the weather. Before, it stopped after web-admin's 403.
 - First start (`FirstStartView.vue`): only in the app, without an XMPP login and if nobody has signed in on the device. The address of the telescope comes
   first because its site file names the login server.
+
+## Step 2
+
+- Portal: `GET /api/status/` (pyobs-portal, `specs/plans/2027-01-01-status-endpoint.md`).
+- The app asks for it only if web-admin has refused the account, or the site has none. Everyone else has the roof from web-admin.
+- An observation that the user may see is named as before. Otherwise "Observing for another project" or "Reserved", with its end and the user's own next one.
+- Counts for 10 minutes without a new answer. An older portal (404) leaves everything as it was.
 
 ## Checks
 
