@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SITE, start } from './siteModulesMock'
+import { connect, hint } from './connectionPanel'
 
 // The page of one module: its controls (XMPP) and its process (web-admin), and each of the two while the other is down
 // (specs/plans/2026-12-27-modules-and-admin.md). Everything is mocked.
@@ -9,8 +10,6 @@ const controls = (page: Page) => page.getByTestId('module-controls')
 const process_ = (page: Page) => page.getByTestId('module-process')
 const head = (page: Page) => process_(page).getByRole('button', { name: /^Process/ })
 const inProcess = (page: Page, name: string) => process_(page).getByRole('button', { name, exact: true })
-const card = (page: Page) => page.getByTestId('modules-card')
-const connect = (page: Page) => card(page).getByRole('button', { name: 'Connect', exact: true }).click()
 // The camera's widget.
 const widget = (page: Page) => controls(page).getByRole('button', { name: 'Expose', exact: true })
 const shot = async (page: Page, name: string) => {
@@ -25,9 +24,11 @@ test('process without a connection, then with the controls above it', async ({ p
   await expect(process_(page)).toContainText('Started')
   await shot(page, 'module-admin')
 
-  // Connecting leads back here, now with the process folded up below the controls.
+  // Connecting stays here. The process is still open below the controls, it only folds up by hand.
   await connect(page)
   await expect(widget(page)).toBeVisible()
+  await expect(head(page)).toHaveAttribute('aria-expanded', 'true')
+  await head(page).click()
   await expect(page).toHaveURL(new RegExp(`${PROCESS}/camera$`))
   await expect(head(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(inProcess(page, 'Stop process')).toHaveCount(0)
@@ -117,7 +118,7 @@ test('XMPP lost while operating: it says so, the process stays usable, then the 
   xmpp.refuse()
   xmpp.drop()
   await expect(page.getByText('The connection was lost. A command sent just before may still have been carried out.')).toBeVisible()
-  await expect(card(page).getByRole('alert')).toBeVisible({ timeout: 10000 })
+  await expect(hint(page).getByRole('alert')).toBeVisible({ timeout: 10000 })
   await expect(inProcess(page, 'Restart process')).toBeEnabled()
   await expect(process_(page)).toContainText('Started')
   await shot(page, 'module-xmpp-lost')
@@ -130,7 +131,7 @@ test('XMPP lost while operating: it says so, the process stays usable, then the 
 test('XMPP hangs: the process is usable meanwhile', async ({ page }) => {
   await start(page, { path: `${PROCESS}/camera`, xmpp: (x) => x.hang() })
   await expect(inProcess(page, 'Restart process')).toBeEnabled({ timeout: 15000 })
-  await expect(card(page)).toBeVisible()
+  await expect(hint(page)).toBeVisible()
 })
 
 test('opened by its account with web-admin down: the controls', async ({ page }) => {

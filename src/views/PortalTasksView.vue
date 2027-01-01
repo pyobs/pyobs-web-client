@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -113,23 +114,12 @@ function back(): void {
     @touchmove.passive="onScroll"
   >
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="back" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">Tasks · {{ siteName }}</h1>
+      <PageHeader class="mb-3" :title="`Tasks · ${siteName}`" @back="back">
         <RouterLink :to="`${base}/tasks/new`" :replace="layout === 'split'" class="btn btn-outline-primary btn-sm text-nowrap" style="min-height: 36px" data-testid="portal-new-task">
           <i class="bi bi-plus-lg me-1"></i>New
         </RouterLink>
-        <button
-          type="button"
-          class="btn btn-outline-secondary btn-sm"
-          style="min-height: 36px"
-          :disabled="loading"
-          aria-label="Refresh"
-          @click="load(true)"
-        >
-          <i class="bi bi-arrow-clockwise"></i>
-        </button>
-      </div>
+        <RefreshButton :disabled="loading" @click="load(true)" />
+      </PageHeader>
 
       <div v-if="error === 'noPortal'" class="alert alert-secondary small">{{ siteName }} has no portal for this app.</div>
       <div v-else-if="error && error.kind === 'signedOut'">

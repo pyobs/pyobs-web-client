@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import ProcessControls from '@/components/admin/ProcessControls.vue'
 import ProcessLogs from '@/components/admin/ProcessLogs.vue'
-import ConnectCard from '@/components/modules/ConnectCard.vue'
+import ConnectHint from '@/components/modules/ConnectHint.vue'
 import ModuleWidgets from '@/components/modules/ModuleWidgets.vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useSiteList } from '@/composables/useSiteList'
@@ -112,13 +112,14 @@ const summary = computed(() => {
 <template>
   <div ref="screen" class="screen text-light">
     <div class="mx-auto" style="max-width: 800px">
-      <header class="d-flex align-items-center gap-2 mb-3">
-        <BackButton v-if="!split" @click="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))" />
-        <select v-if="item && !split" class="form-select bg-dark border-secondary text-light target" aria-label="Module" :value="item.key" @change="choose">
-          <option v-for="m in choices" :key="m.key" :value="m.key">{{ m.name }}{{ twice(m.name) && m.process ? ` (${m.process.hostLabel})` : '' }}</option>
-        </select>
-        <component :is="split ? 'h2' : 'h1'" v-else class="h6 mb-0 flex-grow-1 text-truncate title-line" data-testid="module-title">{{ title }}</component>
-      </header>
+      <PageHeader class="mb-3" detail @back="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))">
+        <template #title>
+          <select v-if="item && !split" class="form-select bg-dark border-secondary text-light target" aria-label="Module" :value="item.key" @change="choose">
+            <option v-for="m in choices" :key="m.key" :value="m.key">{{ m.name }}{{ twice(m.name) && m.process ? ` (${m.process.hostLabel})` : '' }}</option>
+          </select>
+          <component :is="split ? 'h2' : 'h1'" v-else class="h6 mb-0 flex-grow-1 text-truncate title-line" data-testid="module-title">{{ title }}</component>
+        </template>
+      </PageHeader>
 
       <section aria-label="Controls" data-testid="module-controls" class="mb-3">
         <p v-if="lost" class="alert alert-warning py-2 small" role="status">
@@ -126,7 +127,7 @@ const summary = computed(() => {
         </p>
         <ModuleWidgets v-if="online && hasWidgets" :key="online.jid" :module="online" :tab="param('tab')" @select="selectTab" />
         <p v-else-if="!here && split" class="small text-muted mb-0">Not connected, so there are no controls.</p>
-        <ConnectCard v-else-if="!here" :domain="domain" text="Connect to see what the module does, and to control it." />
+        <ConnectHint v-else-if="!here" :domain="domain" />
         <p v-else class="small text-muted mb-0">{{ noControls }}</p>
       </section>
 

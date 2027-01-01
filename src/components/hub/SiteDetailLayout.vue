@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { modulesPath } from '@/features/hub/siteNav'
 import { cameFromBelow, goUp } from '@/utils/navigateBack'
 
@@ -24,10 +24,7 @@ function back(): void {
 
 <template>
   <div class="site-detail vh-100 d-flex flex-column text-light">
-    <header class="d-flex align-items-center gap-2 px-2 pb-2">
-      <BackButton @click="back" />
-      <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ title }}</h1>
-    </header>
+    <PageHeader class="px-2 pb-2" :title="title" @back="back" />
     <main class="flex-grow-1 overflow-auto px-3 pt-2">
       <RouterView />
     </main>

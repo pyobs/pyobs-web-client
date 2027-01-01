@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import SiteCard from '@/components/hub/SiteCard.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
@@ -32,18 +34,8 @@ const needsSignIn = computed(
     style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
   >
     <div class="mx-auto" style="max-width: 1100px">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <h1 class="h6 mb-0 flex-grow-1">Sites</h1>
-        <button
-          type="button"
-          class="btn btn-outline-secondary btn-sm"
-          style="min-height: 36px"
-          :disabled="busy"
-          aria-label="Refresh"
-          @click="refreshAll()"
-        >
-          <i class="bi bi-arrow-clockwise"></i>
-        </button>
+      <PageHeader class="mb-3" title="Sites" :back="false">
+        <RefreshButton :disabled="busy" @click="refreshAll()" />
         <RouterLink
           :to="{ name: 'login' }"
           class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center"
@@ -51,7 +43,7 @@ const needsSignIn = computed(
         >
           Sites
         </RouterLink>
-      </div>
+      </PageHeader>
 
       <div v-if="needsSignIn" class="mb-3">
         <p class="text-muted small">Your login has ended. Sign in again to see the sites.</p>

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CORS, KEYCLOAK, mockKeycloak } from './keycloakMock'
 import { mockXmpp, online, type XmppMock } from './xmppMock'
+import { connect, disconnect, entry, hint, indicator, panel } from './connectionPanel'
 
 // The Modules page of a site: connecting and disconnecting, against a WebSocket that plays the part of an XMPP server that
 // far (login and resource binding). Needs no XMPP server.
@@ -41,8 +42,6 @@ async function start(page: Page) {
   return xmpp
 }
 
-const card = (page: Page) => page.getByTestId('modules-card')
-const button = (page: Page, name: string) => card(page).getByRole('button', { name, exact: true })
 
 async function login(page: Page, password: string) {
   await page.getByPlaceholder('••••••••').fill(password)
@@ -63,11 +62,11 @@ test('connect, look at the site while connected, disconnect', async ({ page }) =
   await page.getByTestId(`hub-card-${NORTH}`).click()
   await page.getByTestId('site-nav-xmpp').click()
   await onModules(page, NORTH)
-  await expect(card(page)).toContainText('Observer')
+  await expect(hint(page)).toHaveText('Not connected. Tap here to connect')
   await expect(page.getByTestId('site-nav-connected')).toHaveCount(0)
   await shot(page, 'modules-off')
 
-  await button(page, 'Connect').click()
+  await connect(page)
   await login(page, 'right')
   // The modules are on the same page, with the bar.
   await onModules(page, NORTH)
@@ -86,8 +85,9 @@ test('connect, look at the site while connected, disconnect', async ({ page }) =
 
   await page.getByRole('button', { name: 'Menu' }).click()
   await shot(page, 'modules-menu')
-  await menu(page, 'Disconnect').click()
-  await expect(button(page, 'Connect')).toBeVisible()
+  await page.getByTestId('modules-menu-backdrop').click({ position: { x: 5, y: 300 } })
+  await disconnect(page)
+  await expect(hint(page)).toBeVisible()
   await expect.poll(() => online.size).toBe(0)
   await page.waitForTimeout(300)
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -169,7 +169,7 @@ test('a lost connection comes back, and if it does not, the Modules page says so
   await expect(page.getByRole('alert')).toContainText('Connection failed', { timeout: 15000 })
   await expect(page.getByText('The connection was lost. A command sent just before')).toBeVisible()
   await expect(page).toHaveURL(/\/account\/dome$/)
-  await expect(button(page, 'Connect')).toBeVisible()
+  await expect(hint(page)).toBeVisible()
 })
 
 test('a site file that comes after connecting brings the pages of the site', async ({ page }) => {
@@ -242,16 +242,21 @@ test('the web version, and the app without a pyobs account, keep the old navigat
   }
 })
 
-test('connected to another site: the old connection ends before the new one', async ({ page }) => {
+test('connected to another site: disconnect first, then connect', async ({ page }) => {
   await connected(page)
   await page.goto('/hub')
   await page.getByTestId(`hub-card-${SOUTH}`).click()
   await expect(page.getByTestId('site-nav-connected')).toHaveCount(0)
   await page.getByTestId('site-nav-xmpp').click()
-  await expect(card(page)).toContainText('Connected to North')
+  await expect(hint(page)).toHaveText('Connected to North. Tap here to disconnect first')
   await shot(page, 'modules-other')
-  await button(page, 'Disconnect and connect here').click()
+  await hint(page).getByRole('button').click()
+  await shot(page, 'panel-other')
+  await expect(panel(page).getByRole('button')).toHaveText([/Open modules/, /^Disconnect$/])
+  await entry(page, 'Disconnect').click()
   await expect.poll(() => online.size).toBe(0)
+  await expect(page).toHaveURL(new RegExp(`/xmpp/${SOUTH}$`))
+  await connect(page)
   await login(page, 'right')
   await onModules(page, SOUTH)
   await expect(list(page)).toContainText('dome')
@@ -263,7 +268,7 @@ test('a saved password connects once', async ({ page }) => {
   const xmpp = await start(page)
   await page.addInitScript((jid) => localStorage.setItem(`capacitor-storage_pw:${jid}`, JSON.stringify('right')), `tim@${NORTH}`)
   await page.goto(`/xmpp/${NORTH}`)
-  await button(page, 'Connect').click()
+  await connect(page)
   await expect(list(page)).toContainText('dome')
   // Longer than a second login would take.
   await page.waitForTimeout(1500)
@@ -271,15 +276,14 @@ test('a saved password connects once', async ({ page }) => {
   await onModules(page, NORTH)
   expect(xmpp[NORTH]!.opened()).toBe(1)
 
-  await page.getByTestId('modules-menu').or(page.getByRole('button', { name: 'Menu', exact: true })).first().click()
-  await menu(page, 'Disconnect').click()
+  await disconnect(page)
   await expect.poll(() => xmpp[NORTH]!.open()).toBe(0)
 })
 
 test('a wrong password asks again', async ({ page }) => {
   await start(page)
   await page.goto(`/xmpp/${NORTH}`)
-  await button(page, 'Connect').click()
+  await connect(page)
   await login(page, 'wrong')
   await expect(page.getByText('Authentication failed')).toBeVisible()
   await login(page, 'right')
@@ -291,7 +295,8 @@ test('a site without a saved login leads to the form, where the username is enou
   await start(page)
   await page.setViewportSize({ width: 360, height: 740 })
   await page.goto(`/xmpp/${NEW}`)
-  await button(page, 'Add login').click()
+  await hint(page).getByRole('button').click()
+  await entry(page, 'Add login').click()
   const field = page.getByLabel('Username, or full JID')
   const domain = page.getByTestId('login-domain')
   await expect(domain).toHaveText(`@${NEW}`)
@@ -317,4 +322,117 @@ test('a site without a saved login leads to the form, where the username is enou
   await onModules(page, NEW)
   await expect(list(page)).toContainText('dome')
   expect([...online]).toEqual([`tim@${NEW}`])
+})
+
+test('the header shows the connection on every page, and names another site', async ({ page }) => {
+  await connected(page)
+  await expect(indicator(page)).toHaveAttribute('aria-label', 'XMPP: Connected, North')
+  const other = page.getByTestId('connected-elsewhere')
+  await expect(other).toHaveCount(0)
+
+  await page.goto('/hub')
+  await expect(indicator(page)).toHaveAttribute('aria-label', 'XMPP: Connected, North')
+  await expect(other).toHaveCount(0)
+  await page.getByTestId(`hub-card-${SOUTH}`).click()
+  await expect(other).toHaveText('Connected to North')
+  await shot(page, 'indicator-elsewhere')
+
+  await indicator(page).click()
+  await expect(panel(page)).toContainText(`tim@${NORTH}`)
+  await shot(page, 'indicator-panel')
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(indicator(page)).toBeFocused()
+
+  // From here it leads to the other site's modules.
+  await indicator(page).click()
+  await panel(page).getByRole('button', { name: 'Open modules' }).click()
+  await onModules(page, NORTH)
+  await expect(panel(page)).toHaveCount(0)
+  await expect(other).toHaveCount(0)
+  // Already there.
+  await indicator(page).click()
+  await expect(panel(page).getByRole('button')).toHaveText(['Disconnect'])
+  await page.keyboard.press('Escape')
+
+  // Disconnecting stays on a page that works without the connection, and moves nothing in its header.
+  await page.goto(`/site/${SOUTH}`)
+  await expect(other).toBeVisible()
+  const height = (await page.locator('header').boundingBox())!.height
+  await disconnect(page)
+  await expect(indicator(page)).toHaveAttribute('aria-label', 'XMPP: Not connected')
+  await expect(other).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`/site/${SOUTH}$`))
+  expect((await page.locator('header').boundingBox())!.height).toBe(height)
+  await expect.poll(() => online.size).toBe(0)
+  await shot(page, 'indicator-off')
+})
+
+test('disconnecting on a page that needs the connection leaves it', async ({ page }) => {
+  await connected(page)
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await menu(page, 'Shell').click()
+  await expect(page).toHaveURL(/\/shell$/)
+  await disconnect(page)
+  await onModules(page, NORTH)
+  await expect(hint(page)).toBeVisible()
+})
+
+test('on a tablet, only the list has the indicator', async ({ page }) => {
+  await connected(page)
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await list(page).getByText('camera').first().click()
+  await expect(page.getByTestId('module-title')).toBeVisible()
+  await expect(indicator(page)).toHaveCount(1)
+  await indicator(page).click()
+  const box = (await panel(page).boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(1180)
+  await shot(page, 'indicator-tablet')
+})
+
+test('with a saved password, the indicator connects without leaving the page', async ({ page }) => {
+  await start(page)
+  for (const site of [NORTH, SOUTH]) await page.addInitScript((jid) => localStorage.setItem(`capacitor-storage_pw:${jid}`, JSON.stringify('right')), `tim@${site}`)
+  // The hub offers all sites with a login.
+  await page.goto('/hub')
+  await indicator(page).click()
+  await expect(panel(page)).toContainText('Not connected')
+  await expect(entry(page, 'Connect to')).toHaveText([/North/, /South/])
+  await shot(page, 'panel-hub')
+  await entry(page, 'Connect to South').click()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(indicator(page)).toHaveAttribute('aria-label', 'XMPP: Connected, South')
+  await expect(page).toHaveURL(/\/hub$/)
+
+  // The page of a site only offers that one.
+  await page.goto(`/site/${NORTH}`)
+  await expect(page.getByTestId('connected-elsewhere')).toBeVisible()
+  await indicator(page).click()
+  await expect(panel(page).getByRole('button')).toHaveText([/Open modules/, /^Disconnect$/])
+  await entry(page, 'Disconnect').click()
+  await indicator(page).click()
+  await expect(entry(page, 'Connect to')).toHaveText([/North/])
+  await entry(page, 'Connect to North').click()
+  await expect(indicator(page)).toHaveAttribute('aria-label', 'XMPP: Connected, North')
+  await expect(page).toHaveURL(new RegExp(`/site/${NORTH}$`))
+  expect([...online]).toEqual([`tim@${NORTH}`])
+})
+
+test('without a saved password, the login leads back to the page, and a wrong one can be entered again', async ({ page }) => {
+  await start(page)
+  await page.goto(`/site/${NORTH}`)
+  await indicator(page).click()
+  await entry(page, 'Connect to North').click()
+  await login(page, 'right')
+  await expect(page).toHaveURL(new RegExp(`/site/${NORTH}$`))
+  await expect(indicator(page)).toHaveAttribute('aria-label', 'XMPP: Connected, North')
+
+  await disconnect(page)
+  await page.evaluate((jid) => localStorage.setItem(`capacitor-storage_pw:${jid}`, JSON.stringify('wrong')), `tim@${NORTH}`)
+  await indicator(page).click()
+  await entry(page, 'Connect to North').click()
+  await expect(panel(page)).toContainText('Authentication failed')
+  await shot(page, 'panel-failed')
+  await expect(entry(page, 'Enter password')).toBeVisible()
 })

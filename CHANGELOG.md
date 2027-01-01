@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- App: an indicator in the header of every page shows whether the app is connected (XMPP). If it is connected to another site than the one whose
+  page is open, the header names it. A tap shows the site, the login and the state, with "Open modules", and is the way to connect
+  and disconnect, without leaving the page if the password is saved (#154).
+
 ### Changed
 
 - App: on the Notifications page, a tap on the errors of the modules connects to the site, instead of a button.
+- App: connecting and disconnecting have moved from the Modules page to the connection indicator.
+- App: the refresh buttons in the headers look the same on all pages.
 
 ### Fixed
 

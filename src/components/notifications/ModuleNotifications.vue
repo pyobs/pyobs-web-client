@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { useCredentialStore } from '@/composables/useCredentialStore'
 import { usePushNotifications } from '@/composables/usePushNotifications'
+import { bareJid, useSiteConnect } from '@/composables/useSiteConnect'
 import { domainOf, useSiteList } from '@/composables/useSiteList'
-import { useSites } from '@/composables/useSites'
 import { useXmpp } from '@/composables/useXmpp'
 
 // Which errors the modules of a site send notifications about, per XMPP login. The PushNotifier of the site keeps the choice, so it can only
@@ -12,18 +10,15 @@ import { useXmpp } from '@/composables/useXmpp'
 // With `off`, the site is switched off in this app: only the logins whose errors still come, since the PushNotifier can't be told yet.
 // Nothing comes for a login that has no kind selected, so there is nothing to say about it then.
 const props = defineProps<{ domain: string; off?: boolean }>()
-const router = useRouter()
-const { status, jid, errorMessage, connect, disconnect } = useXmpp()
+const { status, jid } = useXmpp()
 const { loginsOf } = useSiteList()
-const { ensureSite } = useSites()
-const { getPassword } = useCredentialStore()
+const { connecting, failed, connectTo, askPassword } = useSiteConnect()
 const { notificationTypes, preferences, setTypeEnabled, savedPreferences, moduleSends } = usePushNotifications()
 
 // The kinds of pyobs-core's PushNotificationType. One that is new there is shown by its own name.
 const LABELS: Record<string, string> = { module_error: 'A module has an error', log_error: 'Errors in the log', log_critical: 'Critical errors in the log' }
 
-const bare = (full: string): string => full.split('/')[0]!
-const connected = computed(() => (status.value === 'connected' ? bare(jid.value) : ''))
+const connected = computed(() => (status.value === 'connected' ? bareJid(jid.value) : ''))
 const elsewhere = computed(() => connected.value !== '' && domainOf(connected.value) !== props.domain)
 
 // The modules are found one after the other after connecting, so for a while it only looks as if this one were missing.
@@ -43,7 +38,7 @@ onUnmounted(() => clearTimeout(timer))
 
 const selected = (login: string): boolean => (savedPreferences.value[login] ?? []).length > 0
 const logins = computed(() => {
-  const known = [...loginsOf(props.domain).map((l) => bare(l.jid)), ...Object.keys(savedPreferences.value), connected.value]
+  const known = [...loginsOf(props.domain).map((l) => bareJid(l.jid)), ...Object.keys(savedPreferences.value), connected.value]
   return [...new Set(known)]
     .filter((login) => login && domainOf(login) === props.domain && (!props.off || (selected(login) && moduleSends(login))))
     // The list of logins has the last one used first: here nothing may change places when connecting.
@@ -53,36 +48,10 @@ const logins = computed(() => {
       const live = here && notificationTypes.value.length > 0
       const saved = savedPreferences.value[login]
       const types = live ? notificationTypes.value : saved ? [...new Set([...Object.keys(LABELS), ...saved])] : []
-      return { jid: login, silent: selected(login) && !moduleSends(login), label: loginsOf(props.domain).find((l) => bare(l.jid) === login)?.label, here, live, types, chosen: live ? preferences.value : (saved ?? []) }
+      return { jid: login, silent: selected(login) && !moduleSends(login), label: loginsOf(props.domain).find((l) => bareJid(l.jid) === login)?.label, here, live, types, chosen: live ? preferences.value : (saved ?? []) }
     })
 })
 
-const connecting = ref('')
-const failed = ref<{ jid: string; message: string } | null>(null)
-
-// The login screen, for a password that isn't saved or isn't right. It comes back here.
-function askPassword(login: string): void {
-  disconnect()
-  void router.push({ name: 'login', query: { connect: login, for: 'notifications' } })
-}
-
-async function connectHere(login: string): Promise<void> {
-  if (connecting.value) return
-  connecting.value = login
-  failed.value = null
-  try {
-    const password = await getPassword(login)
-    if (!password) return askPassword(login)
-    disconnect()
-    // The site file may name the address of the server.
-    await ensureSite(props.domain)
-    await connect(login, password)
-  } catch {
-    failed.value = { jid: login, message: errorMessage.value || 'Could not connect.' }
-  } finally {
-    connecting.value = ''
-  }
-}
 function tapText(login: { types: string[]; silent: boolean }): string {
   if (props.off) return 'Tap to stop them'
   if (login.silent) return 'Tap to get them again'
@@ -112,7 +81,7 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
       </p>
       <p v-else-if="login.here" class="line small text-muted">{{ login.live ? 'Connected' : 'The module that sends them is not there at the moment.' }}</p>
       <!-- Its tap area is all of this login, with the switches that can't be used yet (`stretched-link`). It only connects: what they show may be old. -->
-      <button v-else type="button" class="line small stretched-link" :disabled="connecting !== ''" @click="connectHere(login.jid)">
+      <button v-else type="button" class="line small stretched-link" :disabled="connecting !== ''" @click="connectTo(login.jid)">
         {{ tapText(login) }}{{ elsewhere ? ', disconnects the other site' : connected ? ', disconnects the other login' : '' }}
       </button>
       <button v-if="failed?.jid === login.jid && !login.here && connecting !== login.jid" type="button" class="btn btn-outline-secondary btn-sm password" @click="askPassword(login.jid)">Enter password</button>

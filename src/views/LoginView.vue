@@ -54,6 +54,8 @@ const { getPassword, setPassword } = useCredentialStore()
 
 // "Add login" on a site's Modules page (`?site=<domain>`): the form, for a login on that site.
 const wantedSite = typeof route.query.site === 'string' ? route.query.site : ''
+// A page of the app, `//host` would be another site.
+const backTo = typeof route.query.back === 'string' && /^\/(?![/\\])/.test(route.query.back) ? route.query.back : ''
 const typed = ref('')
 const jid = computed<string>({
   get: () => fullJid(typed.value, wantedSite),
@@ -176,8 +178,8 @@ async function handleLogin() {
     // like a normal "back on the home screen" exit.
     // From a site's Modules page or that of one module: back to it. Its modules are there now.
     const site = shellSite()
-    // From the Notifications page, for a password that wasn't saved.
-    if (route.query.for === 'notifications') void goUp(router, '/notifications')
+    // To the page it was opened from (useSiteConnect.ts), for a password that wasn't saved.
+    if (backTo) void goUp(router, backTo)
     else if (site && cameFromBelow(modulesPath(site))) router.back()
     else if (site) goUp(router, modulesPath(site))
     else router.replace({ name: 'dashboard' })

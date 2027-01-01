@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { App } from '@capacitor/app'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import VerdictBar from '@/components/weather/VerdictBar.vue'
 import WeatherChart from '@/components/weather/WeatherChart.vue'
 import WeatherValues from '@/components/weather/WeatherValues.vue'
@@ -66,10 +66,7 @@ const goBack = (): void => void leave(router, siteHome(domain))
 <template>
   <div class="screen text-light">
     <div class="wide mx-auto">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="goBack" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">Weather · {{ siteName }}</h1>
-      </div>
+      <PageHeader class="mb-2" :title="`Weather · ${siteName}`" @back="goBack" />
       <p v-if="!api && looked" class="text-muted small" data-testid="weather-none">{{ siteName }} has no weather service.</p>
       <p v-else-if="!current && failed" class="text-warning small" data-testid="weather-failed">No answer from the weather service. Trying again.</p>
       <p v-else-if="!current || !verdict" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>

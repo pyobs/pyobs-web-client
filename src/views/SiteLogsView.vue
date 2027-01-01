@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import AdminLogPanel from '@/components/site-logs/AdminLogPanel.vue'
 import XmppLogPanel from '@/components/site-logs/XmppLogPanel.vue'
@@ -68,10 +68,7 @@ function back(): void {
 
 <template>
   <div class="screen d-flex flex-column text-light">
-    <div class="d-flex align-items-center gap-2 mb-2">
-      <BackButton @click="back" />
-      <h1 class="h6 mb-0 flex-grow-1 text-truncate">Logs · {{ siteName }}</h1>
-    </div>
+    <PageHeader class="mb-2" :title="`Logs · ${siteName}`" @back="back" />
 
     <p v-if="source.show === 'loading'" class="text-muted small">
       <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…

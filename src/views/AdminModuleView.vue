@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import ProcessControls from '@/components/admin/ProcessControls.vue'
 import ProcessLogs from '@/components/admin/ProcessLogs.vue'
@@ -28,11 +28,9 @@ const back = `/admin/${encodeURIComponent(domain)}`
     style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
   >
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="goUp($router, back)" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
+      <PageHeader class="mb-3" :title="name" @back="goUp($router, back)">
         <span class="text-muted small">{{ hostLabel }}</span>
-      </div>
+      </PageHeader>
 
       <div v-if="admin.error.value?.kind === 'signedOut'">
         <p class="text-muted small">Your login has ended. Sign in again to see this module.</p>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import LatestImage from '@/components/hub/LatestImage.vue'
 import { archiveImages } from '@/composables/useArchive'
@@ -122,14 +123,12 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
 <template>
   <div class="screen text-light">
     <div class="mx-auto content" :class="{ split: layout === 'split' }">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="leave(router, '/hub')" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h1>
+      <PageHeader class="mb-2" :title="name" @back="leave(router, '/hub')">
         <span v-if="place" class="small text-nowrap" :title="place.phase">
           <i class="bi me-1" :class="place.icon"></i>{{ place.time }} <span class="text-muted">{{ place.phase }}</span>
         </span>
-        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="card.refreshing.value" @click="refresh"><i class="bi bi-arrow-clockwise"></i></button>
-      </div>
+        <RefreshButton :disabled="card.refreshing.value" @click="refresh" />
+      </PageHeader>
 
       <div v-if="needsSignIn" class="mb-3">
         <p class="text-muted small">Your login has ended. Sign in again to see this site.</p>

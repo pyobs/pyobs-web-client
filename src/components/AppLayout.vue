@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Strophe } from 'strophe.js'
+import ConnectionIndicator from '@/components/ConnectionIndicator.vue'
 import { useSiteList } from '@/composables/useSiteList'
 import { useXmpp } from '@/composables/useXmpp'
 import { xmppSignOut } from '@/composables/useXmppSignOut'
@@ -104,9 +105,10 @@ const serverLabel = computed(() => {
       >
         {{ serverLabel }}
       </span>
+      <ConnectionIndicator class="ms-auto" />
       <button
         type="button"
-        class="btn ms-auto p-0 d-flex align-items-center justify-content-center flex-shrink-0"
+        class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0"
         style="width:40px; height:40px; color:#adb5bd"
         aria-label="Settings"
         @click="navigate('/settings')"
@@ -156,11 +158,12 @@ const serverLabel = computed(() => {
       <div class="p-3 border-bottom border-secondary-subtle">
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-telescope fs-5 text-primary"></i>
-          <div class="text-truncate">
+          <div class="text-truncate flex-grow-1">
             <div class="fw-semibold text-light lh-1">pyobs</div>
             <div class="text-muted" style="font-size:0.7rem">Web Client v{{ appVersion }}</div>
             <div class="text-muted text-truncate" style="font-size:0.78rem" :title="jid">{{ serverLabel }}</div>
           </div>
+          <ConnectionIndicator />
         </div>
       </div>
 

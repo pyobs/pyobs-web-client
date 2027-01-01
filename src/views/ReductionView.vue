@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -86,11 +87,9 @@ const details = (n: Night): string => [framesText(n), n.started && n.finished ? 
 <template>
   <div ref="root" class="screen text-light" @wheel.passive="onScroll" @touchmove.passive="onScroll">
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="back" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">Reduction · {{ siteName }}</h1>
-        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load()"><i class="bi bi-arrow-clockwise"></i></button>
-      </div>
+      <PageHeader class="mb-2" :title="`Reduction · ${siteName}`" @back="back">
+        <RefreshButton :disabled="loading" @click="load()" />
+      </PageHeader>
 
       <p v-if="missing" class="text-muted small" data-testid="reduction-missing">{{ siteName }} has no pipeline for this app.</p>
       <ServiceProblem v-if="error" :error="error" service="pipeline" missing="The pipeline doesn't know this site." />
@@ -150,12 +149,6 @@ const details = (n: Night): string => [framesText(n), n.started && n.finished ? 
 }
 .target {
   min-height: 44px;
-}
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
 }
 /* Up to the edges of the card. */
 .entry[aria-current] {

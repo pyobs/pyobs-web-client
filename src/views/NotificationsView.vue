@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import ModuleNotifications from '@/components/notifications/ModuleNotifications.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
@@ -90,11 +91,9 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <header class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="leave(router, '/hub')" />
-        <h1 class="h6 mb-0 flex-grow-1">Notifications</h1>
-        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
-      </header>
+      <PageHeader class="mb-2" title="Notifications" @back="leave(router, '/hub')">
+        <RefreshButton :disabled="loading" @click="load" />
+      </PageHeader>
 
       <section v-if="shown.length > 0" class="pyobs-card mb-3">
         <label class="form-check form-switch row-switch">
@@ -163,11 +162,5 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
 }
 .site:disabled {
   opacity: 0.5;
-}
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
 }
 </style>

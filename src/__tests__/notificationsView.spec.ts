@@ -10,7 +10,7 @@ const moduleSites = ref<string[]>([])
 const xmppStatus = ref('disconnected')
 const jid = ref('')
 
-vi.mock('vue-router', () => ({ useRouter: () => ({}), useRoute: () => ({ fullPath: '/notifications' }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({}), useRoute: () => ({ fullPath: '/notifications', params: {} }) }))
 vi.mock('@/composables/useKeycloak', () => ({ useKeycloak: () => ({ status }) }))
 vi.mock('@/composables/usePushNotifications', () => ({
   usePushNotifications: () => ({ registrationError: ref(null), moduleSites }),
@@ -23,6 +23,7 @@ vi.mock('@/features/notifications/usePortalNotifications', () => ({ usePortalNot
 vi.mock('@/components/notifications/ModuleNotifications.vue', () => ({
   default: defineComponent({ props: ['domain'], setup: (p) => () => h('div', { 'data-testid': 'notifications-modules' }, `modules of ${p.domain}`) }),
 }))
+vi.mock('@/components/ConnectionIndicator.vue', () => ({ default: defineComponent(() => () => null) }))
 vi.mock('@/components/AccountSection.vue', () => ({ default: defineComponent(() => () => h('div', 'account')) }))
 const { default: NotificationsView } = await import('../views/NotificationsView.vue')
 

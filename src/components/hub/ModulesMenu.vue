@@ -2,14 +2,9 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLinkedApps } from '@/composables/useLinkedApps'
-import { useSiteList } from '@/composables/useSiteList'
-import { useXmpp } from '@/composables/useXmpp'
 
 // What else there is for a connected site, in the header of its Modules page.
-defineEmits<{ disconnect: [] }>()
 const router = useRouter()
-const { jid } = useXmpp()
-const { findLogin } = useSiteList()
 const { linkedApps } = useLinkedApps()
 
 const open = ref(false)
@@ -22,7 +17,7 @@ const PAGES = [
 
 <template>
   <div class="position-relative" @keydown.esc="open = false">
-    <button type="button" class="btn btn-outline-secondary btn-sm toggle" aria-label="Menu" :aria-expanded="open" @click="open = !open">
+    <button type="button" class="header-button dots" aria-label="Menu" :aria-expanded="open" @click="open = !open">
       <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
     </button>
     <template v-if="open">
@@ -34,22 +29,15 @@ const PAGES = [
         <a v-for="(app, i) in linkedApps" :key="i" class="item" :href="app.url" @click="open = false">
           <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="text-truncate">{{ app.label }}</span>
         </a>
-        <button type="button" class="item" aria-label="Disconnect" @click="$emit('disconnect')">
-          <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
-          <span class="login">
-            Disconnect
-            <span class="d-block text-muted small text-truncate">{{ findLogin(jid)?.label || jid }}</span>
-          </span>
-        </button>
       </div>
     </template>
   </div>
 </template>
 
+<style scoped src="../headerButton.css"></style>
 <style scoped>
-.toggle {
-  min-width: 44px;
-  min-height: 44px;
+.dots {
+  color: #adb5bd;
 }
 .backdrop {
   position: fixed;
@@ -87,8 +75,5 @@ const PAGES = [
 }
 .item > i {
   color: #8b929a;
-}
-.login {
-  min-width: 0;
 }
 </style>

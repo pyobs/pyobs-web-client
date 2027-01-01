@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SITE, start } from './siteModulesMock'
+import { connect, hint } from './connectionPanel'
 
 // The modules of a site next to the open one, in windows from 992 x 600 px (specs/plans/2026-12-31-tablet-layout.md). Everything is mocked.
 
@@ -48,7 +49,7 @@ test('the list stays next to the module, and back leads to the overview', async 
   // The list has them.
   await expect(backButton(page)).toHaveCount(1)
   await expect(page.getByLabel('Module', { exact: true })).toHaveCount(0)
-  await expect(page.getByTestId('modules-card')).toHaveCount(1)
+  await expect(hint(page)).toHaveCount(1)
   await androidBack(page)
   await at(page, OVERVIEW)
   await androidBack(page)
@@ -157,7 +158,7 @@ test('connected: connecting keeps the module, its menu leads back to it, and it 
   await toList(page, LANDSCAPE)
   await line(page, 'camera').click()
   await expect(page.getByTestId('module-controls')).toContainText('Not connected')
-  await page.getByTestId('modules-card').getByRole('button', { name: 'Connect', exact: true }).click()
+  await connect(page)
   await expect(page.getByTestId('module-controls').getByRole('button', { name: 'Expose', exact: true })).toBeVisible({ timeout: 15000 })
   await at(page, CAMERA)
   await expect(marked(page)).toContainText('camera')

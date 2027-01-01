@@ -1,13 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SITE, start } from './siteModulesMock'
+import { connect, hint } from './connectionPanel'
 
 // The Modules page with both of its sources, web-admin and XMPP, and with each of them down
 // (specs/plans/2026-12-27-modules-and-admin.md). Everything is mocked.
 
 const group = (page: Page, name: string) => page.getByTestId(`modules-${name}`)
 const row = (page: Page, name: string) => page.getByTestId('modules-list').getByRole('button').filter({ hasText: name })
-const card = (page: Page) => page.getByTestId('modules-card')
-const connect = (page: Page) => card(page).getByRole('button', { name: 'Connect', exact: true }).click()
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
 }
@@ -24,7 +23,7 @@ test('one list: processes without a connection, then with what they do', async (
   await connect(page)
   // One row per module, by account and not by name, and a row for the one web-admin doesn't know.
   await expect(row(page, 'guest')).toHaveCount(1)
-  await expect(card(page)).toHaveCount(0)
+  await expect(hint(page)).toHaveCount(0)
   await expect(row(page, 'telescope')).toHaveCount(1)
   await expect(row(page, 'camera')).toHaveCount(1)
   await expect(group(page, 'idle')).toContainText('Idle')
@@ -62,7 +61,7 @@ test('running but not on XMPP is a hint after a while, not a problem', async ({ 
 for (const state of ['down', 'hang'] as const) {
   test(`web-admin ${state} from the start: the modules on XMPP are usable`, async ({ page }) => {
     const { admin } = await start(page, { admin: { state } })
-    await expect(card(page).getByRole('button', { name: 'Connect', exact: true })).toBeVisible(SOON)
+    await expect(hint(page).getByRole('button')).toBeVisible(SOON)
     await connect(page)
     await expect(row(page, 'camera')).toBeEnabled(SOON)
     await expect(page.getByText('Admin is not available at North right now.')).toBeVisible({ timeout: 10000 })
@@ -107,7 +106,7 @@ test('XMPP hangs: the processes are usable, the attempt ends', async ({ page }) 
   const { xmpp } = await start(page, { xmpp: (x) => x.hang() })
   await expect(row(page, 'telescope')).toBeEnabled({ timeout: 8000 })
   await connect(page)
-  await expect(page.getByText('The server does not answer.')).toBeVisible({ timeout: 20000 })
+  await expect(hint(page).getByText('The server does not answer.')).toBeVisible({ timeout: 20000 })
   await page.goto(`/xmpp/${SITE}`)
   await expect(row(page, 'telescope')).toBeEnabled({ timeout: 8000 })
   await expect(page.getByText('not seen on XMPP')).toHaveCount(0)
@@ -122,7 +121,7 @@ test('XMPP goes down while the page is open: the processes stay usable', async (
   await expect(row(page, 'guest')).toHaveCount(1)
   xmpp.refuse()
   xmpp.drop()
-  await expect(card(page).getByRole('alert')).toBeVisible({ timeout: 10000 })
+  await expect(hint(page).getByRole('alert')).toBeVisible({ timeout: 10000 })
   await expect(page).toHaveURL(new RegExp(`/xmpp/${SITE}$`))
   await expect(row(page, 'guest')).toHaveClass(/stale/)
   await expect(group(page, 'attention').getByRole('button')).toHaveCount(1)
@@ -148,7 +147,7 @@ test('both down: the last known modules, and why', async ({ page }) => {
   xmpp.drop()
   await page.getByRole('button', { name: 'Refresh' }).click()
   await expect(page.getByText("Admin can't be read right now")).toBeVisible({ timeout: 5000 })
-  await expect(card(page).getByRole('alert')).toBeVisible({ timeout: 10000 })
+  await expect(hint(page).getByRole('alert')).toBeVisible({ timeout: 10000 })
   for (const name of ['telescope', 'camera', 'guest', 'eaf']) await expect(row(page, name)).toHaveClass(/stale/)
   await shot(page, 'list-both-down')
 })
