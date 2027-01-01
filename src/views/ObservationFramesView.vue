@@ -53,7 +53,7 @@ async function load(): Promise<void> {
 async function read(started: number): Promise<typeof problem.value> {
   const [portal, archive] = await Promise.all([portalAdapterOf(domain), getArchive()])
   missing.value = !portal ? 'portal' : !archive ? 'archive' : null
-  if (!portal || !archive) return null
+  if (!portal) return null
   const found = await fetchObservation(portal, id)
   if (started !== generation) return null
   if (!found.ok) return { service: 'portal', error: found.error }
@@ -63,6 +63,7 @@ async function read(started: number): Promise<typeof problem.value> {
       if (task.ok) name.value = task.value.name
     })
   }
+  if (!archive) return null
   const filter = framesOf(found.value, archive.site)
   const [reduced, raw] = await Promise.all([listFrames(archive.api, filter, 'reduced'), listFrames(archive.api, filter, 'raw')])
   if (started !== generation) return null

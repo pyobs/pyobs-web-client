@@ -155,6 +155,8 @@ test('without an archive the last observations lead to the task', async ({ page 
   await expect(page.getByTestId('last-observation').first()).toHaveAttribute('href', /tasks\/m51/, { timeout: 15000 })
   await page.goto(FRAMES)
   await expect(page.getByTestId('frames-missing')).toHaveText('MONET South has no archive for this app.')
+  // A notification leads here too, so the observation is shown anyway.
+  await expect(page.getByTestId('frames-observation')).toContainText(/Completed.*M51/is)
   mock.observations = []
   await page.goto(`/portal/${SITE}/observations`)
   await expect(page.getByTestId('last-empty')).toHaveText('Nothing was observed in the last 60 days.')

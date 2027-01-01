@@ -12,7 +12,7 @@ notification when one of their observations has finished or failed.
 ## Decisions
 
 - Creating and editing tasks stays in the app, for everyone who may do it in the portal.
-- App only (Android). In a browser and on an iPhone there are the services' own pages, and notifications by email.
+- App only (Android). In a browser and on an iPhone there are the services' own pages, without notifications.
 - Notifications are per project and can be muted. Failed and aborted are reported at once, even if the task is observed again in the same night.
 - About the telescope, an observer sees a simple status, no modules.
 
@@ -20,9 +20,9 @@ notification when one of their observations has finished or failed.
 
 - [x] **1. Only what the account may use** (this repo, below).
 - [x] **2. Simple status of the telescope** (portal): roof, and observing or idle. Someone else's private target is only "another project".
-- [ ] **3. Notifications** (portal): devices, settings per user (events, push, email), muted projects. Only for changes from `in_progress`. On by default:
+- [x] **3. Notifications** (portal): devices, settings per user (events), muted projects, push messages only. Only for changes from `in_progress`. On by default:
   completed, failed, aborted. Only for members of the project, not for readers of a public one.
-- [ ] **4. Notifications** (this repo): register the device, settings page, a tap opens the observation.
+- [x] **4. Notifications** (this repo): register the device, settings page, a tap opens the observation.
 - [ ] **5. Why an observation failed** (pyobs-core and portal): a short reason, unexpected errors only as "internal error".
 
 ## Step 1
@@ -42,8 +42,19 @@ notification when one of their observations has finished or failed.
 - An observation that the user may see is named as before. Otherwise "Observing for another project" or "Reserved", with its end and the user's own next one.
 - Counts for 10 minutes without a new answer. An older portal (404) leaves everything as it was.
 
+## Step 4
+
+- `features/notifications/`. Portal: pyobs-portal, `specs/plans/2027-01-01-push-notifications.md`.
+- The app registers its token with each portal that can send, once per start, for the account that is signed in.
+- Signing out removes the device first, for at most 5 s. If a portal can't be told, or the login before ended without signing out, the app gets a new token
+  as soon as there is a connection. The portal drops the old one at its next message.
+- The token is shared with the PushNotifier of the XMPP side. After a new token, its notifications arrive again once the app has connected to the site.
+- The settings are in the portal and count for all devices of the account. The page is offered only if one of the sites can send.
+
 ## Checks
 
 - [x] Unit and browser tests, phone and desktop size (`e2e/observer.spec.ts`).
 - [ ] On an Android device: first start, and the way back from the login to the sites.
 - [ ] With a real account without admin access.
+- [ ] A real message on an Android device (needs the Firebase key at a portal): arrives, a tap opens the observation with the app closed and open, none after
+  signing out, also without a connection.

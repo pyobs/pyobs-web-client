@@ -89,6 +89,21 @@ describe('useKeycloak', () => {
     expect(status.value).toBe('signedOut')
   })
 
+  it('logout does what needs the login first, and goes on if that fails', async () => {
+    const { beforeLogout } = await import('../utils/beforeLogout')
+    const seen: number[] = []
+    beforeLogout(async () => {
+      seen.push(manager.signoutRedirect.mock.calls.length)
+      throw new Error('offline')
+    })
+    manager.signoutRedirect.mockClear().mockResolvedValue(undefined)
+    const { logout, status } = useKeycloak()
+    await logout()
+    expect(seen).toEqual([0])
+    expect(manager.signoutRedirect).toHaveBeenCalledTimes(1)
+    expect(status.value).toBe('signedOut')
+  })
+
   it('logout leaves nothing of the sites, not even what was read until the tokens were gone', async () => {
     saveSiteCache('before.example', { hosts: [] })
     manager.signoutRedirect.mockImplementation(async () => {
