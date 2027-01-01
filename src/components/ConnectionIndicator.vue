@@ -114,7 +114,7 @@ function end(): void {
             <div class="small" :class="[look.tone, { 'mt-1': domain }]">{{ look.text }}</div>
           </div>
           <button v-if="modules" type="button" class="item" @click="router.push(modules)"><i class="bi bi-grid" aria-hidden="true"></i>Open modules</button>
-          <button v-if="editPath" type="button" class="item" @click="router.push(editPath)"><i class="bi bi-pencil" aria-hidden="true"></i>Edit login</button>
+          <button v-if="editPath" type="button" class="item" @click="router.push(editPath)"><i class="bi bi-gear" aria-hidden="true"></i>Login settings</button>
           <button v-if="status === 'connected' || status === 'connecting'" type="button" class="item" @click="end"><i class="bi bi-wifi-off" aria-hidden="true"></i>Disconnect</button>
           <button v-if="failed" type="button" class="item" @click="askPassword(failed.jid)"><i class="bi bi-key" aria-hidden="true"></i>Enter password</button>
           <button v-for="l in choices" :key="l.jid" type="button" class="item" @click="start(l.jid)">

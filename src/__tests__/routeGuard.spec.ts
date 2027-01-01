@@ -68,10 +68,17 @@ describe('guardRoute', () => {
     })
   })
 
-  it('does not loop: the hub and the login are not redirected', () => {
-    const hub = { name: 'hub', fullPath: '/hub', meta: { needs: ['keycloak' as const] } }
-    expect(guardRoute(hub, 'disconnected', 'signedIn', true)).toBeUndefined()
-    expect(guardRoute(login, 'disconnected', 'signedIn', true)).toBeUndefined()
+  it('has the hub instead of the list of the login screen, which only asks for a password or a new login then', () => {
+    expect(guardRoute(login, 'disconnected', 'signedIn', true)).toEqual({ name: 'hub' })
+    expect(guardRoute(login, 'error', 'signedOut', true)).toEqual({ name: 'hub' })
+    expect(guardRoute({ ...login, query: { connect: 'tim@a' } }, 'disconnected', 'signedIn', true)).toBeUndefined()
+    expect(guardRoute({ ...login, query: { site: 'a' } }, 'disconnected', 'signedIn', true)).toBeUndefined()
+    expect(guardRoute(login, 'disconnected', 'signedIn', false)).toBeUndefined()
+  })
+
+  it('does not loop: the hub is not redirected, signed in or not', () => {
+    const hub = { name: 'hub', fullPath: '/hub', meta: { appOnly: true } }
+    for (const account of ['signedIn', 'signedOut'] as const) expect(guardRoute(hub, 'disconnected', account, true, true)).toBeUndefined()
   })
 })
 

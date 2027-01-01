@@ -10,7 +10,7 @@ import SettingsView from '@/views/SettingsView.vue'
 import MoreView from '@/views/MoreView.vue'
 import LoginView from '@/views/LoginView.vue'
 import { guardRoute, shellRedirect } from './guard'
-import { hubSites } from '@/features/hub/useHubSites'
+import { startsOnHub } from '@/features/hub/useHubSites'
 import { inSiteShell, shellSite, type SiteTab } from '@/features/hub/siteNav'
 import { appFeatures } from '@/features/hub/appOnly'
 import { trackHistory } from '@/utils/historyPaths'
@@ -90,7 +90,13 @@ const router = createRouter({
       meta: { needs: ['xmpp'] },
     },
     // standalone: App.vue shows these without XMPP.
-    // The settings of an XMPP login, also while it is connected.
+    // The settings of a site, from the hub, and those of an XMPP login, also while it is connected.
+    {
+      path: '/edit-site/:domain',
+      name: 'edit-site',
+      component: () => import('@/views/EditSitePageView.vue'),
+      meta: { standalone: true, appOnly: true },
+    },
     {
       path: '/edit-login/:jid',
       name: 'edit-login',
@@ -235,12 +241,12 @@ const router = createRouter({
       component: () => import('@/views/NotificationsView.vue'),
       meta: { standalone: true, appOnly: true },
     },
-    // The start screen of a signed-in user without XMPP: one card per site. App only.
+    // The start screen of someone with a pyobs account: one card per site. It asks for the login itself, and sites can be added without one. App only.
     {
       path: '/hub',
       name: 'hub',
       component: () => import('@/views/HubView.vue'),
-      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+      meta: { standalone: true, appOnly: true },
     },
     {
       path: '/auth/callback',
@@ -253,9 +259,7 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const keycloak = useKeycloak()
-  // The hub is the start screen only when it has something to show (cached site files).
-  const hub = keycloak.hasLoggedInBefore() && hubSites().length > 0
-  return shellRedirect(to, inSiteShell) ?? guardRoute(to, useXmpp().status.value, keycloak.status.value, hub, appFeatures(), shellSite())
+  return shellRedirect(to, inSiteShell) ?? guardRoute(to, useXmpp().status.value, keycloak.status.value, startsOnHub(), appFeatures(), shellSite())
 })
 
 trackHistory(router)

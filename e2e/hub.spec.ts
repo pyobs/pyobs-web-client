@@ -371,11 +371,11 @@ test('changing the login server on the hub says nothing about missing admin scre
   await page.goto('/hub')
   await expect(page.getByText('Your login has ended')).toBeVisible({ timeout: 15000 })
 
-  // Without a login server no site may get a token, so the hub has no cards left.
+  // Without a login server no site may get a token: only what needs none is left of the card.
   await page.getByTestId('login-server-change').click()
   await expect(card(page, IAG)).toHaveCount(0)
   await expect(page.getByText('Your login has ended')).toBeVisible()
-  await expect(page.getByText('None of your sites can be shown')).toHaveCount(0)
+  await expect(page.getByTestId(`plain-card-${IAG}`)).toBeVisible()
 })
 
 test('an open roof is shown as open', async ({ page }) => {
@@ -544,15 +544,38 @@ test('a browser that never signed in with Keycloak still starts on the XMPP logi
   await expect(page).not.toHaveURL(/\/hub/)
 })
 
-test('a signed-in browser without a site that has REST services starts on the login, not an empty hub', async ({ page }) => {
+test('sites without services the app can show are on the start screen too', async ({ page }) => {
   await seed(page)
   await mockSites(page)
   await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'IAG50', services: [] } }))
   await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'MONET', services: [] } }))
   await page.goto('/')
-  // The migrated label is on the site and on its login.
-  await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
-  await expect(page).not.toHaveURL(/\/hub/)
+  await expect(page).toHaveURL(/\/hub$/)
+  await expect(page.getByTestId(`plain-card-${IAG}`)).toContainText('IAG50')
+  await expect(page.getByTestId(`plain-card-${MONET}`)).toContainText('Tap to connect (XMPP)')
+})
+
+test('the start screen works without the login, and the list of the login screen leads to it', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  // The silent login was tried already, and has failed.
+  await page.addInitScript(() => sessionStorage.setItem('pyobs_keycloak_silent_tried', '1'))
+  for (const path of ['/', '/hub', '/login']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/hub$/)
+  }
+  await expect(page.getByText('Your login has ended')).toBeVisible()
+  await expect(card(page, IAG)).toBeVisible()
+  await page.getByRole('button', { name: 'Add a site' }).click()
+  await expect(page.getByText('New site')).toBeVisible()
+  await shot(page, 'hub-add')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // A label is used instead of the name in the site file.
+  await page.getByTestId(`edit-${IAG}`).click()
+  await page.getByPlaceholder('IAG50').fill('Half a metre')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(card(page, IAG).getByRole('heading')).toHaveText('Half a metre')
 })
 
 for (const viewport of [

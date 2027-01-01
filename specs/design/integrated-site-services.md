@@ -318,6 +318,10 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
   an entry in More and the sidebar.
 - **Sites:** the domains of the user's profiles, no hard-coded list. A card needs an `admin` or `portal` service
   with an `api` URL on the token list.
+- **One page "Sites" (issue #158):** since then `/hub` is the start screen for everyone who has signed in with Keycloak before, with or without
+  such a site, and needs no login itself. Sites without these services have a plain card that leads to their XMPP login. Sites are added
+  there, and edited on `/edit-site/<domain>`. `/login` only asks for a password or a new login then. Its list of sites stays for the web version
+  and for those who only use XMPP.
 - **Card:** module counts from web-admin (running, stopped, and failed or unknown as the only red), local time and
   day or night from `location` (day above 0°, twilight to -18°, night below), the portal's running or next
   observation within 24 h with the task name, and the age of the data. Tap opens the admin list, "Connect" opens

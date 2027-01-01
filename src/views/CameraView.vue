@@ -340,7 +340,7 @@ const images = ref<Record<string, Uint8Array>>({}) // jid -> last grabbed FITS b
 async function displayImageAt(mod: DeepReadonly<PyobsModule>, path: string): Promise<void> {
   const resolved = await resolveVfsEndpoint(path)
   if (!resolved) {
-    errors.value = { ...errors.value, [mod.jid]: `No VFS endpoint configured for "${path}" — add one under "Edit login" in the connection menu.` }
+    errors.value = { ...errors.value, [mod.jid]: `No VFS endpoint configured for "${path}" — add one under "Login settings" in the connection menu.` }
     return
   }
 

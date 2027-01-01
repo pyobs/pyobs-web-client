@@ -1,28 +1,28 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import { useBreakpoint } from '@/composables/useBreakpoint'
-import { fullJid, useSiteList } from '@/composables/useSiteList'
+import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { useRouter } from 'vue-router'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
 import AccountSection from '@/components/AccountSection.vue'
-import LoginNameInput from '@/components/LoginNameInput.vue'
+import AddSiteSheet from '@/components/AddSiteSheet.vue'
 
 // "Sites", the offline-usable app start screen: the saved sites (addable without ever connecting),
 // each with its XMPP logins underneath (a site needs none), each login showing whether a password is
 // remembered. Editing a login's server/VFS settings is EditConnectionView.vue, a site's label and
 // removal EditSiteView.vue; this screen lists and adds
-// (specs/design/xmpp-login-and-sites.md).
+// (specs/design/xmpp-login-and-sites.md). For the web version and for those who only use XMPP: with a pyobs account the app starts on
+// HubView.vue instead.
 
 const emit = defineEmits<{ connect: [jid: string]; edit: [jid: string]; 'edit-site': [domain: string] }>()
 
 const { layout } = useBreakpoint()
-const { sites, logins, loginsOf, addSite, addLogin } = useSiteList()
-const { getPassword, setPassword } = useCredentialStore()
-const { getSite, refreshSite, ensureSite } = useSites()
+const { sites, logins, loginsOf } = useSiteList()
+const { getPassword } = useCredentialStore()
+const { getSite } = useSites()
 
 const appVersion = __APP_VERSION__
 
@@ -31,8 +31,6 @@ function bareJidOf(jid: string): string {
 }
 
 const jidsWithSavedPassword = ref<Set<string>>(new Set())
-// No Keychain/Keystore on the web build — see useCredentialStore.ts and issue #53.
-const canRememberPassword = Capacitor.isNativePlatform()
 
 async function refreshPasswordFlags() {
   const flags = await Promise.all(
@@ -55,49 +53,16 @@ function siteName(domain: string, label?: string): string {
   return label || getSite(domain).site?.name || domain
 }
 
-const showAddSheet = ref(false)
-// A domain adds a site, a JID adds the login and its site. For a site of the list (`addTo`) the username is enough.
-const typed = ref('')
+// The sheet to add a site, or a login to `addTo`.
+const adding = ref(false)
 const addTo = ref('')
-const newEntry = computed(() => fullJid(typed.value, addTo.value))
-const newLabel = ref('')
-const newPassword = ref('')
-
-const isJid = computed(() => addTo.value !== '' || newEntry.value.includes('@'))
-function domainOfEntry(entry: string): string {
-  const e = entry.trim()
-  return (e.includes('@') ? (Strophe.getDomainFromJid(e) ?? '') : e).toLowerCase()
-}
-const newSiteFile = computed(() => getSite(domainOfEntry(newEntry.value)).site)
-
-// On leaving the field, not on every keystroke.
-function loadNewSite() {
-  void refreshSite(domainOfEntry(newEntry.value))
-}
-
 function openAddSheet(site = '') {
   addTo.value = site
-  typed.value = ''
-  newLabel.value = ''
-  newPassword.value = ''
-  showAddSheet.value = true
+  adding.value = true
 }
-
-async function confirmAdd() {
-  const entry = newEntry.value
-  const domain = domainOfEntry(entry)
-  if (!entry || !domain) return
-  await ensureSite(domain)
-  if (entry.includes('@')) {
-    addLogin(entry, newLabel.value.trim() || undefined)
-    if (newPassword.value) {
-      await setPassword(bareJidOf(entry), newPassword.value)
-      await refreshPasswordFlags()
-    }
-  } else {
-    addSite(domain, newLabel.value.trim() || undefined)
-  }
-  showAddSheet.value = false
+function onAdded() {
+  adding.value = false
+  void refreshPasswordFlags()
 }
 </script>
 
@@ -145,10 +110,10 @@ async function confirmAdd() {
           type="button"
           class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0"
           style="width:44px; height:44px; color:#8b929a"
-          title="Edit site"
+          title="Site settings"
           @click.stop="emit('edit-site', site.domain)"
         >
-          <i class="bi bi-three-dots"></i>
+          <i class="bi bi-gear"></i>
         </button>
       </div>
 
@@ -172,10 +137,10 @@ async function confirmAdd() {
           type="button"
           class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0"
           style="width:44px; height:44px; color:#8b929a"
-          title="Edit XMPP login"
+          title="Login settings"
           @click.stop="emit('edit', login.jid)"
         >
-          <i class="bi bi-three-dots"></i>
+          <i class="bi bi-gear"></i>
         </button>
       </div>
 
@@ -192,7 +157,7 @@ async function confirmAdd() {
     </div>
 
     <p class="text-muted mt-2" style="font-size:0.75rem">
-      Tap an XMPP login to sign in. Use ⋯ to edit a login's server/VFS settings or a site's label, or to remove them.
+      Tap an XMPP login to sign in. The gear opens the settings of a login (server, VFS endpoints) or a site (label), where they can also be removed.
     </p>
 
     <!-- Kept as a fallback next to the list itself (not just the FAB) since
@@ -222,56 +187,7 @@ async function confirmAdd() {
       <i class="bi bi-plus-lg" style="font-size:1.4rem"></i>
     </button>
 
-    <!-- Add sheet -->
-    <div
-      v-if="showAddSheet"
-      style="position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:flex-end; z-index:20"
-      @click.self="showAddSheet = false"
-    >
-      <div class="w-100 p-4" style="background:#1a1d21; padding-bottom:calc(1.5rem + env(safe-area-inset-bottom)); border:1px solid #2d3035; border-top-left-radius:20px; border-top-right-radius:20px">
-        <div class="mx-auto mb-3" style="width:36px; height:4px; border-radius:2px; background:#495057"></div>
-        <div class="text-light fw-semibold text-center mb-3" style="font-size:1.05rem">{{ isJid ? 'New XMPP login' : 'New site' }}</div>
-        <label class="form-label text-muted" for="newEntry" style="font-size:0.78rem">{{ addTo ? 'Username, or full JID' : 'Domain or XMPP JID' }}</label>
-        <div class="mb-2">
-          <LoginNameInput id="newEntry" v-model="typed" :site="addTo" :placeholder="addTo ? 'username' : 'monet.example.com or user@monet.example.com'" @change="loadNewSite" />
-        </div>
-        <p v-if="newSiteFile" class="text-info mb-2" style="font-size:0.72rem">
-          <i class="bi bi-check-circle me-1"></i>
-          Found {{ newSiteFile.name || 'site information' }}
-          <span v-if="newSiteFile.services.length">({{ newSiteFile.services.map((s) => s.type).join(', ') }})</span>
-        </p>
-        <p v-else-if="newEntry" class="text-muted mb-2" style="font-size:0.72rem">
-          No site information yet. A site without it still works for XMPP.
-        </p>
-        <label class="form-label text-muted" style="font-size:0.78rem">Label <span class="text-secondary">(optional)</span></label>
-        <input
-          v-model="newLabel"
-          type="text"
-          class="form-control bg-dark border-secondary text-light mb-2"
-          :placeholder="isJid ? 'e.g. Operator' : newSiteFile?.name || 'e.g. My Telescope'"
-        />
-        <template v-if="isJid && canRememberPassword">
-          <label class="form-label text-muted" style="font-size:0.78rem">Password <span class="text-secondary">(optional)</span></label>
-          <input
-            v-model="newPassword"
-            type="password"
-            class="form-control bg-dark border-secondary text-light mb-2"
-            placeholder="Leave blank to enter it later"
-            autocomplete="off"
-            @keydown.enter.prevent="confirmAdd"
-          />
-          <p class="text-muted mb-3" style="font-size:0.72rem">
-            Server and VFS settings can be added after via ⋯. A saved password lets Connect skip straight in next time.
-          </p>
-        </template>
-        <p v-else-if="isJid" class="text-muted mb-3" style="font-size:0.72rem">
-          <i class="bi bi-info-circle me-1"></i>
-          Server and VFS settings can be added after via ⋯. Remembering passwords needs the native app.
-        </p>
-        <button type="button" class="btn btn-primary w-100 mb-2" :disabled="!newEntry" @click="confirmAdd">Add</button>
-        <button type="button" class="btn btn-link w-100 text-muted" @click="showAddSheet = false">Cancel</button>
-      </div>
-    </div>
+    <AddSiteSheet v-if="adding" :site="addTo" @close="adding = false" @added="onAdded" />
 
     <div class="text-center text-muted mt-4" style="font-size:0.68rem">v{{ appVersion }}</div>
   </div>

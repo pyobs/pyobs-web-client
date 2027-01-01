@@ -40,11 +40,15 @@ export function useHubSites() {
   return { domains, sites }
 }
 
-// The entry points (More, sidebar): shown in the app when there is a site to show and the user is signed in, or
-// has been before, so that the silent login can bring it back.
+// Whether the app starts on the hub, its page "Sites": for everyone who is signed in with a pyobs account, or has been before, so that the
+// silent login can bring it back. The others, and the web version, have the list of ConnectionsView.vue.
+export function startsOnHub(): boolean {
+  return appFeatures() && useKeycloak().hasLoggedInBefore()
+}
+
+// The entry points (More, sidebar).
 export function useHubEntry() {
-  const { sites } = useHubSites()
-  const { status, hasLoggedInBefore } = useKeycloak()
-  const visible = computed(() => appFeatures() && sites.value.length > 0 && (status.value === 'signedIn' || hasLoggedInBefore()))
+  const { status } = useKeycloak()
+  const visible = computed(() => appFeatures() && (status.value === 'signedIn' || startsOnHub()))
   return { visible }
 }

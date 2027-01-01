@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   site without one (#153).
 - App: Events and Shell have their own entries in the bar of a site with an XMPP login. They are there without a connection too, and offer to
   connect (#157).
-- "Edit login" in the connection indicator opens the settings of the connected XMPP login, e.g. its VFS endpoints, without disconnecting (#157).
+- "Login settings" in the connection indicator opens the settings of the connected XMPP login, e.g. its VFS endpoints, without disconnecting (#157).
 
 ### Changed
 
@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: connecting and disconnecting have moved from the Modules page to the connection indicator.
 - App: the pages of a site have the same header in the same place: logo, name of the page, and the site below it. The refresh buttons look the
   same on all of them, also on Webcams.
+- App: one page "Sites" instead of two, the start screen. It lists all saved sites, also those without services the app can show. The plus sign adds a
+  site, and the gear on a card opens its settings with its XMPP logins. It opens without a login too. Those who only use XMPP, and the web version, keep the
+  old page (#158).
+- App: the label of a site is used on its card and its overview too, not only in the header (#158).
 - App: the widgets offer the weather pages of the site files only. One from a link added by hand disappears from the widget (#157).
 
 ### Removed

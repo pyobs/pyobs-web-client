@@ -27,7 +27,7 @@ async function back(): Promise<void> {
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 480px">
-      <PageHeader class="mb-3" title="XMPP login" :site="domainOf(jid)" @back="back" />
+      <PageHeader class="mb-3" title="Login settings" :site="domainOf(jid)" @back="back" />
       <EditConnectionView v-if="known" :jid="jid" no-connect @back="back" />
       <p v-else class="text-muted small">This login is not saved in this app.</p>
     </div>

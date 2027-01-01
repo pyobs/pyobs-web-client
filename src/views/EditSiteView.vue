@@ -68,7 +68,7 @@ function remove() {
           class="form-control form-control-sm bg-dark border-secondary text-light mb-2"
           :placeholder="site?.name || 'e.g. My Telescope'"
         />
-        <div class="text-muted" style="font-size:0.75rem">Shown instead of the site name in the hub and the widgets.</div>
+        <div class="text-muted" style="font-size:0.75rem">Shown instead of the site name in the app and the widgets.</div>
       </div>
     </div>
 
@@ -76,6 +76,7 @@ function remove() {
       <div class="text-muted mb-2" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:.06em">Services</div>
       <div class="rounded-3 p-3" style="background-color:#1a1d21; border:1px solid #2d3035">
         <div v-if="!site" class="text-muted" style="font-size:0.8rem">No site information for this domain.</div>
+        <div v-else-if="!site.services.length" class="text-muted" style="font-size:0.8rem">None.</div>
         <div v-for="service in site?.services" :key="service.url" class="mb-2">
           <div class="text-light text-capitalize" style="font-size:0.9rem">{{ service.type }}</div>
           <div class="text-muted text-break" style="font-size:0.75rem">{{ service.url }}</div>
@@ -87,7 +88,7 @@ function remove() {
             Not the one you sign in at, so this site works over XMPP only.
           </div>
         </div>
-        <div v-if="logins.length" class="mt-2">
+        <div v-if="logins.length && !$slots.default" class="mt-2">
           <div class="text-light" style="font-size:0.9rem">XMPP</div>
           <div v-for="login in logins" :key="login.jid" class="text-muted text-break" style="font-size:0.75rem">
             Telescope control as {{ login.jid }}
@@ -95,6 +96,9 @@ function remove() {
         </div>
       </div>
     </div>
+
+    <!-- Its logins, where they can be edited from here -->
+    <slot></slot>
 
     <div class="d-flex gap-2 mb-2">
       <button type="button" class="btn btn-outline-secondary flex-fill" @click="save">Save</button>
