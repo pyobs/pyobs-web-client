@@ -20,9 +20,10 @@ import {
   type SettingsChange,
 } from './api'
 import { registrations, setRegistration, setStaleToken, staleToken } from './registry'
+import { phoneOn, sitesOff, wanted } from './switches'
 
 // Notifications from the portals of the user's sites. The device is registered with each portal that can send, for the account that is
-// signed in, and removed when it signs out. The same token is used for the notifications of the XMPP side (usePushNotifications.ts).
+// signed in, and removed when it signs out or the notifications are switched off (switches.ts). The same token is used for the notifications of the XMPP side (usePushNotifications.ts).
 // See specs/plans/2027-01-01-app-for-observers.md.
 
 // Signing out waits no longer than this for the portals.
@@ -58,7 +59,7 @@ async function load(domain: string): Promise<void> {
 async function register(domain: string, user: string, token: string): Promise<void> {
   const key = `${domain} ${user} ${token}`
   const api = confirmed.has(key) ? null : await portalAdapterOf(domain)
-  if (!api || leaving || user !== currentUser()) return
+  if (!api || leaving || user !== currentUser() || !wanted(domain)) return
   // Noted first: without an answer, the portal may have it anyway.
   setRegistration(domain, { user, token })
   const result = await registerDevice(api, token, domain, useSites().getSite(domain).site?.name ?? domain)
@@ -66,6 +67,8 @@ async function register(domain: string, user: string, token: string): Promise<vo
 }
 
 async function remove(domain: string, token: string): Promise<void> {
+  // Without an answer it may be gone anyway, so it has to be registered again.
+  for (const key of [...confirmed]) if (key.startsWith(`${domain} `)) confirmed.delete(key)
   const api = await portalAdapterOf(domain)
   if (api && (await removeDevice(api, token)).ok) setRegistration(domain, null)
 }
@@ -80,7 +83,7 @@ async function syncOnce(domains: string[]): Promise<void> {
       // The login before ended without signing out. Its portals can't be told with this one.
       setRegistration(domain, null)
       setStaleToken(entry.token)
-    } else if (!saved.includes(domain)) removals.push(remove(domain, entry.token))
+    } else if (!saved.includes(domain) || !wanted(domain)) removals.push(remove(domain, entry.token))
   }
   void renewStale()
   await Promise.all([
@@ -89,7 +92,7 @@ async function syncOnce(domains: string[]): Promise<void> {
       // One that can't send may have got its key since.
       if (!states.value[domain]?.settings?.available) await load(domain)
       const token = usePushNotifications().token.value
-      if (token && states.value[domain]?.settings?.available) await register(domain, user, token)
+      if (token && wanted(domain) && states.value[domain]?.settings?.available) await register(domain, user, token)
     }),
   ])
 }
@@ -153,7 +156,7 @@ export function usePortalNotifications() {
       confirmed = new Set()
       leaving = false
     }, { flush: 'sync' })
-    watch([status, username, token, () => sites.value.join()], again, { immediate: true })
+    watch([status, username, token, () => sites.value.join(), phoneOn, sitesOff], again, { immediate: true })
     watch(token, () => void renewStale(), { immediate: true })
     // What failed is tried again.
     void App.addListener('appStateChange', ({ isActive }) => {
