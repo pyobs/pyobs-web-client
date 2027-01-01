@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - App: without admin access, the card and the overview of a site read the observation and the weather only once. Now they are kept up to date.
+- App: after signing in, the sites could go on saying that the login has ended until the refresh button was used. After changing the account, they could show
+  data of the account before.
 
 ## [0.33.0] - 2026-12-31
 
