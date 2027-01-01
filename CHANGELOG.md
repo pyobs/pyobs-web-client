@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- App: Notifications has a switch for all notifications on this phone and one for each site. The choices below them are kept.
+
 ## [0.34.0] - 2027-01-01
 
 ### Added

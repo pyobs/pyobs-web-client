@@ -14,6 +14,8 @@ vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
 }))
 
+vi.mock('@capacitor/app', () => ({ App: { addListener: vi.fn() } }))
+
 vi.mock('@capacitor/push-notifications', () => ({
   PushNotifications: {
     checkPermissions: vi.fn(),
@@ -27,6 +29,7 @@ vi.mock('@capacitor/push-notifications', () => ({
 // Imported after the mocks so usePushNotifications picks up the mocked useXmpp/Capacitor —
 // same pattern as useVfsConfig.spec.ts.
 const { usePushNotifications, clearPushPreferences } = await import('../composables/usePushNotifications')
+const { setPhoneOn, setSiteOn } = await import('../features/notifications/switches')
 
 // register_push_device()'s real schema shape (pyobs-core's IPushNotifications interface) — enough
 // of PyobsModule for the registration watcher to act on, not a full fixture.
@@ -324,6 +327,103 @@ describe('usePushNotifications, a new token', () => {
     await both
     expect(PushNotifications.register).toHaveBeenCalledTimes(1)
     token.value = null
+    vi.useRealTimers()
+  })
+})
+
+describe('usePushNotifications, a site that is switched off', () => {
+  const sentPlatforms = () => executeMethod.mock.calls.filter((c) => c[1] === 'register_push_device').map((c) => c[2])
+
+  it('takes this phone out at its PushNotifier, and puts it back', async () => {
+    const { token, moduleSends } = usePushNotifications()
+    const account = 'ada@switch.example'
+    jid.value = `${account}/pyobs`
+    token.value = 't1'
+    modules.value = [moduleWithPushNotifications('pushnotifier@switch.example')]
+    await vi.waitFor(() => expect(moduleSends(account)).toBe(true))
+    setSiteOn('switch.example', false)
+    await vi.waitFor(() => expect(moduleSends(account)).toBe(false))
+    setSiteOn('switch.example', true)
+    await vi.waitFor(() => expect(moduleSends(account)).toBe(true))
+    expect(sentPlatforms()).toEqual([['t1', 'android'], ['t1', 'off'], ['t1', 'android']])
+    // Nobody can send to a new token before it was registered.
+    modules.value = []
+    jid.value = ''
+    token.value = 't2'
+    expect(moduleSends(account)).toBe(false)
+  })
+
+  it('without a connection, at the next one', async () => {
+    const { token, moduleSends } = usePushNotifications()
+    const account = 'ben@switch.example'
+    jid.value = `${account}/pyobs`
+    token.value = 't1'
+    modules.value = [moduleWithPushNotifications('pushnotifier@switch.example')]
+    await vi.waitFor(() => expect(moduleSends(account)).toBe(true))
+    modules.value = []
+    jid.value = ''
+    setSiteOn('switch.example', false)
+    await Promise.resolve()
+    expect(moduleSends(account)).toBe(true)
+    jid.value = `${account}/pyobs`
+    modules.value = [moduleWithPushNotifications('pushnotifier@switch.example')]
+    await vi.waitFor(() => expect(moduleSends(account)).toBe(false))
+    setSiteOn('switch.example', true)
+  })
+
+  it('leaves the other sites alone', async () => {
+    setSiteOn('switch.example', false)
+    usePushNotifications().token.value = 't1'
+    jid.value = freshJid()
+    modules.value = [moduleWithPushNotifications('pushnotifier@localhost')]
+    await Promise.resolve()
+    expect(sentPlatforms()).toEqual([['t1', 'android']])
+    setSiteOn('switch.example', true)
+  })
+})
+
+describe('usePushNotifications, the switch for the phone', () => {
+  it('deletes the token, tries that again, and gets a new one when it is on again', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('__PUSH_NOTIFICATIONS_CONFIGURED__', true)
+    const { PushNotifications } = await import('@capacitor/push-notifications')
+    const { App } = await import('@capacitor/app')
+    const native = vi.mocked(PushNotifications)
+    native.checkPermissions.mockResolvedValue({ receive: 'granted' })
+    native.register.mockClear()
+    native.unregister.mockClear()
+    const { token, initialize } = usePushNotifications()
+    await initialize()
+    expect(native.register).toHaveBeenCalledTimes(1)
+    const listeners = native.addListener.mock.calls as unknown as [string, (value: unknown) => void][]
+    const registered = listeners.find(([name]) => name === 'registration')![1]
+    registered({ value: 't1' })
+    expect(token.value).toBe('t1')
+
+    setPhoneOn(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(token.value).toBeNull()
+    expect(native.unregister).toHaveBeenCalledTimes(1)
+    // One that was on its way doesn't count.
+    registered({ value: 't1' })
+    expect(token.value).toBeNull()
+    await vi.advanceTimersByTimeAsync(20_000)
+    const before = native.unregister.mock.calls.length
+    const resumed = vi.mocked(App.addListener).mock.calls[0]![1] as unknown as (state: { isActive: boolean }) => void
+    resumed({ isActive: true })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(native.unregister).toHaveBeenCalledTimes(before + 1)
+
+    setPhoneOn(true)
+    await vi.advanceTimersByTimeAsync(1_000)
+    // Not before the old one is gone.
+    expect(native.register).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(native.register).toHaveBeenCalledTimes(2)
+    registered({ value: 't2' })
+    expect(token.value).toBe('t2')
+    token.value = null
+    vi.unstubAllGlobals()
     vi.useRealTimers()
   })
 })

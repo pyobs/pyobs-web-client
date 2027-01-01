@@ -10,11 +10,13 @@ import { usePushNotifications } from '@/composables/usePushNotifications'
 import { useSites } from '@/composables/useSites'
 import { useHubSites } from '@/features/hub/useHubSites'
 import { EVENTS, type NotificationEvent, type SettingsChange } from '@/features/notifications/api'
+import { phoneOn, setPhoneOn, setSiteOn, siteOn } from '@/features/notifications/switches'
 import { usePortalNotifications } from '@/features/notifications/usePortalNotifications'
 import { leave } from '@/utils/navigateBack'
 
 // What the user is told about, per site, from two senders: its portal about observations (Keycloak login), and its PushNotifier module about
 // errors (XMPP login). Each keeps the settings itself, for all devices of the account, so they can only be changed while it can be reached.
+// The switch for the phone and those of the sites are this phone's own.
 const router = useRouter()
 const { status } = useKeycloak()
 const { registrationError, moduleSites } = usePushNotifications()
@@ -75,6 +77,14 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
         <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
       </header>
 
+      <section v-if="shown.length > 0" class="pyobs-card mb-3">
+        <label class="form-check form-switch row-switch">
+          <span class="flex-grow-1">Notifications on this phone</span>
+          <input class="form-check-input" type="checkbox" role="switch" :checked="phoneOn" data-testid="notifications-all" @change="setPhoneOn(checked($event))" />
+        </label>
+        <p v-if="!phoneOn" class="text-muted small mb-0">Nothing arrives, from no site. The choices below are kept.</p>
+      </section>
+
       <p v-if="phoneProblem" class="text-warning small" data-testid="notifications-phone">{{ phoneProblem }}</p>
 
       <div v-if="signedOut" class="mb-3" data-testid="notifications-sign-in">
@@ -84,9 +94,13 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
       <p v-if="shown.length === 0 && loading" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
       <p v-else-if="shown.length === 0 && !signedOut" class="text-muted small" data-testid="notifications-none">None of your sites sends notifications.</p>
 
-      <section v-for="site in shown" :key="site.domain" class="pyobs-card mb-3" :data-testid="`notifications-${site.domain}`">
-        <h2 class="h6">{{ site.name }}</h2>
-        <template v-if="site.portal">
+      <fieldset v-for="site in shown" :key="site.domain" :disabled="!phoneOn" class="pyobs-card site mb-3" :data-testid="`notifications-${site.domain}`">
+        <label class="form-check form-switch row-switch">
+          <h2 class="h6 flex-grow-1 mb-0 text-break">{{ site.name }}</h2>
+          <input class="form-check-input" type="checkbox" role="switch" :checked="siteOn(site.domain)" :data-testid="`notifications-site-${site.domain}`" @change="setSiteOn(site.domain, checked($event))" />
+        </label>
+        <ModuleNotifications v-if="site.modules && !siteOn(site.domain) && phoneOn" off :domain="site.domain" class="mt-2" />
+        <template v-if="site.portal && siteOn(site.domain)">
           <h3 class="part">Observations of your projects</h3>
           <ServiceProblem v-if="site.portal.error" :error="site.portal.error" service="portal" missing="" />
           <fieldset v-if="site.portal.settings" :disabled="site.portal.saving">
@@ -104,9 +118,9 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
           <p v-if="notSaved === site.domain" class="text-warning small mt-2 mb-0" data-testid="notifications-not-saved">The change may not have been saved.</p>
         </template>
 
-        <ModuleNotifications v-if="site.modules" :domain="site.domain" :class="{ 'mt-3': site.portal }" />
-      </section>
-      <p v-if="shown.length > 0" class="text-muted small">These settings count for all devices of your account.</p>
+        <ModuleNotifications v-if="site.modules && siteOn(site.domain)" :domain="site.domain" :class="{ 'mt-3': site.portal }" />
+      </fieldset>
+      <p v-if="shown.length > 0" class="text-muted small">The switch at the top and those of the sites count for this phone, all others for all devices of your account.</p>
     </div>
   </div>
 </template>
@@ -118,6 +132,12 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
   overflow: auto;
   padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
   background-color: #111316;
+}
+.site {
+  min-width: 0;
+}
+.site:disabled {
+  opacity: 0.5;
 }
 .icon {
   flex: none;
