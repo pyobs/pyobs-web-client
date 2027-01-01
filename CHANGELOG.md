@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: without admin access, a site shows its roof, and when the telescope is observing for another project or is reserved. Needs a portal with `api/status/`.
 - App: notifications when an observation of one of your projects was completed, has failed or was aborted, and if you like when it starts. Per site and project in
   Notifications, below the pyobs account. A tap opens the observation. Needs a portal that can send them.
+- App: the page of an observation says why it has failed or was aborted. Needs a portal and a pyobs-core that know the reason.
 
 ### Changed
 

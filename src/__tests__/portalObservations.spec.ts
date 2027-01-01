@@ -15,6 +15,10 @@ describe('parsing', () => {
     expect(parseObservation(row(3, 'soon'))).toBeNull()
     expect(parseObservation({ ...row(3, '2026-12-11T01:00:00Z'), id: 'x' })).toBeNull()
     expect(parseObservation({ ...row(3, '2026-12-11T01:00:00Z'), target: null })?.target).toBe('')
+    // Older portals have no reason.
+    expect(parseObservation(row(3, '2026-12-11T01:00:00Z', 'failed'))?.failureReason).toBeNull()
+    expect(parseObservation(row(3, '2026-12-11T01:00:00Z', 'failed', { failure_reason: 5 }))?.failureReason).toBeNull()
+    expect(parseObservation(row(3, '2026-12-11T01:00:00Z', 'failed', { failure_reason: 'Bad weather' }))?.failureReason).toBe('Bad weather')
   })
   it('only takes a web address for the archive', () => {
     expect(safeUrl('https://archive.example/o/3')).toBe('https://archive.example/o/3')

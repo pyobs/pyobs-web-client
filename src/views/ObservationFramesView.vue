@@ -121,6 +121,7 @@ function leave(): void {
           <span class="badge me-2" :class="`text-bg-${stateTone(obs.state)}`">{{ stateLabel(obs.state) }}</span>
           {{ formatUtc(obs.start) }}, {{ lengthText(obs.end - obs.start) }}
         </div>
+        <div v-if="obs.failureReason" data-testid="failure-reason">Reason: {{ obs.failureReason }}</div>
         <div class="text-muted">{{ [siteName, obs.target, obs.obsnum].filter(Boolean).join(' · ') }}</div>
         <div v-if="!obs.obsnum" class="text-muted">Found by time only, frames of the observations before and after can be among them.</div>
         <a v-if="obs.archiveUrl" :href="obs.archiveUrl" target="_blank" rel="noopener noreferrer" class="d-inline-flex align-items-center target">Open in archive</a>
