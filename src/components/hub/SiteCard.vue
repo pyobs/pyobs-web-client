@@ -40,7 +40,7 @@ const { name, counts, error, stale, age, unreadable, failedModules, place, obser
       </li>
     </ul>
 
-    <p v-if="message" class="small mb-0" :class="error?.kind === 'forbidden' ? 'text-warning' : 'text-muted'">
+    <p v-if="message" class="text-muted small mb-0">
       {{ message }}<span v-if="counts && age"> Last data {{ age }}.</span>
     </p>
     <p v-for="host in unreadable" :key="host.name" class="small text-warning mb-0">

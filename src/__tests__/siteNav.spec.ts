@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Router } from 'vue-router'
 import { useSiteList } from '../composables/useSiteList'
+import { clearHubCache } from '../features/hub/hubCache'
+import { isRefused, setRefused } from '../features/hub/siteAccess'
 import { siteNavEntries } from '../features/hub/siteNav'
 import { goUp, leave } from '../utils/navigateBack'
 import type { SiteInfo } from '../utils/siteInfo'
@@ -18,13 +20,28 @@ describe('entries of the bar', () => {
     expect(tabs([])).toEqual(['overview'])
     expect(siteNavEntries(D, undefined, () => true)).toHaveLength(1)
   })
-  it('the modules with a web-admin, an XMPP server in the site file or a saved login', () => {
+  it('the modules with a web-admin or a saved login, not for an XMPP server in the site file alone', () => {
     const site = { version: 1, services: [service('portal')], xmpp: { websocket: `wss://${D}/ws` } } as unknown as SiteInfo
-    expect(siteNavEntries(D, site, () => true).map((e) => e.tab)).toEqual(['overview', 'logs', 'xmpp', 'schedule', 'tasks'])
+    expect(siteNavEntries(D, site, () => true).map((e) => e.tab)).toEqual(['overview', 'schedule', 'tasks'])
     useSiteList().addLogin(`tim@${D}`)
     expect(tabs([])).toEqual(['overview', 'logs', 'xmpp'])
     useSiteList().removeLogin(`tim@${D}`)
     expect(tabs([])).toEqual(['overview'])
+  })
+  it('leaves out what has refused the account, until it does not or the user signs out', () => {
+    setRefused(D, 'admin', true)
+    setRefused(D, 'pipeline', true)
+    expect(tabs(all)).toEqual(['overview', 'schedule', 'tasks', 'archive', 'weather', 'webcams'])
+    // With an XMPP login the modules are there without web-admin.
+    useSiteList().addLogin(`tim@${D}`)
+    expect(tabs(all)).toEqual(['overview', 'logs', 'xmpp', 'schedule', 'tasks', 'archive', 'weather', 'webcams'])
+    useSiteList().removeLogin(`tim@${D}`)
+    setRefused(D, 'pipeline', false)
+    expect(tabs(all)).toContain('reduction')
+    expect(isRefused('other.example', 'admin')).toBe(false)
+    clearHubCache()
+    expect(tabs(all)).toContain('logs')
+    expect(localStorage.getItem('pyobs_refused_services')).toBe('{}')
   })
   it('reservations only where the site file says so, right after the tasks', () => {
     expect(tabs([service('portal', { reservations: true }), service('weather')])).toEqual(['overview', 'schedule', 'tasks', 'reservations', 'weather'])

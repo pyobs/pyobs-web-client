@@ -20,6 +20,8 @@ vi.mock('@/features/admin/api', async (original) => ({
 const { createSiteCard, useSiteCard, resetSiteCards, dropSiteCard, HUB_POLL_MS, STATUSES_TIMEOUT_MS } = await import('../features/hub/useHub')
 const { checkAdmin } = await import('@/features/admin/useAdminSite')
 const { loadHubCache, clearHubCache } = await import('../features/hub/hubCache')
+const { useSites } = await import('../composables/useSites')
+const { isRefused } = await import('../features/hub/siteAccess')
 
 const row = (name: string, state: string) => ({ name, status: state, stats: null, restarting: false, remarks: '', restartError: '' })
 const ok = <T,>(value: T) => ({ ok: true as const, value })
@@ -206,6 +208,53 @@ describe('hub site card', () => {
     expect(other.error.value).toBeNull()
     expect(other.counts.value?.running).toBe(1)
     other.release()
+  })
+
+  it('no admin access: keeps reading the rest, remembers it, and asks again with the refresh button and a new login', async () => {
+    const weather = vi.fn(async () => new Response('{}', { status: 500 }))
+    vi.stubGlobal('fetch', weather)
+    useSites().sites.value = { 'a.example': { version: 1, name: 'A', services: [{ type: 'admin', url: 'https://admin.a.example/', api: 'https://admin.a.example/api/' }, { type: 'weather', url: 'https://weather.a.example/', api: 'https://weather.a.example/api/' }] } }
+    localStorage.setItem('pyobs_hub_cache', JSON.stringify({ 'a.example': { hosts: [{ name: 'h', label: 'H', counts: { total: 9, running: 9, problems: 0, stopped: 0 }, at: 1000 }] } }))
+    call.mockImplementation(async () => ({ ok: false, error: { kind: 'forbidden', message: '' } }))
+    const card = createSiteCard('a.example')
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(isRefused('a.example', 'admin')).toBe(true)
+    // What was known from before is gone, here and after a restart.
+    expect(card.counts.value).toBeNull()
+    expect(loadHubCache()['a.example']?.hosts).toEqual([])
+    const [admin, rest] = [call.mock.calls.length, weather.mock.calls.length]
+    await vi.advanceTimersByTimeAsync(HUB_POLL_MS * 3)
+    expect(call.mock.calls.length).toBe(admin)
+    expect(weather.mock.calls.length).toBe(rest + 3)
+
+    call.mockImplementation(async (url: string) => site(['h'])(url))
+    await card.refresh()
+    expect(isRefused('a.example', 'admin')).toBe(false)
+    expect(card.counts.value?.running).toBe(1)
+
+    call.mockImplementation(async () => ({ ok: false, error: { kind: 'forbidden', message: '' } }))
+    await vi.advanceTimersByTimeAsync(HUB_POLL_MS)
+    expect(isRefused('a.example', 'admin')).toBe(true)
+    call.mockImplementation(async (url: string) => site(['h'])(url))
+    status.value = 'signedOut'
+    await vi.advanceTimersByTimeAsync(0)
+    status.value = 'signedIn'
+    await vi.advanceTimersByTimeAsync(HUB_POLL_MS)
+    expect(isRefused('a.example', 'admin')).toBe(false)
+    card.release()
+    useSites().sites.value = {}
+    vi.unstubAllGlobals()
+  })
+
+  it('a site that does not answer is not a refusal', async () => {
+    call.mockImplementation(async () => ({ ok: false, error: { kind: 'timeout' } }))
+    const card = createSiteCard('c.example')
+    card.acquire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(card.error.value?.kind).toBe('timeout')
+    expect(isRefused('c.example', 'admin')).toBe(false)
+    card.release()
   })
 
   it('backs off after errors, up to five minutes', async () => {
