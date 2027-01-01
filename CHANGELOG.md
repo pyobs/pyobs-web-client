@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - App: the first start on a new device asks for the address of the telescope and signs in with the pyobs account. The XMPP login is behind "Expert login (XMPP)".
   Devices with a saved XMPP login, or where someone has signed in before, start as before.
+- App: without admin access, a site shows its roof, and when the telescope is observing for another project or is reserved. Needs a portal with `api/status/`.
 
 ### Changed
 

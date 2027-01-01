@@ -7,9 +7,9 @@ const SITE = 'monet.saao.ac.za'
 const PIPELINE = 'https://pipeline.monet.uni-goettingen.de/api/'
 const shot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })))
 
-type Mock = { admin: number; adminAsked: number; portalAsked: number }
+type Mock = { status: object | null; admin: number; adminAsked: number; portalAsked: number }
 async function mockSite(page: Page, options: { keycloak?: boolean } = {}): Promise<Mock> {
-  const mock: Mock = { admin: 403, adminAsked: 0, portalAsked: 0 }
+  const mock: Mock = { status: null, admin: 403, adminAsked: 0, portalAsked: 0 }
   await page.addInitScript(() => localStorage.setItem('pyobs_app_features', '1'))
   await mockKeycloak(page)
   const services = [
@@ -34,6 +34,7 @@ async function mockSite(page: Page, options: { keycloak?: boolean } = {}): Promi
     if (url.hostname.startsWith('observe.')) {
       mock.portalAsked++
       if (url.pathname.endsWith('/me/')) return send({ username: 'o', is_superuser: false })
+      if (url.pathname.endsWith('/status/')) return mock.status ? send(mock.status) : send({ detail: 'Not found.' }, 404)
       return send({ count: 0, next: null, previous: null, results: [] })
     }
     return send({ error: 'no' }, 403)
@@ -74,6 +75,19 @@ for (const viewport of [
     for (const line of ['modules', 'reduction']) await expect(page.getByTestId(`overview-${line}`), line).toHaveCount(0)
     await expect(page.getByText(/admin access|No access/)).toHaveCount(0)
     await shot(page, `observer-overview-${viewport.name}`)
+
+    // A portal that tells what the telescope is doing.
+    const until = new Date(Date.now() + 3600_000).toISOString()
+    mock.status = { telescope: { state: 'observing', until, task: null }, roofs: [{ name: 'roof', state: 'open', updated: null }] }
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await expect(page.getByTestId('overview-observation')).toContainText(/Observing for another project \(until \d\d:\d\d\)/)
+    await expect(page.getByTestId('overview-roof')).toHaveText('Roof: open')
+    await shot(page, `observer-status-${viewport.name}`)
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(card).toContainText('Observing for another project')
+    await expect(card.getByTestId('hub-roof')).toHaveText('Roof: open')
+    await shot(page, `observer-status-hub-${viewport.name}`)
+    await card.click()
 
     // Access given later shows up with the refresh button.
     mock.admin = 200

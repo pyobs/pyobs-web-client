@@ -9,6 +9,9 @@ import { dayPhase, sunAltitude } from '@/utils/sun'
 // A weather station that reported longer ago than this is shown as old, not as good or bad.
 const WEATHER_STALE_S = 15 * 60
 
+// What the portal says about the telescope counts for as long as this.
+const TELESCOPE_STALE_S = 10 * 60
+
 // A roof state that we last read longer ago than this is shown as unknown. A module publishes its state
 // when it changes, so how old the value itself is says nothing (a roof that stays parked for a day is fine).
 const ROOF_STALE_S = 10 * 60
@@ -55,6 +58,16 @@ export function useSiteStatus(props: { card: SiteCard; site: SiteInfo | undefine
     return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(ms)
   }
 
+  // What the telescope does when it is nothing this user may see by name. Only known for an account without web-admin.
+  const busy = computed<string | null>(() => {
+    const t = props.card.telescope.value
+    if (!t || (props.now - t.at) / 1000 > TELESCOPE_STALE_S || t.until === null) return null
+    const passed = t.until <= props.now
+    if (t.state === 'reserved') return passed ? null : `Reserved until ${clock(t.until)}`
+    // The end of an observation is an estimate: it can take longer.
+    return (t.task ? `Now: ${t.task.name}` : 'Observing for another project') + (passed ? '' : ` (until ${clock(t.until)})`)
+  })
+
   // The portal's running or next observation, in the site's time zone (the viewer's without a location).
   const observationLine = computed<{ text: string; tone: 'muted' | 'warning' } | null>(() => {
     if (!props.card.hasPortal.value) return null
@@ -68,7 +81,8 @@ export function useSiteStatus(props: { card: SiteCard; site: SiteInfo | undefine
     let text: string
     // What was cached can be old by now: it only counts as running while it is.
     if (o.current && isRunning(o.current, props.now)) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
-    else if (o.next) text = `Next: ${label(o.next)} at ${clock(o.next.start)}`
+    else if (o.next) text = `${busy.value ? `${busy.value}, next: ` : 'Next: '}${label(o.next)} at ${clock(o.next.start)}`
+    else if (busy.value) text = busy.value
     // Non-superusers only see public projects and their own.
     else text = o.superuser === false ? 'No observation visible to you' : 'No observation planned'
     if (problem) text += ` (no answer, last data ${formatAge((props.now - o.at) / 1000)})`

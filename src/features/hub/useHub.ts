@@ -24,15 +24,17 @@ import {
   type RoofCache,
   type WeatherCache,
 } from '@/features/hub/hubCache'
-import { fetchRoofs } from '@/features/hub/roofApi'
-import { forgetAccess, setRefused } from '@/features/hub/siteAccess'
+import { fetchRoofs, motionOf } from '@/features/hub/roofApi'
+import { forgetAccess, isRefused, setRefused } from '@/features/hub/siteAccess'
 import { fetchWeather, type WeatherError } from '@/features/hub/weatherApi'
 import {
   fetchCurrentAndNext,
   fetchIsSuperuser,
+  fetchStatus,
   fetchTaskName,
   type PortalError,
   type PortalObservation,
+  type TelescopeStatus,
 } from '@/features/hub/portalApi'
 import { weatherApiOf } from '@/features/weather/api'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
@@ -52,6 +54,9 @@ export function nextHubDelay(failures: number): number {
   return Math.min(HUB_POLL_MS * 2 ** Math.max(0, failures - 1), HUB_MAX_POLL_MS)
 }
 
+// The `host` of a roof that the portal told about. No host of a web-admin has an empty name.
+const FROM_PORTAL = ''
+
 export type HostState = HostCache & { error: AdminError | null }
 
 // Task names don't change, so they are asked once per site and code in an app session.
@@ -70,6 +75,8 @@ export function createSiteCard(domain: string) {
   const observation = ref<ObservationCache | null>(cached?.observation ?? null)
   const portalError = ref<PortalError | null>(null)
   let portalDenied = false
+  // What the telescope is doing, for an account without web-admin.
+  const telescope = ref<(TelescopeStatus & { at: number }) | null>(null)
   // web-admin refused this account: not asked again until the refresh button, a new login or the next start.
   let adminDenied = false
   // The weather part, the same way: what it said last, and why it can't say more now. No login needed.
@@ -162,7 +169,7 @@ export function createSiteCard(domain: string) {
     adminDenied = true
     setRefused(key, 'admin', true)
     hosts.value = []
-    roofs.value = []
+    roofs.value = roofs.value.filter((r) => r.host === FROM_PORTAL)
     hostsAt = 0
     failures = 0
     error.value = reason
@@ -323,12 +330,34 @@ export function createSiteCard(domain: string) {
     persist()
   }
 
+  // Without web-admin the portal tells about the roof, and whether the telescope is observing for someone else. A portal without
+  // `status/` answers 404: then there is nothing to show, as before.
+  const withoutAdmin = (): boolean => isRefused(key, 'admin') || !adminListed()
+  async function loadStatus(): Promise<void> {
+    const api = portalApiRoot()
+    if (!api || portalDenied) return
+    const current = reading()
+    const result = await fetchStatus(api)
+    if (!current() || !result.ok) return
+    const at = Date.now()
+    telescope.value = { ...result.value.telescope, at }
+    if (result.value.roofs) {
+      roofs.value = result.value.roofs.map((r) => ({ name: r.name, motion: motionOf(r.state), updated: null, host: FROM_PORTAL, at }))
+    }
+    persist()
+  }
+
   async function loadOnce(): Promise<void> {
     refreshing.value = true
     // Each part on its own: a portal that doesn't answer doesn't hold up the module counts.
     const current = reading()
     await Promise.all([
-      loadAdmin().then(() => (current() ? loadRoofs().catch(() => {}) : undefined)),
+      loadAdmin().then(async () => {
+        if (!current()) return
+        if (withoutAdmin()) return loadStatus().catch(() => {})
+        telescope.value = null
+        return loadRoofs().catch(() => {})
+      }),
       loadPortal().catch(() => current() && (portalError.value = 'unavailable')),
       loadWeather().catch(() => current() && (weatherError.value = 'unavailable')),
     ])
@@ -387,6 +416,7 @@ export function createSiteCard(domain: string) {
     hosts.value = []
     observation.value = null
     portalError.value = null
+    telescope.value = null
     weather.value = null
     weatherError.value = null
     roofs.value = []
@@ -435,6 +465,7 @@ export function createSiteCard(domain: string) {
     error,
     observation,
     portalError,
+    telescope,
     hasPortal,
     weather,
     weatherError,
