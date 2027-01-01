@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: an indicator in the header of every page shows whether the app is connected (XMPP). If it is connected to another site than the one whose
   page is open, the header names it. A tap shows the site, the login and the state, with "Open modules", and is the way to connect
   and disconnect, without leaving the page if the password is saved (#154).
+- App: a site can have a logo (`logo` in its site file, a square image). The hub and the overview of the site show it, or the initials of the
+  site without one (#153).
 
 ### Changed
 

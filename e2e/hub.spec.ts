@@ -281,6 +281,38 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(monet.getByTestId('hub-roof')).toHaveCount(0)
 })
 
+test('a site shows its logo on the hub and its overview, without one or if it fails its initials', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  let missing = false
+  await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) =>
+    route.fulfill({
+      headers: CORS,
+      json: { version: 1, name: 'MONET South', logo: `https://${MONET}/logo.svg`, keycloak: KEYCLOAK, services: [{ type: 'admin', url: `https://admin.${MONET}/`, api: MONET_ADMIN }] },
+    }),
+  )
+  await page.route(`https://${MONET}/logo.svg`, (route) =>
+    missing
+      ? route.fulfill({ status: 404, body: 'Not found' })
+      : route.fulfill({ headers: { 'cache-control': 'no-store' }, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#328bff"/></svg>' }),
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/hub')
+  const monet = card(page, MONET)
+  await expect(monet.getByTestId('site-logo')).toBeVisible()
+  await expect(card(page, IAG).getByTestId('site-initials')).toHaveText('IA')
+  await expect(monet.getByTestId('site-logo')).toHaveJSProperty('complete', true)
+  await shot(page, 'logo-hub')
+  await monet.click()
+  await expect(page.locator('header').getByTestId('site-logo')).toBeVisible()
+  expect(await page.locator('html').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await shot(page, 'logo-overview')
+
+  missing = true
+  await page.goto('/hub')
+  await expect(monet.getByTestId('site-initials')).toHaveText('MS')
+})
+
 test('changing the login server on the hub says nothing about missing admin screens', async ({ page }) => {
   await seed(page)
   await mockSites(page)

@@ -7,6 +7,7 @@ import { useConnectionInfo } from '@/composables/useConnectionInfo'
 
 // The title row of a page: "Back" (where it leads is up to the page), the title, and the page's own buttons in the default slot. Every page
 // with a header of its own uses it, so that what belongs on all of them is only needed here. `#title`: something else than a plain title.
+// `#icon`: in front of the title.
 // `detail`: a page behind a list. Next to the list (SiteSplit.vue) it leaves to that what both would have.
 const props = withDefaults(defineProps<{ title?: string; back?: boolean; detail?: boolean }>(), { title: '', back: true })
 defineEmits<{ back: [] }>()
@@ -18,6 +19,7 @@ const beside = computed(() => props.detail && layout.value === 'split')
 <template>
   <header class="d-flex align-items-center gap-2">
     <BackButton v-if="back && !beside" @click="$emit('back')" />
+    <slot name="icon"></slot>
     <slot name="title">
       <!-- The second line fits next to the button, so nothing moves when it appears. -->
       <div class="title flex-grow-1">

@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import LatestImage from '@/components/hub/LatestImage.vue'
+import SiteLogo from '@/components/hub/SiteLogo.vue'
 import { archiveImages } from '@/composables/useArchive'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useKeycloak } from '@/composables/useKeycloak'
@@ -124,6 +125,7 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
   <div class="screen text-light">
     <div class="mx-auto content" :class="{ split: layout === 'split' }">
       <PageHeader class="mb-2" :title="name" @back="leave(router, '/hub')">
+        <template #icon><SiteLogo :domain="domain" :name="name" :logo="site?.logo" /></template>
         <span v-if="place" class="small text-nowrap" :title="place.phase">
           <i class="bi me-1" :class="place.icon"></i>{{ place.time }} <span class="text-muted">{{ place.phase }}</span>
         </span>

@@ -29,6 +29,15 @@ describe('parseSiteInfo', () => {
     })
   })
 
+  it('reads a logo on the domain of the site, and ignores any other', () => {
+    expect(parse({ ...file, logo: 'https://site.example/logo.png' }).site?.logo).toBe('https://site.example/logo.png')
+    for (const logo of ['https://other.example/logo.png', 'http://site.example/logo.png', 'data:image/png;base64,AAAA', '/logo.png', 5]) {
+      const result = parse({ ...file, logo })
+      expect(result.site).toEqual(parse(file).site)
+      expect(result.warnings).toHaveLength(1)
+    }
+  })
+
   it('reads a site location', () => {
     const location = { latitude: 51.56, longitude: 9.94, timezone: 'Europe/Berlin' }
     expect(parse({ ...file, location }).site?.location).toEqual(location)

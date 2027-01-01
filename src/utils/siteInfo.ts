@@ -23,6 +23,8 @@ export type SiteLocation = { latitude: number; longitude: number; timezone: stri
 
 export type SiteInfo = {
   name?: string
+  // A square image, loaded without a login.
+  logo?: string
   location?: SiteLocation
   xmpp?: { websocket?: string }
   keycloak?: { issuer: string; clientId?: string; audience?: string }
@@ -101,6 +103,12 @@ export function parseSiteInfo(
 
   const name = text(raw.name)
   if (name) site.name = name
+
+  if (raw.logo !== undefined) {
+    const logo = onDomain(raw.logo, 'https:', host)
+    if (logo) site.logo = logo
+    else warnings.push('Ignored the logo: not an https URL on this domain.')
+  }
 
   if (raw.location !== undefined) {
     const location = parseLocation(raw.location)
