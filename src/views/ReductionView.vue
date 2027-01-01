@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useChosenInView } from '@/composables/useChosenInView'
 import { pipelineOf } from '@/composables/useReduction'
@@ -61,6 +62,7 @@ onMounted(() => {
   }, REFRESH_MS)
 })
 onUnmounted(() => clearInterval(timer))
+useAfterSignIn(() => error.value?.kind === 'signedOut', () => void load())
 
 // The night next to the list.
 const { layout } = useBreakpoint()

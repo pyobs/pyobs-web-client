@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import LogLines from '@/components/admin/LogLines.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
@@ -74,6 +75,8 @@ function refresh(): void {
   void load()
   if (logShown.value) void showLog(logShown.value)
 }
+
+useAfterSignIn(() => error.value?.kind === 'signedOut' || logError.value?.kind === 'signedOut', refresh)
 
 // Another night, or another attempt of the same one, is the same page with another number.
 watch(

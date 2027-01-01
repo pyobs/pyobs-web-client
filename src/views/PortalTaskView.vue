@@ -42,6 +42,7 @@ import { solarOffsetOf } from '@/features/portal/solar'
 import { isDate } from '@/features/portal/night'
 import { positionOf } from '@/features/portal/visibility'
 import { readTask } from '@/features/portal/readTask'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { validateScript, type Validation } from '@/features/portal/script'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
@@ -255,6 +256,17 @@ onMounted(() => {
   void load()
   notice.value = arrival()
 })
+// The login has ended, maybe while saving: the form stays, and after signing in it goes on where it was.
+const signedOut = computed(() => error.value !== null && error.value !== 'noPortal' && error.value.kind === 'signedOut')
+const signInCard = ref<HTMLElement | null>(null)
+watch(signedOut, (now) => now && signInCard.value?.scrollIntoView({ block: 'nearest' }), { flush: 'post' })
+useAfterSignIn(
+  () => signedOut.value,
+  () => {
+    if (task.value) error.value = null
+    else void load()
+  },
+)
 // An answer that comes when the page is gone doesn't open anything.
 let gone = false
 onUnmounted(() => (gone = true))
@@ -322,9 +334,10 @@ const changes = computed(() => (task.value ? changedFields(task.value, draft.val
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 const canSave = computed(() => dirty.value && Object.keys(local.value).length === 0 && !saving.value)
 
-// The other parts of the page keep their own drafts and say whether they have changes. With an error there is no form any more.
+// The other parts of the page keep their own drafts and say whether they have changes. With an error other than an
+// ended login there is no form any more.
 const sections = reactive({ target: false, constraints: false, merits: false, script: false })
-const { asking, answer, ask, leaveFreely } = useUnsavedChanges(() => error.value === null && (dirty.value || Object.values(sections).some(Boolean)))
+const { asking, answer, ask, leaveFreely } = useUnsavedChanges(() => (error.value === null || signedOut.value) && (dirty.value || Object.values(sections).some(Boolean)))
 
 function messages(field: string): string[] {
   const own = local.value[field as keyof TaskDraft]
@@ -412,14 +425,15 @@ const targetLine = computed(() => {
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ task?.name || code }}</h1>
       </div>
 
-      <div v-if="error === 'noPortal'" class="alert alert-secondary small">This site has no portal for this app.</div>
-      <div v-else-if="error && error.kind === 'signedOut'">
+      <!-- Above the form, which keeps what was typed when the login ends while saving. -->
+      <div v-if="signedOut" ref="signInCard" class="mb-3" data-testid="task-sign-in">
         <p class="text-muted small">Your login has ended. Sign in again to see the task.</p>
         <AccountSection :return-to="route.fullPath" />
       </div>
+      <div v-if="error === 'noPortal'" class="alert alert-secondary small">This site has no portal for this app.</div>
       <div v-else-if="error && error.kind === 'noAccess'" class="alert alert-warning small">Your account may not see this task.</div>
       <div v-else-if="error && error.kind === 'notFound'" class="alert alert-secondary small">There is no task {{ code }}.</div>
-      <div v-else-if="error" class="alert alert-danger small" data-testid="portal-error">The portal's answer could not be used.</div>
+      <div v-else-if="error && !signedOut" class="alert alert-danger small" data-testid="portal-error">The portal's answer could not be used.</div>
       <p v-else-if="loading" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
 
       <template v-else-if="task">

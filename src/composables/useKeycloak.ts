@@ -154,6 +154,9 @@ function isSigninResponse(url: string): boolean {
 async function finishSignin(url: string): Promise<void> {
   try {
     const user = await (await getManager()).signinRedirectCallback(url)
+    // On a phone this is always a new login, maybe of another account after the last one ended without a sign-out: nothing of that
+    // one stays. In a browser it is mostly the silent login after a reload.
+    if (Capacitor.isNativePlatform()) clearHubCache()
     setUser(user)
     error.value = ''
     returnTo = stateReturnTo(user.state)
