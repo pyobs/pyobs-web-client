@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
-import ModulesMenu from '@/components/hub/ModulesMenu.vue'
 import ConnectHint from '@/components/modules/ConnectHint.vue'
 import SiteModuleList from '@/components/modules/SiteModuleList.vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -52,7 +51,6 @@ const shown = computed(() => (only.value && manyHosts.value ? merged.value.filte
     <div class="mx-auto" style="max-width: 720px">
       <PageHeader class="mb-2" title="Modules" @back="back">
         <RefreshButton v-if="hasAdmin" :disabled="refreshing || (admin.loading.value && !admin.error.value)" @click="refresh" />
-        <ModulesMenu v-if="here" />
       </PageHeader>
 
       <p v-if="!known" class="text-muted small" data-testid="modules-unknown">{{ looked ? 'This site has no pages in this app.' : 'Loading…' }}</p>

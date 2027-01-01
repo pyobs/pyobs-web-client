@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and disconnect, without leaving the page if the password is saved (#154).
 - App: a site can have a logo (`logo` in its site file, a square image). The hub and the pages of the site show it, or the initials of the
   site without one (#153).
+- App: Events and Shell have their own entries in the bar of a site with an XMPP login. They are there without a connection too, and offer to
+  connect (#157).
+- "Edit login" in the connection indicator opens the settings of the connected XMPP login, e.g. its VFS endpoints, without disconnecting (#157).
 
 ### Changed
 
@@ -21,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: connecting and disconnecting have moved from the Modules page to the connection indicator.
 - App: the pages of a site have the same header in the same place: logo, name of the page, and the site below it. The refresh buttons look the
   same on all of them, also on Webcams.
+- App: the widgets offer the weather pages of the site files only. One from a link added by hand disappears from the widget (#157).
+
+### Removed
+
+- App: the menu on the Modules page, and Settings in the pages of a site (#157).
+- The links to other web apps, and their editor in Settings. They are deleted from the device. Also gone from Settings: the push token and the last received
+  message (#157).
 
 ### Fixed
 

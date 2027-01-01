@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
+import PrivacyLink from '@/components/PrivacyLink.vue'
 import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import SiteCard from '@/components/hub/SiteCard.vue'
@@ -63,6 +64,7 @@ const needsSignIn = computed(
       <div v-if="!needsSignIn" class="mt-4" style="max-width: 420px">
         <AccountSection return-to="/hub" />
       </div>
+      <PrivacyLink />
     </div>
   </div>
 </template>

@@ -24,7 +24,7 @@ describe('entries of the bar', () => {
     const site = { version: 1, services: [service('portal')], xmpp: { websocket: `wss://${D}/ws` } } as unknown as SiteInfo
     expect(siteNavEntries(D, site, () => true).map((e) => e.tab)).toEqual(['overview', 'schedule', 'tasks'])
     useSiteList().addLogin(`tim@${D}`)
-    expect(tabs([])).toEqual(['overview', 'logs', 'xmpp'])
+    expect(tabs([])).toEqual(['overview', 'logs', 'xmpp', 'events', 'shell'])
     useSiteList().removeLogin(`tim@${D}`)
     expect(tabs([])).toEqual(['overview'])
   })
@@ -34,7 +34,7 @@ describe('entries of the bar', () => {
     expect(tabs(all)).toEqual(['overview', 'schedule', 'tasks', 'archive', 'weather', 'webcams'])
     // With an XMPP login the modules are there without web-admin.
     useSiteList().addLogin(`tim@${D}`)
-    expect(tabs(all)).toEqual(['overview', 'logs', 'xmpp', 'schedule', 'tasks', 'archive', 'weather', 'webcams'])
+    expect(tabs(all)).toEqual(['overview', 'logs', 'xmpp', 'events', 'shell', 'schedule', 'tasks', 'archive', 'weather', 'webcams'])
     useSiteList().removeLogin(`tim@${D}`)
     setRefused(D, 'pipeline', false)
     expect(tabs(all)).toContain('reduction')
@@ -92,7 +92,7 @@ describe('back', () => {
       await leave(from(back), '/site/a')
       expect(went(), back).toBe('back')
     }
-    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/xmpp/a', '/logs/a', '/reservations/a', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
+    for (const back of ['/portal/a/tasks/new', '/admin/a/h/m', '/reduction/a', '/site/b', '/xmpp/a', '/events/a', '/shell/a', '/logs/a', '/reservations/a', '/webcams/a', '/account?returnTo=x', '/auth/callback', null]) {
       await leave(from(back), '/site/a')
       expect(went(), String(back)).toBe('/site/a')
     }

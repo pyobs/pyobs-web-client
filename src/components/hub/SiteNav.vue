@@ -85,7 +85,8 @@ function onWheel(event: WheelEvent): void {
 .entries {
   position: relative;
   display: flex;
-  max-width: 560px;
+  /* All entries a site can have */
+  max-width: 672px;
   height: 56px;
   margin: 0 auto;
   overflow-x: auto;

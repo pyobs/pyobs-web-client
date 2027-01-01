@@ -333,6 +333,8 @@ for (const width of [360, 412]) {
     for (const name of ['archive', 'pipeline']) await page.route(`https://${name}.${IAG}/**`, (route) => route.fulfill({ status: 404, headers: CORS, json: {} }))
     await page.route(`https://${IAG}/webcams/**`, (route) => route.fulfill({ status: 504, body: 'no' }))
     await page.setViewportSize({ width, height: 800 })
+    // Events and Shell are only there with an XMPP login.
+    await page.addInitScript((jid) => localStorage.setItem('pyobs_xmpp_logins', JSON.stringify([{ jid }])), `tim@${IAG}`)
     await page.goto(`/site/${IAG}`)
 
     const header = page.locator('header')
@@ -347,7 +349,7 @@ for (const width of [360, 412]) {
     await expect(page.getByTestId('site-nav-webcams')).toBeAttached({ timeout: 15000 })
     const first = await places()
     for (const [tab, title] of Object.entries({
-      logs: 'Logs', xmpp: 'Modules', schedule: 'Schedule', tasks: 'Tasks', reservations: 'Reservations', archive: 'Archive', reduction: 'Reduction', weather: 'Weather', webcams: 'Webcams', overview: 'Overview',
+      logs: 'Logs', xmpp: 'Modules', events: 'Events', shell: 'Shell', schedule: 'Schedule', tasks: 'Tasks', reservations: 'Reservations', archive: 'Archive', reduction: 'Reduction', weather: 'Weather', webcams: 'Webcams', overview: 'Overview',
     })) {
       await page.getByTestId(`site-nav-${tab}`).click()
       await expect(header.getByRole('heading')).toHaveText(title)
@@ -440,7 +442,7 @@ test('a card has no buttons, a tap opens the overview, and the bar leads to the 
   await expect(page.getByTestId('overview-roof')).toHaveText('Roof: closed')
   await expect(page.getByTestId('overview-modules')).toContainText('camera')
   // the modules and logs for the saved login, and one entry per service in the site file: no archive, no webcams
-  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Logs', 'Modules', 'Schedule', 'Tasks', 'Weather'])
+  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Logs', 'Modules', 'Events', 'Shell', 'Schedule', 'Tasks', 'Weather'])
   await expect(nav(page, 'overview')).toHaveAttribute('aria-current', 'page')
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   await shot(page, 'overview')

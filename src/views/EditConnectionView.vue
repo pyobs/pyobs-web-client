@@ -10,7 +10,8 @@ import { forgetLoginData } from '@/composables/useLoginCleanup'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { useConfirmArm } from '@/composables/useConfirmArm'
 
-const props = defineProps<{ jid: string }>()
+// `noConnect`: opened from a page where the connection indicator does that.
+const props = defineProps<{ jid: string; noConnect?: boolean }>()
 const emit = defineEmits<{ back: []; 'save-and-connect': [jid: string] }>()
 
 const { findLogin, setLoginLabel, removeLogin } = useSiteList()
@@ -140,7 +141,7 @@ async function save() {
 const confirmArm = useConfirmArm()
 
 // The login goes with its password, VFS endpoints and tokens, and cached push selection. The site
-// and its linked apps stay.
+// stays.
 function remove() {
   removeLogin(props.jid)
   void forgetLoginData(props.jid)
@@ -293,7 +294,7 @@ function remove() {
 
     <div class="d-flex gap-2 mb-2">
       <button type="button" class="btn btn-outline-secondary flex-fill" @click="saveAndClose">Save</button>
-      <button type="button" class="btn btn-primary flex-fill" @click="saveAndConnect">Save and connect</button>
+      <button type="button" v-if="!noConnect" class="btn btn-primary flex-fill" @click="saveAndConnect">Save and connect</button>
     </div>
     <button type="button" class="btn btn-link w-100 text-muted mb-4" @click="emit('back')">Cancel</button>
 

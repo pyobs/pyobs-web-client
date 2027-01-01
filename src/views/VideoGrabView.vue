@@ -107,7 +107,7 @@ async function grabOne(mod: DeepReadonly<PyobsModule>): Promise<boolean> {
   const path = String(result.value)
   const resolved = await resolveVfsEndpoint(path)
   if (!resolved) {
-    errors.value = { ...errors.value, [mod.jid]: `No VFS endpoint configured for "${path}" — add one in Settings.` }
+    errors.value = { ...errors.value, [mod.jid]: `No VFS endpoint configured for "${path}" — add one under "Edit login" in the connection menu.` }
     return false
   }
 

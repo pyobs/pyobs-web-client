@@ -6,7 +6,6 @@ import { useConfirmArm } from '@/composables/useConfirmArm'
 import { useLoginServer } from '@/composables/useLoginServer'
 import { loginHost } from '@/utils/loginServer'
 import { forgetLoginData } from '@/composables/useLoginCleanup'
-import { removeLinkedApps } from '@/composables/useLinkedApps'
 import { removeLogSelection } from '@/features/admin/logSelection'
 import { dropSiteCard } from '@/features/hub/useHub'
 import { removeWeatherPeriod } from '@/features/weather/weather'
@@ -44,7 +43,6 @@ const confirmArm = useConfirmArm()
 function remove() {
   const gone = logins.value.map((l) => l.jid)
   removeSite(props.domain)
-  removeLinkedApps(props.domain)
   dropSiteCard(props.domain)
   removeLogSelection(props.domain)
   removeWebcamChoice(props.domain)
@@ -117,12 +115,9 @@ function remove() {
       <i class="bi bi-trash"></i>
       {{ confirmArm.isArmed('remove') ? 'Confirm remove?' : 'Remove site' }}
     </button>
-    <p class="text-muted text-center mt-2" style="font-size:0.72rem">
-      <template v-if="logins.length">
-        Also removes its {{ logins.length === 1 ? 'XMPP login' : logins.length + ' XMPP logins' }}
-        with saved passwords, VFS endpoints and tokens, and the linked apps of the site.
-      </template>
-      <template v-else>Also removes the linked apps of the site.</template>
+    <p v-if="logins.length" class="text-muted text-center mt-2" style="font-size:0.72rem">
+      Also removes its {{ logins.length === 1 ? 'XMPP login' : logins.length + ' XMPP logins' }}
+      with saved passwords, VFS endpoints and tokens.
     </p>
   </div>
 </template>

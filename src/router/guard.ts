@@ -18,13 +18,15 @@ export type GuardRedirect =
   | { name: 'login' }
   | { name: 'dashboard' }
   | { name: 'hub' }
-  | { name: 'site-modules' | 'site-logs' | 'site-process' | 'site-account'; params: Record<string, string> }
+  | { name: 'site-modules' | 'site-logs' | 'site-events' | 'site-shell' | 'site-process' | 'site-account'; params: Record<string, string> }
   | { name: 'account'; query: { returnTo: string } }
 
-// The start screen, menu and logs of the old XMPP part have their place in the pages of the connected site, if there are any.
+// The pages of the old XMPP part have their place in the pages of the connected site, if there are any. (That of a module: shellRedirect.)
 export function pageOfSite(name: unknown, site: string): GuardRedirect | undefined {
   if (!site) return undefined
-  if (name === 'dashboard' || name === 'more') return { name: 'site-modules', params: { domain: site } }
+  if (name === 'dashboard' || name === 'more' || name === 'settings' || name === 'module') return { name: 'site-modules', params: { domain: site } }
+  if (name === 'events') return { name: 'site-events', params: { domain: site } }
+  if (name === 'shell') return { name: 'site-shell', params: { domain: site } }
   if (name === 'logging') return { name: 'site-logs', params: { domain: site } }
   return undefined
 }

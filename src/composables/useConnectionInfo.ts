@@ -23,7 +23,7 @@ export function useConnectionInfo() {
   const pageDomain = computed(() => String(route.params.domain ?? '').toLowerCase())
   const elsewhere = computed(() => status.value === 'connected' && pageDomain.value !== '' && domain.value !== pageDomain.value)
   // Someone without an XMPP login has no use for it, except where the modules are.
-  const atModules = computed(() => (route.meta.siteTab ?? route.meta.siteSection) === 'xmpp')
+  const atModules = computed(() => ['xmpp', 'events', 'shell'].includes(route.meta.siteTab ?? route.meta.siteSection ?? ''))
   const relevant = computed(() => logins.value.length > 0 || status.value !== 'disconnected' || atModules.value)
 
   return { status, domain, name, nameOf, pageDomain, elsewhere, atModules, relevant }

@@ -157,7 +157,7 @@ watch(
 
     const resolved = await resolveVfsEndpoint(mjpegPath)
     if (!resolved) {
-      streamError.value = `No VFS endpoint configured for "${mjpegPath}" — add one in Settings.`
+      streamError.value = `No VFS endpoint configured for "${mjpegPath}" — add one under "Edit login" in the connection menu.`
       return
     }
     if (resolved.endpoint.token) {
@@ -360,8 +360,8 @@ async function setGain() {
         @error="onStreamError"
       />
       <div v-if="streamUrl && streamLoadError" class="text-danger p-3" style="font-size:0.85rem">
-        Couldn't load the stream — if it's token-protected, check the VFS endpoint token in
-        Settings matches the module's own.
+        Couldn't load the stream — if it's token-protected, check that the VFS endpoint token
+        under "Edit login" in the connection menu matches the module's own.
       </div>
       <div v-else-if="streamTokenProtected" class="text-muted p-3" style="font-size:0.85rem">
         This stream's VFS endpoint requires a bearer token, and the module isn't on this app's own

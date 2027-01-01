@@ -50,7 +50,9 @@ describe('useConnectionInfo', () => {
     logins.value = []
     expect(relevant.value).toBe(false)
     // Except where the modules are: there is the way to add one.
-    route.meta = { siteSection: 'xmpp' }
-    expect(relevant.value).toBe(true)
+    for (const [key, tab] of [['siteSection', 'xmpp'], ['siteTab', 'events'], ['siteTab', 'shell']] as const) {
+      route.meta = { [key]: tab }
+      expect(relevant.value).toBe(true)
+    }
   })
 })

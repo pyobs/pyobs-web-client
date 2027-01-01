@@ -53,7 +53,7 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
 }
 const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true }).click()
-const menu = (page: Page, name: string) => page.getByTestId('modules-menu').getByRole('button', { name, exact: true })
+const nav = (page: Page, tab: string) => page.getByTestId(`site-nav-${tab}`)
 const onModules = (page: Page, domain: string) => expect(page).toHaveURL(new RegExp(`/xmpp/${domain}$`))
 
 test('connect, look at the site while connected, disconnect', async ({ page }) => {
@@ -83,9 +83,6 @@ test('connect, look at the site while connected, disconnect', async ({ page }) =
   await page.getByTestId('site-nav-xmpp').click()
   await expect(list(page)).toContainText('dome')
 
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await shot(page, 'modules-menu')
-  await page.getByTestId('modules-menu-backdrop').click({ position: { x: 5, y: 300 } })
   await disconnect(page)
   await expect(hint(page)).toBeVisible()
   await expect.poll(() => online.size).toBe(0)
@@ -107,7 +104,7 @@ async function connected(page: Page) {
   return xmpp[NORTH]!
 }
 
-test('a module and the other pages: "Back" leads to the modules, no second bar', async ({ page }) => {
+test('a module: "Back" leads to the modules, no second bar', async ({ page }) => {
   await connected(page)
   await list(page).getByText('dome').click()
   await expect(page).toHaveURL(new RegExp(`/xmpp/${NORTH}/account/dome$`))
@@ -122,22 +119,83 @@ test('a module and the other pages: "Back" leads to the modules, no second bar',
   await back(page)
   await onModules(page, NORTH)
 
-  for (const name of ['Events', 'Shell', 'Settings']) {
-    await page.getByRole('button', { name: 'Menu' }).click()
-    await menu(page, name).click()
-    await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(1)
-    expect(await page.locator('html').evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true)
-    // These two fill the page and scroll inside.
-    if (name !== 'Settings') expect(await page.locator('main').evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true)
-    await shot(page, `modules-${name.toLowerCase()}`)
-    await back(page)
-    await onModules(page, NORTH)
-  }
+})
 
-  // Closes without choosing.
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByTestId('modules-menu-backdrop').click({ position: { x: 10, y: 700 } })
-  await expect(page.getByTestId('modules-menu')).toHaveCount(0)
+test('events and shell: there without a connection, and only for the site of the page', async ({ page }) => {
+  const xmpp = await start(page)
+  const modules = page.getByTestId('shell-modules')
+  await page.goto(`/site/${NORTH}`)
+  for (const [tab, name] of [['events', 'Events'], ['shell', 'Shell']] as const) {
+    await nav(page, tab).click()
+    await expect(page).toHaveURL(new RegExp(`/${tab}/${NORTH}$`))
+    await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(1)
+    await expect(hint(page)).toHaveText('Not connected. Tap here to connect')
+    await shot(page, `${tab}-off`)
+  }
+  await expect(modules).toHaveCount(0)
+
+  // The login leads back here.
+  await connect(page)
+  await login(page, 'right')
+  await expect(page).toHaveURL(new RegExp(`/shell/${NORTH}$`))
+  await expect(modules).toContainText('dome')
+  await expect(hint(page)).toHaveCount(0)
+  // Fills the page above the bar and scrolls inside.
+  expect(await page.locator('.screen').evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth)).toBe(true)
+  await shot(page, 'shell-on')
+  await nav(page, 'events').click()
+  await page.getByRole('button', { name: 'Send event' }).click()
+  await expect(page.getByText('No modules online declare any events.')).toBeVisible()
+  await shot(page, 'events-on')
+
+  // A command to the other site's modules from here would go to the wrong telescope.
+  await page.goto(`/shell/${SOUTH}`)
+  await expect(indicator(page)).toHaveAttribute('aria-label', 'XMPP: Connected, North')
+  await expect(hint(page)).toHaveText('Connected to North. Tap here to disconnect first')
+  await expect(modules).toHaveCount(0)
+
+  // Lost for good: the page stays and says so.
+  await page.goto(`/shell/${NORTH}`)
+  await expect(modules).toContainText('dome')
+  xmpp[NORTH]!.refuse()
+  xmpp[NORTH]!.drop()
+  await expect(hint(page).getByRole('alert')).toBeVisible({ timeout: 15000 })
+  await expect(page).toHaveURL(new RegExp(`/shell/${NORTH}$`))
+  await back(page)
+  await expect(page).toHaveURL(new RegExp(`/site/${NORTH}$`))
+})
+
+test('a site without a login has no events and shell', async ({ page }) => {
+  await start(page)
+  await page.goto(`/site/${NEW}`)
+  await expect(nav(page, 'overview')).toBeVisible()
+  await expect(nav(page, 'events')).toHaveCount(0)
+  await expect(nav(page, 'shell')).toHaveCount(0)
+})
+
+test('the login can be edited while connected, and removing it ends the connection', async ({ page }) => {
+  await connected(page)
+  await indicator(page).click()
+  await entry(page, 'Edit login').click()
+  await expect(page.getByRole('heading', { name: 'XMPP login' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save and connect' })).toHaveCount(0)
+  await page.getByRole('button', { name: /Add$/ }).click()
+  await page.getByPlaceholder('pyobs', { exact: true }).fill('cache')
+  await page.getByPlaceholder('https://archive.example.com/pyobs/').fill('https://files.example/')
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
+  await expect(page.getByText('https://files.example/')).toBeVisible()
+  await shot(page, 'edit-login')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await onModules(page, NORTH)
+  await expect(list(page)).toContainText('dome')
+  expect(await page.evaluate(() => localStorage.getItem('pyobs_vfs_config'))).toContain(`"tim@${NORTH}":[{"root":"cache"`)
+
+  await indicator(page).click()
+  await entry(page, 'Edit login').click()
+  await page.getByRole('button', { name: 'Remove XMPP login' }).click()
+  await page.getByRole('button', { name: 'Confirm remove?' }).click()
+  await onModules(page, NORTH)
+  await expect.poll(() => online.size).toBe(0)
 })
 
 test('the old addresses lead to the pages of the site, also after a reload', async ({ page }) => {
@@ -149,9 +207,12 @@ test('the old addresses lead to the pages of the site, also after a reload', asy
   }
   await page.goto('/logging')
   await expect(page).toHaveURL(new RegExp(`/logs/${NORTH}$`))
-  await page.goto('/shell')
-  await expect(page.getByRole('heading', { name: 'Shell' })).toBeVisible()
-  await back(page)
+  for (const tab of ['events', 'shell']) {
+    await page.goto(`/${tab}`)
+    await expect(page).toHaveURL(new RegExp(`/${tab}/${NORTH}$`))
+    await expect(nav(page, tab)).toHaveAttribute('aria-current', 'page')
+  }
+  await page.goto('/settings')
   await onModules(page, NORTH)
 })
 
@@ -202,12 +263,9 @@ test('on a tablet the same pages', async ({ page }) => {
   await expect(page.locator('#sidebar')).toHaveCount(0)
   await expect(page.getByTestId('site-nav-xmpp')).toHaveAttribute('aria-current', 'page')
   await shot(page, 'module-tablet')
-  // the rail leads back to the list, and stays next to the pages of its menu
-  await page.getByTestId('site-nav-xmpp').click()
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByText('Shell', { exact: true }).click()
-  await expect(page).toHaveURL(/\/shell$/)
-  await expect(page.getByTestId('site-nav-xmpp')).toHaveAttribute('aria-current', 'page')
+  await nav(page, 'shell').click()
+  await expect(page).toHaveURL(new RegExp(`/shell/${NORTH}$`))
+  await expect(nav(page, 'shell')).toHaveAttribute('aria-current', 'page')
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   await shot(page, 'shell-tablet')
   await page.getByTestId('site-nav-xmpp').click()
@@ -252,7 +310,7 @@ test('connected to another site: disconnect first, then connect', async ({ page 
   await shot(page, 'modules-other')
   await hint(page).getByRole('button').click()
   await shot(page, 'panel-other')
-  await expect(panel(page).getByRole('button')).toHaveText([/Open modules/, /^Disconnect$/])
+  await expect(panel(page).getByRole('button')).toHaveText([/Open modules/, /Edit login/, /^Disconnect$/])
   await entry(page, 'Disconnect').click()
   await expect.poll(() => online.size).toBe(0)
   await expect(page).toHaveURL(new RegExp(`/xmpp/${SOUTH}$`))
@@ -352,7 +410,7 @@ test('the header shows the connection on every page, and names another site', as
   await expect(other).toHaveCount(0)
   // Already there.
   await indicator(page).click()
-  await expect(panel(page).getByRole('button')).toHaveText(['Disconnect'])
+  await expect(panel(page).getByRole('button')).toHaveText(['Edit login', 'Disconnect'])
   await page.keyboard.press('Escape')
 
   // Disconnecting stays on a page that works without the connection, and moves nothing in its header.
@@ -368,14 +426,14 @@ test('the header shows the connection on every page, and names another site', as
   await shot(page, 'indicator-off')
 })
 
-test('disconnecting on a page that needs the connection leaves it', async ({ page }) => {
+test('disconnecting in the shell stays there', async ({ page }) => {
   await connected(page)
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await menu(page, 'Shell').click()
-  await expect(page).toHaveURL(/\/shell$/)
+  await nav(page, 'shell').click()
+  await expect(page.getByTestId('shell-modules')).toContainText('dome')
   await disconnect(page)
-  await onModules(page, NORTH)
   await expect(hint(page)).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/shell/${NORTH}$`))
+  await expect(page.getByTestId('shell-modules')).toHaveCount(0)
 })
 
 test('on a tablet, only the list has the indicator', async ({ page }) => {
@@ -409,7 +467,7 @@ test('with a saved password, the indicator connects without leaving the page', a
   await page.goto(`/site/${NORTH}`)
   await expect(page.getByTestId('connected-elsewhere')).toBeVisible()
   await indicator(page).click()
-  await expect(panel(page).getByRole('button')).toHaveText([/Open modules/, /^Disconnect$/])
+  await expect(panel(page).getByRole('button')).toHaveText([/Open modules/, /Edit login/, /^Disconnect$/])
   await entry(page, 'Disconnect').click()
   await indicator(page).click()
   await expect(entry(page, 'Connect to')).toHaveText([/North/])

@@ -114,10 +114,12 @@ for (const way of ['back button', 'rail'] as const) {
 test('the rail from a module: the list without one, and another service', async ({ page }) => {
   await toList(page, LANDSCAPE)
   await line(page, 'camera').click()
+  await at(page, CAMERA)
   await page.getByTestId('site-nav-xmpp').click()
   await at(page, LIST)
   await expect(page.getByTestId('split-hint')).toBeVisible()
   await line(page, 'camera').click()
+  await at(page, CAMERA)
   await page.getByTestId('site-nav-logs').click()
   await at(page, `/logs/${SITE}`)
   await androidBack(page)
@@ -154,7 +156,7 @@ test('the marked module stays in view when a slow host adds rows above it', asyn
   await expect(marked(page)).toBeInViewport({ ratio: 1 })
 })
 
-test('connected: connecting keeps the module, its menu leads back to it, and it fits', async ({ page }) => {
+test('connected: connecting keeps the module, and it fits', async ({ page }) => {
   await toList(page, LANDSCAPE)
   await line(page, 'camera').click()
   await expect(page.getByTestId('module-controls')).toContainText('Not connected')
@@ -177,11 +179,8 @@ test('connected: connecting keeps the module, its menu leads back to it, and it 
     }
   }
 
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByTestId('modules-menu').getByRole('button', { name: 'Shell' }).click()
-  await at(page, '/shell')
-  await backButton(page).click()
-  await at(page, '/process/mn1/telescope')
+  await page.getByTestId('site-nav-shell').click()
+  await at(page, `/shell/${SITE}`)
   await backButton(page).click()
   await at(page, OVERVIEW)
 })

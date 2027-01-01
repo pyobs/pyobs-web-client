@@ -4,10 +4,15 @@ import { useXmpp } from '@/composables/useXmpp'
 import type { EventSchema } from '@/pyobs-codec'
 import { hasUnsupportedField, defaultParamValue, paramValueFromString } from '@/pyobs-codec'
 import ParamForm from '@/components/ParamForm.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import ConnectHint from '@/components/modules/ConnectHint.vue'
+import { useSiteXmppPage } from '@/composables/useSiteXmppPage'
 
 const { events, modules, publishEvent } = useXmpp()
+// `/events/<site>` is a page of that site, `/events` is in the old layout (AppLayout.vue) and always connected.
+const { domain, here, mine, back } = useSiteXmppPage()
 
-const nonLogEvents = computed(() => events.value.filter((e) => e.type !== 'LogEvent'))
+const nonLogEvents = computed(() => (mine.value ? events.value.filter((e) => e.type !== 'LogEvent') : []))
 
 function formatTime(ts: number): string {
   return new Date(ts * 1000).toLocaleTimeString('en-GB', {
@@ -121,15 +126,22 @@ async function send() {
 </script>
 
 <template>
-  <div class="d-flex flex-column" style="height: var(--page-height, calc(100vh - 6rem))">
-    <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
-      <h5 class="text-light fw-semibold mb-0 page-title">Events</h5>
+  <div class="d-flex flex-column" :class="{ screen: domain }" :style="domain ? '' : 'height: calc(100vh - 6rem)'">
+    <PageHeader v-if="domain" class="mb-2 text-light" title="Events" @back="back">
+      <button type="button" class="header-button tool" aria-label="Send event" title="Send event" :disabled="!here" :aria-expanded="showSender && here" @click="toggleSender">
+        <i class="bi bi-send" aria-hidden="true"></i>
+      </button>
+    </PageHeader>
+    <div v-else class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+      <h5 class="text-light fw-semibold mb-0">Events</h5>
       <button class="btn btn-outline-secondary btn-sm ms-auto" @click="toggleSender">
         <i class="bi bi-send me-1"></i>Send event
       </button>
     </div>
 
-    <div v-if="showSender" class="flex-shrink-0 mb-3 rounded-3 p-3" style="background-color: #16181b; border: 1px solid #2d3035">
+    <ConnectHint v-if="domain && !here" :domain="domain" />
+
+    <div v-if="showSender && here" class="flex-shrink-0 mb-3 rounded-3 p-3" style="background-color: #16181b; border: 1px solid #2d3035">
       <div class="mb-2">
         <template v-if="step === 'event'">
           <div class="text-muted mb-1 text-uppercase" style="font-size:0.65rem; letter-spacing:.06em">Event</div>
@@ -212,3 +224,10 @@ async function send() {
     </div>
   </div>
 </template>
+
+<style scoped src="../components/headerButton.css"></style>
+<style scoped>
+.tool {
+  color: #adb5bd;
+}
+</style>

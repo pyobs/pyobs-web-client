@@ -15,7 +15,7 @@ import { mayReceiveToken } from '@/utils/tokenDestinations'
 // The bar at the bottom of a site's pages (at the left in wide windows). Its entries are what one can do there, not the services behind them: the portal is
 // behind several, the modules are both web-admin and XMPP. The site file decides which ones a site has, and a service that refuses the
 // account has none (siteAccess.ts).
-export type SiteTab = 'overview' | 'logs' | 'xmpp' | 'schedule' | 'tasks' | 'reservations' | 'archive' | 'reduction' | 'weather' | 'webcams'
+export type SiteTab = 'overview' | 'logs' | 'xmpp' | 'events' | 'shell' | 'schedule' | 'tasks' | 'reservations' | 'archive' | 'reduction' | 'weather' | 'webcams'
 export type SiteNavEntry = { tab: SiteTab; label: string; icon: string; path: string; connected?: boolean }
 
 declare module 'vue-router' {
@@ -28,6 +28,10 @@ declare module 'vue-router' {
 }
 
 export const modulesPath = (domain: string): string => `/xmpp/${encodeURIComponent(domain)}`
+
+export const eventsPath = (domain: string): string => `/events/${encodeURIComponent(domain)}`
+
+export const shellPath = (domain: string): string => `/shell/${encodeURIComponent(domain)}`
 
 export const logsPath = (domain: string): string => `/logs/${encodeURIComponent(domain)}`
 
@@ -48,12 +52,16 @@ export function siteNavEntries(domain: string, site: SiteInfo | undefined, allow
     }) ?? false
   const portal = has('portal')
   // An XMPP server in the site file is not enough: without a login there, its modules are out of reach.
-  const modules = useSiteList().loginsOf(domain).length > 0 || (has('admin') && !isRefused(domain, 'admin'))
+  const login = useSiteList().loginsOf(domain).length > 0
+  const modules = login || (has('admin') && !isRefused(domain, 'admin'))
   const all: (SiteNavEntry & { shown: boolean })[] = [
     { tab: 'overview', label: 'Overview', icon: 'bi-speedometer2', path: overviewPath(domain), shown: true },
     // From web-admin or, without it, from the modules themselves.
     { tab: 'logs', label: 'Logs', icon: 'bi-journal-text', path: logsPath(domain), shown: modules },
     { tab: 'xmpp', label: 'Modules', icon: 'bi-joystick', path: modulesPath(domain), shown: modules },
+    // Only over XMPP. Also without a connection, or the bar would change with every connect.
+    { tab: 'events', label: 'Events', icon: 'bi-broadcast', path: eventsPath(domain), shown: login },
+    { tab: 'shell', label: 'Shell', icon: 'bi-terminal', path: shellPath(domain), shown: login },
     { tab: 'schedule', label: 'Schedule', icon: 'bi-calendar3', path: `/portal/${d}/schedule`, shown: portal },
     { tab: 'tasks', label: 'Tasks', icon: 'bi-list-task', path: `/portal/${d}`, shown: portal },
     // "Reservation" is too wide for the bar.

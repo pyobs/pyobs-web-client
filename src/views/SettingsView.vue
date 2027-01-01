@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Capacitor } from '@capacitor/core'
 import { useVfsConfig, type VfsEndpoint } from '@/composables/useVfsConfig'
-import { useLinkedApps, type LinkedApp } from '@/composables/useLinkedApps'
-import { usePushNotifications } from '@/composables/usePushNotifications'
 import { appFeatures } from '@/features/hub/appOnly'
 import PrivacyLink from '@/components/PrivacyLink.vue'
 import AccountSection from '@/components/AccountSection.vue'
 
 const { vfsEndpoints, addEndpoint, updateEndpoint, removeEndpoint, hasToken } = useVfsConfig()
-const { linkedApps, addLink, updateLink, removeLink } = useLinkedApps()
 
 // Per-root "is a token stored" flag for the list display below — fetched
 // async, never exposes the token itself. Recomputed whenever the endpoint
@@ -24,17 +20,6 @@ watch(
   { immediate: true, deep: true },
 )
 
-// Diagnostic only, for the push-notification feasibility spike (see
-// specs/design/native-app-shell-capacitor.md) — lets a real device's
-// registration outcome be checked without digging through logcat. App.vue
-// already calls initialize() on mount; this just reads the same shared
-// state.
-const {
-  token: pushToken,
-  registrationError: pushError,
-  lastReceived: pushLastReceived,
-} = usePushNotifications()
-const isNativePlatform = Capacitor.isNativePlatform()
 const withNotifications = appFeatures()
 
 const editingIndex = ref<number | null>(null) // null while the form is closed
@@ -77,53 +62,11 @@ async function save() {
   editingIndex.value = null
 }
 
-const editingLinkIndex = ref<number | null>(null)
-const isNewLink = ref(false)
-const linkForm = ref<LinkedApp>({ label: '', url: '', icon: '', kind: 'other' })
-
-function startAddLink() {
-  isNewLink.value = true
-  editingLinkIndex.value = -1
-  linkForm.value = { label: '', url: '', icon: '', kind: 'other' }
-}
-
-function startEditLink(index: number) {
-  const existing = linkedApps.value[index]
-  if (!existing) return
-  isNewLink.value = false
-  editingLinkIndex.value = index
-  linkForm.value = { ...existing }
-}
-
-function cancelLink() {
-  editingLinkIndex.value = null
-}
-
-function saveLink() {
-  if (!linkForm.value.label || !linkForm.value.url) return
-  const app: LinkedApp = {
-    label: linkForm.value.label,
-    url: linkForm.value.url,
-    ...(linkForm.value.icon ? { icon: linkForm.value.icon } : {}),
-    kind: linkForm.value.kind ?? 'other',
-  }
-  if (isNewLink.value) {
-    addLink(app)
-  } else if (editingLinkIndex.value !== null) {
-    updateLink(editingLinkIndex.value, app)
-  }
-  editingLinkIndex.value = null
-}
-
-// Broken/missing icon falls back to a generic glyph rather than a broken-image icon — swaps the
-// <img> itself out for the fallback <i> via a per-row "did this icon fail" flag, since v-if can't
-// react to the img's own load failure otherwise.
-const brokenLinkIcons = ref<Record<number, boolean>>({})
 </script>
 
 <template>
   <div>
-    <h5 class="text-light fw-semibold mb-4 page-title">Settings</h5>
+    <h5 class="text-light fw-semibold mb-4">Settings</h5>
 
     <AccountSection class="mb-4" />
 
@@ -196,120 +139,10 @@ const brokenLinkIcons = ref<Record<number, boolean>>({})
       </div>
     </div>
 
-    <div class="d-flex align-items-center gap-3 mb-3 mt-4">
-      <h6 class="text-light mb-0" style="font-size:0.9rem">Linked Apps</h6>
-      <button class="btn btn-outline-secondary btn-sm ms-auto" @click="startAddLink">
-        <i class="bi bi-plus-lg me-1"></i>Add link
-      </button>
-    </div>
-
-    <p class="text-muted mb-3" style="font-size:0.8rem">
-      External pyobs apps to reach from here — opens in the browser (or, on a native build, the
-      system browser), which is what handles staying logged in across them.
-    </p>
-
-    <p v-if="linkedApps.length === 0 && editingLinkIndex === null" class="text-muted" style="font-size:0.85rem">
-      <i class="bi bi-info-circle me-1"></i>
-      No linked apps configured.
-    </p>
-
-    <div
-      v-for="(app, index) in linkedApps"
-      :key="index"
-      class="pyobs-card mb-2"
-    >
-      <div class="d-flex align-items-center gap-2">
-        <img
-          v-if="app.icon && !brokenLinkIcons[index]"
-          :src="app.icon"
-          alt=""
-          width="20"
-          height="20"
-          style="border-radius:4px"
-          @error="brokenLinkIcons[index] = true"
-        />
-        <i v-else class="bi bi-link-45deg text-secondary" style="font-size:1.1rem"></i>
-        <div class="flex-grow-1">
-          <div class="text-light fw-semibold" style="font-size:0.85rem">
-            {{ app.label }}
-            <span v-if="app.kind === 'weather'" class="badge text-bg-secondary ms-1" style="font-size:0.65rem">weather</span>
-          </div>
-          <div class="text-muted text-break" style="font-size:0.75rem">{{ app.url }}</div>
-        </div>
-        <button class="btn btn-outline-secondary btn-sm" @click="startEditLink(index)">
-          <i class="bi bi-pencil"></i>
-        </button>
-        <button class="btn btn-outline-danger btn-sm" @click="removeLink(index)">
-          <i class="bi bi-trash"></i>
-        </button>
-      </div>
-    </div>
-
-    <div
-      v-if="editingLinkIndex !== null"
-      class="pyobs-card mt-3"
-    >
-      <div class="mb-2">
-        <label class="form-label mb-1 text-muted" style="font-size:0.8rem">Label</label>
-        <input v-model="linkForm.label" type="text" class="form-control form-control-sm bg-dark border-secondary text-light" placeholder="Portal" />
-      </div>
-      <div class="mb-2">
-        <label class="form-label mb-1 text-muted" style="font-size:0.8rem">URL</label>
-        <input v-model="linkForm.url" type="text" class="form-control form-control-sm bg-dark border-secondary text-light" placeholder="https://observe.example.com" />
-      </div>
-      <div class="mb-2">
-        <label class="form-label mb-1 text-muted" style="font-size:0.8rem">Icon URL <span class="text-secondary">(optional)</span></label>
-        <input v-model="linkForm.icon" type="text" class="form-control form-control-sm bg-dark border-secondary text-light" placeholder="https://observe.example.com/favicon.ico" />
-      </div>
-      <div class="form-check mb-3">
-        <input
-          id="link-kind-weather"
-          class="form-check-input"
-          type="checkbox"
-          :checked="linkForm.kind === 'weather'"
-          @change="linkForm.kind = ($event.target as HTMLInputElement).checked ? 'weather' : 'other'"
-        />
-        <label class="form-check-label text-muted" for="link-kind-weather" style="font-size:0.8rem">
-          pyobs-weather instance <span class="text-secondary">(offered in home-screen widgets)</span>
-        </label>
-      </div>
-      <div class="d-flex gap-2">
-        <button class="btn btn-primary btn-sm" :disabled="!linkForm.label || !linkForm.url" @click="saveLink">Save</button>
-        <button class="btn btn-outline-secondary btn-sm" @click="cancelLink">Cancel</button>
-      </div>
-    </div>
-
-    <!-- Diagnostic panel for the push-notification feasibility spike (see
-         specs/design/native-app-shell-capacitor.md) — not a user-facing
-         setting, just visibility into registration outcome without logcat. -->
-    <h6 class="text-light mb-2 mt-4" style="font-size:0.9rem">Push Notifications</h6>
-
     <!-- What to be told about is on a page of its own, with the notifications of the portals. -->
-    <RouterLink v-if="withNotifications" to="/notifications" class="pyobs-card mb-2 d-flex align-items-center gap-2 text-light text-decoration-none" style="min-height: 44px; font-size: 0.85rem" data-testid="settings-notifications">
+    <RouterLink v-if="withNotifications" to="/notifications" class="pyobs-card mt-4 mb-2 d-flex align-items-center gap-2 text-light text-decoration-none" style="min-height: 44px; font-size: 0.85rem" data-testid="settings-notifications">
       <i class="bi bi-bell text-secondary"></i><span class="flex-grow-1">Choose notifications</span><i class="bi bi-chevron-right text-secondary"></i>
     </RouterLink>
-
-    <div class="pyobs-card" style="font-size:0.8rem">
-      <div v-if="!isNativePlatform" class="text-muted">
-        <i class="bi bi-info-circle me-1"></i>
-        Native (Android/iOS) only — not available in the browser.
-      </div>
-      <template v-else>
-        <div v-if="pushToken" class="text-success mb-1">
-          <i class="bi bi-check-circle me-1"></i>Registered
-        </div>
-        <div v-if="pushToken" class="text-muted text-break mb-2" style="font-size:0.7rem">{{ pushToken }}</div>
-        <div v-if="pushError" class="text-danger mb-2">{{ pushError }}</div>
-        <div v-if="!pushToken && !pushError" class="text-muted">
-          <span class="spinner-border spinner-border-sm me-1" role="status"></span>Registering…
-        </div>
-        <div v-if="pushLastReceived" class="mt-2">
-          <div class="text-muted text-uppercase mb-1" style="font-size:0.65rem; letter-spacing:.06em">Last received</div>
-          <div class="text-light">{{ pushLastReceived.title }}</div>
-          <div class="text-secondary">{{ pushLastReceived.body }}</div>
-        </div>
-      </template>
-    </div>
 
     <PrivacyLink />
   </div>

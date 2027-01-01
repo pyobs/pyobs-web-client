@@ -99,10 +99,12 @@ describe('guardRoute, modules as pages of the site', () => {
       expect(at('more', xmpp, 'a')).toEqual({ name: 'site-modules', params: { domain: 'a' } })
       expect(at('logging', xmpp, 'a')).toEqual({ name: 'site-logs', params: { domain: 'a' } })
     }
-    expect(at('module', 'connected', 'a')).toBeUndefined()
+    for (const name of ['settings', 'module']) expect(at(name, 'connected', 'a')).toEqual({ name: 'site-modules', params: { domain: 'a' } })
+    expect(at('events', 'connected', 'a')).toEqual({ name: 'site-events', params: { domain: 'a' } })
+    expect(at('shell', 'connected', 'a')).toEqual({ name: 'site-shell', params: { domain: 'a' } })
   })
   it('stay without such a site, and without a connection it is the hub', () => {
-    for (const name of ['dashboard', 'more', 'logging']) expect(at(name, 'connected', '')).toBeUndefined()
+    for (const name of ['dashboard', 'more', 'logging', 'settings', 'events', 'shell', 'module']) expect(at(name, 'connected', '')).toBeUndefined()
     expect(at('dashboard', 'error', 'a')).toEqual({ name: 'hub' })
   })
 })
