@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2027-01-01
+
 ### Added
 
 - App: Notifications has a switch for all notifications in this app and one for each site. They only count for this app on this phone, the choices below them are kept.
+
+### Fixed
+
+- App: with two XMPP logins at a site, notifications about errors of the modules were only set up for the first one that connected.
 
 ## [0.34.0] - 2027-01-01
 
