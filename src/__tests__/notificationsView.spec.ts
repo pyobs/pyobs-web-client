@@ -4,6 +4,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 const SITE = 'north.example'
 const status = ref('signedIn')
 const sites = ref([SITE])
+const logins = ref<string[]>([])
 const states = ref<Record<string, object>>({})
 const moduleSites = ref<string[]>([])
 
@@ -13,7 +14,8 @@ vi.mock('@/composables/usePushNotifications', () => ({
   usePushNotifications: () => ({ registrationError: ref(null), moduleSites }),
 }))
 vi.mock('@/composables/useSites', () => ({ useSites: () => ({ getSite: (d: string) => ({ site: { name: `Site ${d}` } }), ensureSite: async () => {} }) }))
-vi.mock('@/features/hub/useHubSites', () => ({ useHubSites: () => ({ sites }) }))
+vi.mock('@/features/hub/useHubSites', () => ({ useHubSites: () => ({ sites, domains: sites }) }))
+vi.mock('@/composables/useSiteList', () => ({ useSiteList: () => ({ loginsOf: (d: string) => logins.value.filter((l) => l.endsWith(`@${d}`)) }) }))
 vi.mock('@/features/notifications/usePortalNotifications', () => ({ usePortalNotifications: () => ({ states, reload: async () => {}, save: async () => true }) }))
 vi.mock('@/components/notifications/ModuleNotifications.vue', () => ({
   default: defineComponent({ props: ['domain'], setup: (p) => () => h('div', { 'data-testid': 'notifications-modules' }, `modules of ${p.domain}`) }),
@@ -40,6 +42,7 @@ describe('NotificationsView', () => {
     sites.value = [SITE]
     states.value = { [SITE]: portal }
     moduleSites.value = []
+    logins.value = []
   })
   afterEach(() => {
     app.unmount()
@@ -68,6 +71,31 @@ describe('NotificationsView', () => {
     expect(find('notifications-south.example')!.textContent).toContain('Site south.example')
     expect(root.textContent).not.toContain('Observations of your projects')
     expect(find('notifications-sign-in')).toBeNull()
+  })
+
+  const missing = () => find('notifications-missing')?.textContent
+
+  it.each([
+    ['can not send', { settings: { ...portal.settings, available: false }, error: null, saving: false }, "The portal of this site can't send notifications yet."],
+    ['is too old', { settings: null, error: { kind: 'notFound' }, saving: false }, "The portal of this site can't send notifications yet."],
+    ['refuses the account', { settings: null, error: { kind: 'noAccess' }, saving: false }, 'Your pyobs account has no access to the portal of this site.'],
+    ['is missing', undefined, 'This site has no portal that your pyobs account can use.'],
+  ])('lists a site whose portal %s, and says so', async (_, state, text) => {
+    states.value = state ? { [SITE]: state } : {}
+    await show()
+    expect(root.textContent).toContain(`Site ${SITE}`)
+    expect(missing()).toBe(text)
+    // Nothing to switch.
+    expect(find(`notifications-site-${SITE}`)).toBeNull()
+  })
+
+  it('offers the errors of the modules at a site with an XMPP login that was never read', async () => {
+    states.value = { [SITE]: { settings: { ...portal.settings, available: false }, error: null, saving: false } }
+    logins.value = [`tim@${SITE}`]
+    await show()
+    expect(missing()).toContain("can't send")
+    expect(modules()).not.toBeNull()
+    expect(find(`notifications-site-${SITE}`)).not.toBeNull()
   })
 
   it('offers the login if the observations need one', async () => {
