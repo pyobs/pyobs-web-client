@@ -29,6 +29,15 @@ describe('parseSiteInfo', () => {
     })
   })
 
+  it('reads a logo on the domain of the site, and ignores any other', () => {
+    expect(parse({ ...file, logo: 'https://site.example/logo.png' }).site?.logo).toBe('https://site.example/logo.png')
+    for (const logo of ['https://other.example/logo.png', 'http://site.example/logo.png', 'data:image/png;base64,AAAA', '/logo.png', 5]) {
+      const result = parse({ ...file, logo })
+      expect(result.site).toEqual(parse(file).site)
+      expect(result.warnings).toHaveLength(1)
+    }
+  })
+
   it('reads a site location', () => {
     const location = { latitude: 51.56, longitude: 9.94, timezone: 'Europe/Berlin' }
     expect(parse({ ...file, location }).site?.location).toEqual(location)
@@ -118,6 +127,22 @@ describe('parseSiteInfo', () => {
     const result = parse({ ...file, services })
     expect(result.site?.services).toEqual([{ ...image, login: true }, image, image, image])
     expect(result.warnings).toHaveLength(1)
+  })
+
+  it('reads the roots of the VFS, with the login if they want it', () => {
+    const cache = { type: 'vfs', root: 'cache', url: 'https://site.example/pyobs/filecache/' }
+    const services = [
+      { ...cache, login: true },
+      { ...cache, root: 'other', login: 'true' },
+      { type: 'vfs', url: cache.url },
+      { ...cache, root: 'a/b' },
+      { ...cache, url: 'https://elsewhere.example/filecache/' },
+      // `root` is for this type only
+      { type: 'image', url: 'https://site.example/latest-image/', root: 'cache' },
+    ]
+    const result = parse({ ...file, services })
+    expect(result.site?.services).toEqual([{ ...cache, login: true }, { ...cache, root: 'other' }, { type: 'image', url: 'https://site.example/latest-image/' }])
+    expect(result.warnings).toHaveLength(3)
   })
 
   it('drops services that are not https on this domain', () => {

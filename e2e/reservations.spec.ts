@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CORS, KEYCLOAK, mockKeycloak } from './keycloakMock'
 import { mockXmpp } from './xmppMock'
+import { connect } from './connectionPanel'
 
 // The reservations of a telescope against a mocked portal that keeps what it is told.
 test.use({ timezoneId: 'Europe/Berlin', viewport: { width: 390, height: 844 } })
@@ -184,7 +185,7 @@ test('handover without a connection leads to the modules, only where cameras are
 
 test('handover while connected leads to the page of its module, and back', async ({ page }) => {
   await start(page, { login: true, path: `/xmpp/${SITE}` })
-  await page.getByRole('button', { name: /connect/i }).first().click()
+  await connect(page)
   await expect(page.getByText('handover', { exact: true }).first()).toBeVisible({ timeout: 15000 })
   await page.getByTestId('site-nav-reservations').click()
   await card(page, 2).getByTestId('reservation-handover').click()

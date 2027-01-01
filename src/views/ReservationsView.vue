@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { App } from '@capacitor/app'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import ReservationCard from '@/components/portal/ReservationCard.vue'
 import ReservationForm from '@/components/portal/ReservationForm.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
@@ -110,14 +111,12 @@ async function remove(): Promise<TaskResult<unknown>> {
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <header class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="edit ? closeForm() : leave(router, siteHome(domain))" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ form === 'new' ? 'New reservation' : form === 'change' ? 'Change reservation' : 'Reservations' }} · {{ siteName }}</h1>
+      <PageHeader class="mb-2" :title="form === 'new' ? 'New reservation' : form === 'change' ? 'Change reservation' : 'Reservations'" @back="edit ? closeForm() : leave(router, siteHome(domain))">
         <template v-if="!edit">
-          <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="reservations.reload()"><i class="bi bi-arrow-clockwise"></i></button>
-          <button v-if="canManage" type="button" class="btn btn-primary icon" aria-label="New reservation" @click="openForm('new')"><i class="bi bi-plus-lg"></i></button>
+          <button v-if="canManage" type="button" class="header-button add" aria-label="New reservation" title="New reservation" @click="openForm('new')"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+          <RefreshButton :disabled="loading" @click="reservations.reload()" />
         </template>
-      </header>
+      </PageHeader>
 
       <ReservationForm
         v-if="form"
@@ -161,20 +160,12 @@ async function remove(): Promise<TaskResult<unknown>> {
   </div>
 </template>
 
+<style scoped src="@/components/headerButton.css"></style>
 <style scoped>
-.screen {
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: calc(0.75rem + env(safe-area-inset-top)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
+.add {
+  color: #adb5bd;
 }
 </style>

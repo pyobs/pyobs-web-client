@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { App } from '@capacitor/app'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import NightTimeline from '@/components/portal/NightTimeline.vue'
 import ObservationPanel from '@/components/portal/ObservationPanel.vue'
@@ -105,12 +106,10 @@ const problem = computed(() => {
 <template>
   <div class="screen text-light" :class="{ split }">
     <div class="main d-flex flex-column">
-      <header class="px-2 pb-2">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <BackButton @click="leave(router, siteHome(domain))" />
-          <h1 class="h6 mb-0 flex-grow-1 text-truncate">Schedule · {{ siteName }}</h1>
-          <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="schedule.reload()"><i class="bi bi-arrow-clockwise"></i></button>
-        </div>
+      <div class="px-2 pb-2">
+        <PageHeader class="mb-2" title="Schedule" @back="leave(router, siteHome(domain))">
+          <RefreshButton :disabled="loading" @click="schedule.reload()" />
+        </PageHeader>
         <div v-if="night" class="d-flex align-items-center gap-2">
           <button type="button" class="btn btn-outline-secondary icon" aria-label="Previous night" @click="schedule.step(-1)"><i class="bi bi-chevron-left"></i></button>
           <div class="flex-grow-1 text-center small" data-testid="schedule-night">
@@ -132,7 +131,7 @@ const problem = computed(() => {
         <p v-else-if="fetchedAt !== null && shown.length === 0 && reservations.length === 0 && !reservationsFailed" class="text-muted small mb-0 mt-2" data-testid="schedule-empty">Nothing planned or observed in this night.</p>
         <p v-else-if="fetchedAt === null" class="text-muted small mb-0 mt-2"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
         <p v-if="reservationsFailed && !error" class="text-warning small mb-0 mt-1" data-testid="schedule-reservations-failed">Reservations could not be loaded.</p>
-      </header>
+      </div>
 
       <NightTimeline
         v-if="night && fetchedAt !== null"
@@ -178,8 +177,9 @@ const problem = computed(() => {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  padding-bottom: calc(env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
+  overflow: visible;
+  /* Its parts have the margins at the top and the sides. */
+  padding: 0 0 calc(env(safe-area-inset-bottom) + var(--site-nav, 0px));
 }
 .main,
 .side {

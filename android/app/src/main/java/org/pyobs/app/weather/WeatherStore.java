@@ -50,8 +50,8 @@ public final class WeatherStore {
     }
 
     /**
-     * Candidates at least one placed widget shows, in the app's order. A selected URL whose link
-     * was deleted in the app is dropped here, so it disappears from every widget.
+     * Candidates at least one placed widget shows, in the app's order. A selected URL whose site
+     * was removed in the app is dropped here, so it disappears from every widget.
      */
     public static List<WeatherInstance> instancesInUse(Context context) {
         Set<String> selected = new HashSet<>();

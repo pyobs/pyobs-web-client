@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import { useSites } from '@/composables/useSites'
 import { useAdmin } from '@/features/admin/useAdmin'
@@ -41,14 +42,9 @@ function open(host: string, module: string): void {
 </script>
 
 <template>
-  <div
-    class="vh-100 overflow-auto text-light p-3"
-    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important; padding-bottom: calc(1rem + env(safe-area-inset-bottom) + var(--site-nav, 0px)) !important"
-  >
+  <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="leave(router, siteHome(domain))" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">Admin · {{ siteName }}</h1>
+      <PageHeader class="mb-2" title="Admin" @back="leave(router, siteHome(domain))">
         <RouterLink
           v-if="hasAdminFeature(domain, 'all_logs') && !hasOverview(domain)"
           :to="logsPath(domain)"
@@ -56,17 +52,8 @@ function open(host: string, module: string): void {
           style="min-height: 36px"
           >Logs</RouterLink
         >
-        <button
-          type="button"
-          class="btn btn-outline-secondary btn-sm"
-          style="min-height: 36px"
-          :disabled="admin.loading.value"
-          aria-label="Refresh"
-          @click="admin.refresh()"
-        >
-          <i class="bi bi-arrow-clockwise"></i>
-        </button>
-      </div>
+        <RefreshButton :disabled="admin.loading.value" @click="admin.refresh()" />
+      </PageHeader>
 
       <!-- Why there is nothing to show -->
       <div v-if="admin.error.value?.kind === 'signedOut'">

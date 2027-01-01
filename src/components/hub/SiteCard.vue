@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import SiteLogo from '@/components/hub/SiteLogo.vue'
 import { formatAge } from '@/features/admin/format'
 import { useSiteStatus } from '@/features/hub/siteStatus'
 import type { SiteCard } from '@/features/hub/useHub'
 import { overviewPath } from '@/utils/navigateBack'
 import type { SiteInfo } from '@/utils/siteInfo'
 
-// One site on the hub. It only says how the site is; a tap opens the overview, which leads to everything else.
+// One site on the hub. It only says how the site is; a tap opens the overview, which leads to everything else. The hub puts "Site settings" into the
+// free corner.
 const props = defineProps<{ card: SiteCard; site: SiteInfo | undefined; now: number }>()
 const { name, counts, error, stale, age, unreadable, failedModules, place, observationLine, weatherLine, roofLines, message } = useSiteStatus(props)
 </script>
@@ -17,7 +19,8 @@ const { name, counts, error, stale, age, unreadable, failedModules, place, obser
     :class="{ 'opacity-50': stale && counts }"
     :data-testid="`hub-card-${card.domain}`"
   >
-    <div class="d-flex align-items-baseline gap-2">
+    <div class="d-flex align-items-center gap-2" style="padding-right: 36px">
+      <SiteLogo :domain="card.domain" :name="name" :logo="site?.logo" />
       <h2 class="h6 mb-0 flex-grow-1 text-truncate">{{ name }}</h2>
       <span v-if="place" class="text-light small text-nowrap" :title="place.phase">
         <i class="bi me-1" :class="place.icon"></i>{{ place.time }}

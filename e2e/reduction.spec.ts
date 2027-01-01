@@ -194,26 +194,26 @@ test('the bar scrolls when the services do not fit, with the open one in view', 
   await page.setViewportSize({ width: 360, height: 740 })
   await page.goto(`/site/${SITE}`)
   const bar = page.getByTestId('site-nav-entries')
-  await expect(bar.getByRole('button')).toHaveText(['Overview', 'Logs', 'Modules', 'Schedule', 'Tasks', 'Archive', 'Reduction', 'Weather', 'Webcams'], { timeout: 15000 })
+  await expect(bar.getByRole('button')).toHaveText(['Overview', 'Logs', 'Modules', 'Events', 'Shell', 'Schedule', 'Tasks', 'Archive', 'Reduction', 'Weather', 'Webcams'], { timeout: 15000 })
   const left = () => bar.evaluate((e) => e.scrollLeft)
   const room = () => bar.evaluate((e) => e.scrollWidth - e.clientWidth)
   expect(await left()).toBe(0)
-  expect(await room()).toBe(144)
-  // Reduction is cut off, so that one sees there is more
-  await expect(page.getByTestId('site-nav-reduction')).toBeInViewport({ ratio: 0.3 })
-  await expect(page.getByTestId('site-nav-reduction')).not.toBeInViewport({ ratio: 0.7 })
+  expect(await room()).toBe(256)
+  // Tasks is cut off, so that one sees there is more
+  await expect(page.getByTestId('site-nav-tasks')).toBeInViewport({ ratio: 0.3 })
+  await expect(page.getByTestId('site-nav-tasks')).not.toBeInViewport({ ratio: 0.7 })
   await expect(page.getByTestId('site-nav-webcams')).not.toBeInViewport()
   expect(await noOverflow(page)).toBe(true)
   await bar.hover()
-  await page.mouse.wheel(0, 200)
-  await expect.poll(left).toBe(144)
-  await page.mouse.wheel(0, -200)
+  await page.mouse.wheel(0, 300)
+  await expect.poll(left).toBe(256)
+  await page.mouse.wheel(0, -300)
   await expect.poll(left).toBe(0)
 
   await page.goto(`/webcams/${SITE}`)
   await expect(page.getByTestId('site-nav-webcams')).toBeInViewport({ ratio: 1, timeout: 15000 })
   await shot(page, 'bar-end')
-  for (const width of [504, 1280]) {
+  for (const width of [616, 1280]) {
     await page.setViewportSize({ width, height: 740 })
     expect(await room(), String(width)).toBe(0)
   }

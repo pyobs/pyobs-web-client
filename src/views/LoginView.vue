@@ -18,6 +18,7 @@ import LoginNameInput from '@/components/LoginNameInput.vue'
 import PrivacyLink from '@/components/PrivacyLink.vue'
 import { appFeatures } from '@/features/hub/appOnly'
 import { modulesPath, shellSite } from '@/features/hub/siteNav'
+import { startsOnHub } from '@/features/hub/useHubSites'
 import { cameFromBelow, goUp } from '@/utils/navigateBack'
 
 const router = useRouter()
@@ -27,7 +28,7 @@ const { logins } = useSiteList()
 const { ensureSite, refreshSite } = useSites()
 // The app opens on the Sites screen, not the login form — that's the
 // actual offline-usable entry point; tapping a saved XMPP login is what
-// gets you to the password step below; "⋯" on a login or a site opens the
+// gets you to the password step below; the gear of a login or a site opens the
 // edit screen instead.
 const screen = ref<'connections' | 'login' | 'edit' | 'edit-site'>('connections')
 // The app on a device without an XMPP login where nobody has signed in yet: the pyobs account first, and this
@@ -37,6 +38,10 @@ const firstStart = appFeatures() && logins.value.length === 0 && !hasLoggedInBef
 const expert = ref(false)
 // On a phone the login comes back to this screen. The guard leads on to the sites.
 watch(account, (now) => firstStart && now === 'signedIn' && void router.replace('/'))
+function manageSites() {
+  if (startsOnHub()) void router.push('/hub')
+  else screen.value = 'connections'
+}
 const editingJid = ref('')
 const editingDomain = ref('')
 
@@ -54,6 +59,8 @@ const { getPassword, setPassword } = useCredentialStore()
 
 // "Add login" on a site's Modules page (`?site=<domain>`): the form, for a login on that site.
 const wantedSite = typeof route.query.site === 'string' ? route.query.site : ''
+// A page of the app, `//host` would be another site.
+const backTo = typeof route.query.back === 'string' && /^\/(?![/\\])/.test(route.query.back) ? route.query.back : ''
 const typed = ref('')
 const jid = computed<string>({
   get: () => fullJid(typed.value, wantedSite),
@@ -176,8 +183,8 @@ async function handleLogin() {
     // like a normal "back on the home screen" exit.
     // From a site's Modules page or that of one module: back to it. Its modules are there now.
     const site = shellSite()
-    // From the Notifications page, for a password that wasn't saved.
-    if (route.query.for === 'notifications') void goUp(router, '/notifications')
+    // To the page it was opened from (useSiteConnect.ts), for a password that wasn't saved.
+    if (backTo) void goUp(router, backTo)
     else if (site && cameFromBelow(modulesPath(site))) router.back()
     else if (site) goUp(router, modulesPath(site))
     else router.replace({ name: 'dashboard' })
@@ -286,7 +293,7 @@ if (wantedSite) screen.value = 'login'
           </div>
 
           <div v-if="step === 'jid'" class="mb-3 text-end">
-            <button type="button" class="btn btn-link btn-sm p-0 text-muted" style="font-size:0.75rem" @click="screen = 'connections'">
+            <button type="button" class="btn btn-link btn-sm p-0 text-muted" style="font-size:0.75rem" @click="manageSites">
               <i class="bi bi-gear me-1"></i>Manage sites
             </button>
           </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 
@@ -34,10 +34,7 @@ watch(
     style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
   >
     <div class="mx-auto" style="max-width: 480px">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton @click="$router.push('/')" />
-        <h1 class="h6 mb-0">Account</h1>
-      </div>
+      <PageHeader class="mb-3" title="Account" @back="$router.push('/')" />
       <AccountSection :return-to="returnTo" />
     </div>
   </div>

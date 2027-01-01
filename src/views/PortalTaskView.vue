@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import DiscardChanges from '@/components/DiscardChanges.vue'
 import ConfirmChanges from '@/components/portal/ConfirmChanges.vue'
@@ -415,15 +415,9 @@ const targetLine = computed(() => {
 </script>
 
 <template>
-  <div
-    class="screen vh-100 overflow-auto text-light p-3"
-    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
-  >
+  <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton v-if="layout !== 'split'" @click="goUp(router, back)" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ task?.name || code }}</h1>
-      </div>
+      <PageHeader class="mb-2" :title="task?.name || code" detail @back="goUp(router, back)" />
 
       <!-- Above the form, which keeps what was typed when the login ends while saving. -->
       <div v-if="signedOut" ref="signInCard" class="mb-3" data-testid="task-sign-in">

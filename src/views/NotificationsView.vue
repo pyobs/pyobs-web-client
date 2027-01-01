@@ -2,13 +2,15 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AccountSection from '@/components/AccountSection.vue'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import ModuleNotifications from '@/components/notifications/ModuleNotifications.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { usePushNotifications } from '@/composables/usePushNotifications'
-import { useSiteList } from '@/composables/useSiteList'
+import { domainOf, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
+import { useXmpp } from '@/composables/useXmpp'
 import { useHubSites } from '@/features/hub/useHubSites'
 import { EVENTS, type NotificationEvent, type SettingsChange } from '@/features/notifications/api'
 import { phoneOn, setPhoneOn, setSiteOn, siteOn } from '@/features/notifications/switches'
@@ -25,6 +27,8 @@ const { states, reload, save } = usePortalNotifications()
 const { domains, sites } = useHubSites()
 const { loginsOf } = useSiteList()
 const { getSite, ensureSite } = useSites()
+const { status: xmppStatus, jid } = useXmpp()
+const connectedDomain = computed(() => (xmppStatus.value === 'connected' ? domainOf(jid.value) : ''))
 
 const LABELS: Record<NotificationEvent, string> = { completed: 'Completed', failed: 'Failed', aborted: 'Aborted', started: 'Started' }
 
@@ -54,8 +58,10 @@ function missingOf(domain: string): string {
   return getSite(domain).site ? 'This site has no portal that your pyobs account can use.' : 'The site could not be read.'
 }
 // All sites of the app. Without a pyobs login only those with an XMPP login: the others are about observations only.
+// The list of sites has the connected one first: here nothing may change places when connecting. Not by name, which can arrive later.
 const shown = computed(() =>
   [...new Set([...domains.value, ...moduleSites.value])]
+    .sort()
     .map((domain) => {
       const modules = moduleSites.value.includes(domain) || loginsOf(domain).length > 0
       return { domain, name: getSite(domain).site?.name ?? domain, portal: portalOf(domain), missing: missingOf(domain), modules }
@@ -85,11 +91,9 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <header class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="leave(router, '/hub')" />
-        <h1 class="h6 mb-0 flex-grow-1">Notifications</h1>
-        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
-      </header>
+      <PageHeader class="mb-2" title="Notifications" @back="leave(router, '/hub')">
+        <RefreshButton :disabled="loading" @click="load" />
+      </PageHeader>
 
       <section v-if="shown.length > 0" class="pyobs-card mb-3">
         <label class="form-check form-switch row-switch">
@@ -111,6 +115,7 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
       <fieldset v-for="site in shown" :key="site.domain" :disabled="!phoneOn" class="pyobs-card site mb-3" :data-testid="`notifications-${site.domain}`">
         <label class="form-check form-switch row-switch">
           <h2 class="h6 flex-grow-1 mb-0 text-break">{{ site.name }}</h2>
+          <span v-if="site.domain === connectedDomain" class="badge text-bg-success" data-testid="notifications-connected">Connected</span>
           <input v-if="site.portal || site.modules || !siteOn(site.domain)" class="form-check-input" type="checkbox" role="switch" :checked="siteOn(site.domain)" :data-testid="`notifications-site-${site.domain}`" @change="setSiteOn(site.domain, checked($event))" />
         </label>
         <ModuleNotifications v-if="site.modules && !siteOn(site.domain) && phoneOn" off :domain="site.domain" class="mt-2" />
@@ -146,22 +151,10 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
 
 <style scoped src="../components/notifications/switches.css"></style>
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-  background-color: #111316;
-}
 .site {
   min-width: 0;
 }
 .site:disabled {
   opacity: 0.5;
-}
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
 }
 </style>

@@ -281,6 +281,86 @@ test('the start screen of a signed-in browser is the hub, with both sites filled
   await expect(monet.getByTestId('hub-roof')).toHaveCount(0)
 })
 
+test('a site shows its logo on the hub and its overview, without one or if it fails its initials', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  let missing = false
+  await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) =>
+    route.fulfill({
+      headers: CORS,
+      json: { version: 1, name: 'MONET South', logo: `https://${MONET}/logo.svg`, keycloak: KEYCLOAK, services: [{ type: 'admin', url: `https://admin.${MONET}/`, api: MONET_ADMIN }] },
+    }),
+  )
+  await page.route(`https://${MONET}/logo.svg`, (route) =>
+    missing
+      ? route.fulfill({ status: 404, body: 'Not found' })
+      : route.fulfill({ headers: { 'cache-control': 'no-store' }, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#328bff"/></svg>' }),
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/hub')
+  const monet = card(page, MONET)
+  await expect(monet.getByTestId('site-logo')).toBeVisible()
+  await expect(card(page, IAG).getByTestId('site-initials')).toHaveText('IA')
+  await expect(monet.getByTestId('site-logo')).toHaveJSProperty('complete', true)
+  await shot(page, 'logo-hub')
+  await monet.click()
+  await expect(page.locator('header').getByTestId('site-logo')).toBeVisible()
+  expect(await page.locator('html').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await shot(page, 'logo-overview')
+
+  missing = true
+  await page.goto('/hub')
+  await expect(monet.getByTestId('site-initials')).toHaveText('MS')
+})
+
+for (const width of [360, 412]) {
+  test(`the header stays in place on all pages of a site, ${width} px`, async ({ page }) => {
+    await seed(page)
+    await mockSites(page)
+    const service = (type: string, more = {}) => ({ type, url: `https://${type}.${IAG}/`, api: `https://${type}.${IAG}/api/`, ...more })
+    await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) =>
+      route.fulfill({
+        headers: CORS,
+        json: {
+          version: 1, name: 'IAG50', keycloak: KEYCLOAK, location: { latitude: 51.56, longitude: 9.94, timezone: 'Europe/Berlin' },
+          services: [
+            service('admin'), service('weather'), { ...service('portal', { reservations: true }), api: IAG_PORTAL }, service('archive', { site: 'iag50' }), service('pipeline', { site: 'iag50' }),
+            { type: 'webcam', name: 'Inside', url: `https://${IAG}/webcams/inside` },
+          ],
+        },
+      }),
+    )
+    for (const name of ['archive', 'pipeline']) await page.route(`https://${name}.${IAG}/**`, (route) => route.fulfill({ status: 404, headers: CORS, json: {} }))
+    await page.route(`https://${IAG}/webcams/**`, (route) => route.fulfill({ status: 504, body: 'no' }))
+    await page.setViewportSize({ width, height: 800 })
+    // Events and Shell are only there with an XMPP login.
+    await page.addInitScript((jid) => localStorage.setItem('pyobs_xmpp_logins', JSON.stringify([{ jid }])), `tim@${IAG}`)
+    await page.goto(`/site/${IAG}`)
+
+    const header = page.locator('header')
+    const places = async () => {
+      const at: Record<string, unknown> = {}
+      for (const [name, part] of Object.entries({
+        header, back: header.getByRole('button', { name: 'Back' }), logo: header.getByTestId('site-initials'), connection: header.getByTestId('connection'),
+      })) at[name] = await part.boundingBox()
+      const title = (await header.getByRole('heading').boundingBox())!
+      return { ...at, title: [title.x, title.y, title.height] }
+    }
+    await expect(page.getByTestId('site-nav-webcams')).toBeAttached({ timeout: 15000 })
+    const first = await places()
+    for (const [tab, title] of Object.entries({
+      logs: 'Logs', xmpp: 'Modules', events: 'Events', shell: 'Shell', schedule: 'Schedule', tasks: 'Tasks', reservations: 'Reservations', archive: 'Archive', reduction: 'Reduction', weather: 'Weather', webcams: 'Webcams', overview: 'Overview',
+    })) {
+      await page.getByTestId(`site-nav-${tab}`).click()
+      await expect(header.getByRole('heading')).toHaveText(title)
+      await expect(header.getByTestId('header-site')).toHaveText('IAG50')
+      expect(await places(), tab).toEqual(first)
+      expect(await header.getByRole('heading').evaluate((e) => e.scrollWidth <= e.clientWidth), `${tab} is cut off`).toBe(true)
+      await shot(page, `header-${width}-${tab}`)
+    }
+  })
+}
+
 test('changing the login server on the hub says nothing about missing admin screens', async ({ page }) => {
   await seed(page)
   await mockSites(page)
@@ -291,11 +371,11 @@ test('changing the login server on the hub says nothing about missing admin scre
   await page.goto('/hub')
   await expect(page.getByText('Your login has ended')).toBeVisible({ timeout: 15000 })
 
-  // Without a login server no site may get a token, so the hub has no cards left.
+  // Without a login server no site may get a token: only what needs none is left of the card.
   await page.getByTestId('login-server-change').click()
   await expect(card(page, IAG)).toHaveCount(0)
   await expect(page.getByText('Your login has ended')).toBeVisible()
-  await expect(page.getByText('None of your sites can be shown')).toHaveCount(0)
+  await expect(page.getByTestId(`plain-card-${IAG}`)).toBeVisible()
 })
 
 test('an open roof is shown as open', async ({ page }) => {
@@ -362,7 +442,7 @@ test('a card has no buttons, a tap opens the overview, and the bar leads to the 
   await expect(page.getByTestId('overview-roof')).toHaveText('Roof: closed')
   await expect(page.getByTestId('overview-modules')).toContainText('camera')
   // the modules and logs for the saved login, and one entry per service in the site file: no archive, no webcams
-  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Logs', 'Modules', 'Schedule', 'Tasks', 'Weather'])
+  await expect(page.getByTestId('site-nav').getByRole('button')).toHaveText(['Overview', 'Logs', 'Modules', 'Events', 'Shell', 'Schedule', 'Tasks', 'Weather'])
   await expect(nav(page, 'overview')).toHaveAttribute('aria-current', 'page')
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   await shot(page, 'overview')
@@ -464,15 +544,38 @@ test('a browser that never signed in with Keycloak still starts on the XMPP logi
   await expect(page).not.toHaveURL(/\/hub/)
 })
 
-test('a signed-in browser without a site that has REST services starts on the login, not an empty hub', async ({ page }) => {
+test('sites without services the app can show are on the start screen too', async ({ page }) => {
   await seed(page)
   await mockSites(page)
   await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'IAG50', services: [] } }))
   await page.route(`https://${MONET}/.well-known/pyobs.json`, (route) => route.fulfill({ headers: CORS, json: { version: 1, name: 'MONET', services: [] } }))
   await page.goto('/')
-  // The migrated label is on the site and on its login.
-  await expect(page.getByText('IAG50', { exact: true }).first()).toBeVisible()
-  await expect(page).not.toHaveURL(/\/hub/)
+  await expect(page).toHaveURL(/\/hub$/)
+  await expect(page.getByTestId(`plain-card-${IAG}`)).toContainText('IAG50')
+  await expect(page.getByTestId(`plain-card-${MONET}`)).toContainText('Tap to connect (XMPP)')
+})
+
+test('the start screen works without the login, and the list of the login screen leads to it', async ({ page }) => {
+  await seed(page)
+  await mockSites(page)
+  // The silent login was tried already, and has failed.
+  await page.addInitScript(() => sessionStorage.setItem('pyobs_keycloak_silent_tried', '1'))
+  for (const path of ['/', '/hub', '/login']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/hub$/)
+  }
+  await expect(page.getByText('Your login has ended')).toBeVisible()
+  await expect(card(page, IAG)).toBeVisible()
+  await page.getByRole('button', { name: 'Add a site' }).click()
+  await expect(page.getByText('New site')).toBeVisible()
+  await shot(page, 'hub-add')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // A label is used instead of the name in the site file.
+  await page.getByTestId(`edit-${IAG}`).click()
+  await page.getByPlaceholder('IAG50').fill('Half a metre')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(card(page, IAG).getByRole('heading')).toHaveText('Half a metre')
 })
 
 for (const viewport of [

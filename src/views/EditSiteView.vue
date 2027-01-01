@@ -6,7 +6,6 @@ import { useConfirmArm } from '@/composables/useConfirmArm'
 import { useLoginServer } from '@/composables/useLoginServer'
 import { loginHost } from '@/utils/loginServer'
 import { forgetLoginData } from '@/composables/useLoginCleanup'
-import { removeLinkedApps } from '@/composables/useLinkedApps'
 import { removeLogSelection } from '@/features/admin/logSelection'
 import { dropSiteCard } from '@/features/hub/useHub'
 import { removeWeatherPeriod } from '@/features/weather/weather'
@@ -44,7 +43,6 @@ const confirmArm = useConfirmArm()
 function remove() {
   const gone = logins.value.map((l) => l.jid)
   removeSite(props.domain)
-  removeLinkedApps(props.domain)
   dropSiteCard(props.domain)
   removeLogSelection(props.domain)
   removeWebcamChoice(props.domain)
@@ -70,7 +68,7 @@ function remove() {
           class="form-control form-control-sm bg-dark border-secondary text-light mb-2"
           :placeholder="site?.name || 'e.g. My Telescope'"
         />
-        <div class="text-muted" style="font-size:0.75rem">Shown instead of the site name in the hub and the widgets.</div>
+        <div class="text-muted" style="font-size:0.75rem">Shown instead of the site name in the app and the widgets.</div>
       </div>
     </div>
 
@@ -78,8 +76,10 @@ function remove() {
       <div class="text-muted mb-2" style="font-size:0.7rem; text-transform:uppercase; letter-spacing:.06em">Services</div>
       <div class="rounded-3 p-3" style="background-color:#1a1d21; border:1px solid #2d3035">
         <div v-if="!site" class="text-muted" style="font-size:0.8rem">No site information for this domain.</div>
+        <div v-else-if="!site.services.length" class="text-muted" style="font-size:0.8rem">None.</div>
         <div v-for="service in site?.services" :key="service.url" class="mb-2">
-          <div class="text-light text-capitalize" style="font-size:0.9rem">{{ service.type }}</div>
+          <div v-if="service.root" class="text-light" style="font-size:0.9rem">Files of the modules ({{ service.root }})</div>
+          <div v-else class="text-light text-capitalize" style="font-size:0.9rem">{{ service.type }}</div>
           <div class="text-muted text-break" style="font-size:0.75rem">{{ service.url }}</div>
         </div>
         <div v-if="site?.keycloak" class="mt-2">
@@ -89,7 +89,7 @@ function remove() {
             Not the one you sign in at, so this site works over XMPP only.
           </div>
         </div>
-        <div v-if="logins.length" class="mt-2">
+        <div v-if="logins.length && !$slots.default" class="mt-2">
           <div class="text-light" style="font-size:0.9rem">XMPP</div>
           <div v-for="login in logins" :key="login.jid" class="text-muted text-break" style="font-size:0.75rem">
             Telescope control as {{ login.jid }}
@@ -97,6 +97,9 @@ function remove() {
         </div>
       </div>
     </div>
+
+    <!-- Its logins, where they can be edited from here -->
+    <slot></slot>
 
     <div class="d-flex gap-2 mb-2">
       <button type="button" class="btn btn-outline-secondary flex-fill" @click="save">Save</button>
@@ -117,12 +120,9 @@ function remove() {
       <i class="bi bi-trash"></i>
       {{ confirmArm.isArmed('remove') ? 'Confirm remove?' : 'Remove site' }}
     </button>
-    <p class="text-muted text-center mt-2" style="font-size:0.72rem">
-      <template v-if="logins.length">
-        Also removes its {{ logins.length === 1 ? 'XMPP login' : logins.length + ' XMPP logins' }}
-        with saved passwords, VFS endpoints and tokens, and the linked apps of the site.
-      </template>
-      <template v-else>Also removes the linked apps of the site.</template>
+    <p v-if="logins.length" class="text-muted text-center mt-2" style="font-size:0.72rem">
+      Also removes its {{ logins.length === 1 ? 'XMPP login' : logins.length + ' XMPP logins' }}
+      with saved passwords, VFS endpoints and tokens.
     </p>
   </div>
 </template>

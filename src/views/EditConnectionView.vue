@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SiteVfsEndpoints from '@/components/SiteVfsEndpoints.vue'
 import { ref, computed, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
@@ -10,7 +11,8 @@ import { forgetLoginData } from '@/composables/useLoginCleanup'
 import { useCredentialStore } from '@/composables/useCredentialStore'
 import { useConfirmArm } from '@/composables/useConfirmArm'
 
-const props = defineProps<{ jid: string }>()
+// `noConnect`: opened from a page where the connection indicator does that.
+const props = defineProps<{ jid: string; noConnect?: boolean }>()
 const emit = defineEmits<{ back: []; 'save-and-connect': [jid: string] }>()
 
 const { findLogin, setLoginLabel, removeLogin } = useSiteList()
@@ -94,7 +96,7 @@ const portInput = computed<string>({
   },
 })
 
-const { vfsEndpoints, addEndpoint, updateEndpoint, removeEndpoint } = useVfsConfig(props.jid)
+const { vfsEndpoints, siteEndpoints, addEndpoint, updateEndpoint, removeEndpoint } = useVfsConfig(props.jid)
 
 const editingIndex = ref<number | null>(null) // -1 while adding, null while closed
 const isNew = ref(false)
@@ -140,7 +142,7 @@ async function save() {
 const confirmArm = useConfirmArm()
 
 // The login goes with its password, VFS endpoints and tokens, and cached push selection. The site
-// and its linked apps stay.
+// stays.
 function remove() {
   removeLogin(props.jid)
   void forgetLoginData(props.jid)
@@ -175,7 +177,8 @@ function remove() {
         <div class="text-light" style="font-size:0.9rem">XMPP</div>
         <div class="text-muted text-break" style="font-size:0.75rem">Telescope control as {{ jid }}</div>
         <div v-for="service in siteFile.site?.services" :key="service.url" class="mt-2">
-          <div class="text-light text-capitalize" style="font-size:0.9rem">{{ service.type }}</div>
+          <div v-if="service.root" class="text-light" style="font-size:0.9rem">Files of the modules ({{ service.root }})</div>
+          <div v-else class="text-light text-capitalize" style="font-size:0.9rem">{{ service.type }}</div>
           <div class="text-muted text-break" style="font-size:0.75rem">{{ service.url }}</div>
         </div>
         <div v-for="warning in siteFile.warnings" :key="warning" class="text-warning mt-2" style="font-size:0.75rem">
@@ -245,7 +248,9 @@ function remove() {
         </button>
       </div>
 
-      <p v-if="vfsEndpoints.length === 0 && editingIndex === null" class="text-muted" style="font-size:0.85rem">
+      <SiteVfsEndpoints :endpoints="siteEndpoints" />
+
+      <p v-if="vfsEndpoints.length === 0 && siteEndpoints.length === 0 && editingIndex === null" class="text-muted" style="font-size:0.85rem">
         No VFS endpoints configured for this login yet.
       </p>
 
@@ -293,7 +298,7 @@ function remove() {
 
     <div class="d-flex gap-2 mb-2">
       <button type="button" class="btn btn-outline-secondary flex-fill" @click="saveAndClose">Save</button>
-      <button type="button" class="btn btn-primary flex-fill" @click="saveAndConnect">Save and connect</button>
+      <button type="button" v-if="!noConnect" class="btn btn-primary flex-fill" @click="saveAndConnect">Save and connect</button>
     </div>
     <button type="button" class="btn btn-link w-100 text-muted mb-4" @click="emit('back')">Cancel</button>
 

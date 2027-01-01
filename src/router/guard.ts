@@ -18,13 +18,15 @@ export type GuardRedirect =
   | { name: 'login' }
   | { name: 'dashboard' }
   | { name: 'hub' }
-  | { name: 'site-modules' | 'site-logs' | 'site-process' | 'site-account'; params: Record<string, string> }
+  | { name: 'site-modules' | 'site-logs' | 'site-events' | 'site-shell' | 'site-process' | 'site-account'; params: Record<string, string> }
   | { name: 'account'; query: { returnTo: string } }
 
-// The start screen, menu and logs of the old XMPP part have their place in the pages of the connected site, if there are any.
+// The pages of the old XMPP part have their place in the pages of the connected site, if there are any. (That of a module: shellRedirect.)
 export function pageOfSite(name: unknown, site: string): GuardRedirect | undefined {
   if (!site) return undefined
-  if (name === 'dashboard' || name === 'more') return { name: 'site-modules', params: { domain: site } }
+  if (name === 'dashboard' || name === 'more' || name === 'settings' || name === 'module') return { name: 'site-modules', params: { domain: site } }
+  if (name === 'events') return { name: 'site-events', params: { domain: site } }
+  if (name === 'shell') return { name: 'site-shell', params: { domain: site } }
   if (name === 'logging') return { name: 'site-logs', params: { domain: site } }
   return undefined
 }
@@ -42,7 +44,7 @@ export function shellRedirect(to: { name?: unknown; params: Record<string, unkno
 }
 
 export function guardRoute(
-  to: { name?: unknown; fullPath?: string; meta: { needs?: Need[]; appOnly?: boolean } },
+  to: { name?: unknown; fullPath?: string; query?: Record<string, unknown>; meta: { needs?: Need[]; appOnly?: boolean } },
   xmpp: XmppStatus,
   keycloak: KeycloakStatus = 'signedOut',
   hubIsStart = false,
@@ -59,9 +61,10 @@ export function guardRoute(
     keycloak: keycloak === 'signedIn' || keycloak === 'loading',
   }
   const needs = to.meta.needs ?? []
-  // The start screen of someone who has signed in with Keycloak before, has a site with REST services
-  // (`hubIsStart`) and no XMPP session: the hub, not the XMPP login. Everyone else sees no change.
-  if (to.name === 'dashboard' && !met.xmpp && hubIsStart) return { name: 'hub' }
+  // The start screen of someone who has signed in with Keycloak before (`hubIsStart`) and has no XMPP session: the hub, not the list of the
+  // login screen. That is only for entering a password or a new login then. Everyone else sees no change.
+  const form = to.query?.connect !== undefined || to.query?.site !== undefined
+  if (!met.xmpp && hubIsStart && (to.name === 'dashboard' || (to.name === 'login' && !form))) return { name: 'hub' }
   if (met.xmpp) {
     const page = pageOfSite(to.name, site)
     if (page) return page

@@ -30,7 +30,6 @@ import type { CommandSchema } from '@/pyobs-codec'
 
 const token = ref<string | null>(null)
 const registrationError = ref<string | null>(null)
-const lastReceived = ref<PushNotificationSchema | null>(null)
 // The notification the user tapped last. Who sent it decides where it leads (features/notifications/usePortalNotifications.ts).
 const tapped = shallowRef<PushNotificationSchema | null>(null)
 
@@ -334,12 +333,8 @@ export function usePushNotifications() {
       PushNotifications.addListener('registrationError', (err) => {
         registrationError.value = err.error || 'Push registration failed'
       })
-      // The system shows it, also while the app is open (presentationOptions in capacitor.config.ts).
-      PushNotifications.addListener('pushNotificationReceived', (notification: PushNotificationSchema) => {
-        lastReceived.value = notification
-      })
+      // While the app is open the system shows them too (presentationOptions in capacitor.config.ts).
       PushNotifications.addListener('pushNotificationActionPerformed', (action: ActionPerformed) => {
-        lastReceived.value = action.notification
         tapped.value = action.notification
       })
 
@@ -353,5 +348,5 @@ export function usePushNotifications() {
     }
   }
 
-  return { token, registrationError, lastReceived, tapped, renewToken, initialize, notificationTypes, preferences, setTypeEnabled, moduleSites, moduleSends, savedPreferences: prefsStore }
+  return { token, registrationError, tapped, renewToken, initialize, notificationTypes, preferences, setTypeEnabled, moduleSites, moduleSends, savedPreferences: prefsStore }
 }

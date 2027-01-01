@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -75,11 +76,9 @@ function goBack(): void {
 <template>
   <div ref="root" class="screen text-light" @wheel.passive="onScroll" @touchmove.passive="onScroll">
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton @click="goBack" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">Last observations · {{ siteName }}</h1>
-        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
-      </div>
+      <PageHeader class="mb-2" :title="hasArchive ? 'Archive' : 'Last observations'" @back="goBack">
+        <RefreshButton :disabled="loading" @click="load" />
+      </PageHeader>
 
       <p v-if="noPortal" class="text-muted small">{{ siteName }} has no portal for this app.</p>
       <ServiceProblem v-if="error" :error="error" service="portal" missing="The portal doesn't have them." />
@@ -115,20 +114,8 @@ function goBack(): void {
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
-}
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
 }
 /* Up to the edges of the card. */
 .entry[aria-current] {

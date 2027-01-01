@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Strophe } from 'strophe.js'
+import ConnectionIndicator from '@/components/ConnectionIndicator.vue'
 import { useSiteList } from '@/composables/useSiteList'
 import { useXmpp } from '@/composables/useXmpp'
 import { xmppSignOut } from '@/composables/useXmppSignOut'
 import { useBreakpoint } from '@/composables/useBreakpoint'
-import { useLinkedApps } from '@/composables/useLinkedApps'
 import { widgetsForModule } from '@/moduleWidgets'
 import { useAdminEntry } from '@/features/admin/useAdminSite'
 import { useHubEntry } from '@/features/hub/useHubSites'
@@ -18,14 +18,10 @@ const route = useRoute()
 const { jid, modules } = useXmpp()
 const { findLogin, findSite } = useSiteList()
 const { isCompact } = useBreakpoint()
-const { linkedApps } = useLinkedApps()
 const { activeDomain: adminDomain } = useAdminEntry()
 const { visible: hubVisible } = useHubEntry()
 const { webcamDomain } = useWebcamEntry()
 const { weatherDomain } = useWeatherEntry()
-// Same "swap to a fallback glyph on load failure" approach as SettingsView.vue's Linked Apps
-// section.
-const brokenLinkIcons = ref<Record<number, boolean>>({})
 
 // One nav entry per module (not per interface) — see
 // specs/plans/2026-09-06-module-page-rework.md. The icon shown is whichever
@@ -104,9 +100,10 @@ const serverLabel = computed(() => {
       >
         {{ serverLabel }}
       </span>
+      <ConnectionIndicator class="ms-auto" />
       <button
         type="button"
-        class="btn ms-auto p-0 d-flex align-items-center justify-content-center flex-shrink-0"
+        class="btn p-0 d-flex align-items-center justify-content-center flex-shrink-0"
         style="width:40px; height:40px; color:#adb5bd"
         aria-label="Settings"
         @click="navigate('/settings')"
@@ -156,11 +153,12 @@ const serverLabel = computed(() => {
       <div class="p-3 border-bottom border-secondary-subtle">
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-telescope fs-5 text-primary"></i>
-          <div class="text-truncate">
+          <div class="text-truncate flex-grow-1">
             <div class="fw-semibold text-light lh-1">pyobs</div>
             <div class="text-muted" style="font-size:0.7rem">Web Client v{{ appVersion }}</div>
             <div class="text-muted text-truncate" style="font-size:0.78rem" :title="jid">{{ serverLabel }}</div>
           </div>
+          <ConnectionIndicator />
         </div>
       </div>
 
@@ -251,25 +249,6 @@ const serverLabel = computed(() => {
         >
           <i class="bi bi-gear" style="font-size:0.8rem"></i>
           Settings
-        </a>
-
-        <a
-          v-for="(app, index) in linkedApps"
-          :key="index"
-          class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"
-          :href="app.url"
-        >
-          <img
-            v-if="app.icon && !brokenLinkIcons[index]"
-            :src="app.icon"
-            alt=""
-            width="14"
-            height="14"
-            style="border-radius:3px"
-            @error="brokenLinkIcons[index] = true"
-          />
-          <i v-else class="bi bi-link-45deg" style="font-size:0.8rem"></i>
-          {{ app.label }}
         </a>
 
         <template v-if="moduleNavEntries.length > 0">

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import FrameRow from '@/components/portal/FrameRow.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useAfterSignIn } from '@/composables/useAfterSignIn'
-import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
 import { useSites } from '@/composables/useSites'
@@ -23,7 +23,6 @@ const id = Number(route.params.id)
 const base = `/portal/${encodeURIComponent(domain)}`
 const siteName = computed(() => useSites().getSite(domain).site?.name ?? domain)
 const { getArchive } = useArchive(domain)
-const { layout } = useBreakpoint()
 
 const obs = ref<Observation | null>(null)
 const name = ref('')
@@ -110,11 +109,9 @@ function leave(): void {
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton v-if="layout !== 'split'" @click="leave" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">Frames · {{ title }}</h1>
-        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="load"><i class="bi bi-arrow-clockwise"></i></button>
-      </div>
+      <PageHeader class="mb-2" :title="`Frames · ${title}`" detail @back="leave">
+        <RefreshButton :disabled="loading" @click="load" />
+      </PageHeader>
 
       <div v-if="obs" class="small mb-2" data-testid="frames-observation">
         <div>
@@ -163,20 +160,8 @@ function leave(): void {
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
-}
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
 }
 .line {
   border-top: 1px solid #2d3035;

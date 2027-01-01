@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import LogLines from '@/components/admin/LogLines.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useAfterSignIn } from '@/composables/useAfterSignIn'
-import { useBreakpoint } from '@/composables/useBreakpoint'
 import { pipelineOf } from '@/composables/useReduction'
 import { useSites } from '@/composables/useSites'
 import { exposureText } from '@/features/archive/api'
@@ -26,7 +26,6 @@ const domain = String(route.params.domain)
 const base = `/reduction/${encodeURIComponent(domain)}`
 const siteName = computed(() => useSites().getSite(domain).site?.name ?? domain)
 const id = computed(() => Number(route.params.id))
-const { layout } = useBreakpoint()
 const screen = ref<HTMLElement | null>(null)
 
 const night = ref<NightDetails | null>(null)
@@ -109,11 +108,9 @@ const masterText = (m: Master): string => [m.type, m.exposure ? exposureText(m.e
 <template>
   <div ref="screen" class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <BackButton v-if="layout !== 'split'" @click="goUp(router, base)" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">{{ night ? nightText(night.date, true) : 'Reduction' }} · {{ siteName }}</h1>
-        <button type="button" class="btn btn-outline-secondary icon" aria-label="Refresh" :disabled="loading" @click="refresh"><i class="bi bi-arrow-clockwise"></i></button>
-      </div>
+      <PageHeader class="mb-2" :title="night ? nightText(night.date, true) : 'Reduction'" detail @back="goUp(router, base)">
+        <RefreshButton :disabled="loading" @click="refresh" />
+      </PageHeader>
 
       <p v-if="missing" class="text-muted small" data-testid="reduction-missing">{{ siteName }} has no pipeline for this app.</p>
       <ServiceProblem v-if="error" :error="error" service="pipeline" missing="The pipeline doesn't have this run." />
@@ -195,20 +192,8 @@ const masterText = (m: Master): string => [m.type, m.exposure ? exposureText(m.e
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
-}
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
 }
 .border-top {
   border-color: #2d3035 !important;

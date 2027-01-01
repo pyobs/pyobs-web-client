@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2027-01-01
+
+### Added
+
+- App: an indicator in the header of every page shows whether the app is connected (XMPP). If it is connected to another site than the one whose
+  page is open, the header names it. A tap shows the site, the login and the state, with "Open modules", and is the way to connect
+  and disconnect, without leaving the page if the password is saved (#154).
+- App: a site can have a logo (`logo` in its site file, a square image). The hub and the pages of the site show it, or the initials of the
+  site without one (#153).
+- App: Events and Shell have their own entries in the bar of a site with an XMPP login. They are there without a connection too, and offer to
+  connect (#157).
+- Images of cameras, videos and spectrographs are loaded without setting up VFS endpoints, if the site file has them (service `vfs`), with the
+  login of the pyobs account if it says so. Endpoints entered by hand still work and win over those of the site (#156).
+- "Login settings" in the connection indicator opens the settings of the connected XMPP login, e.g. its VFS endpoints, without disconnecting (#157).
+
+### Changed
+
+- App: on the Notifications page, a tap on the errors of the modules connects to the site, instead of a button.
+- App: connecting and disconnecting have moved from the Modules page to the connection indicator.
+- App: the pages of a site have the same header in the same place: logo, name of the page, and the site below it. The refresh buttons look the
+  same on all of them, also on Webcams.
+- App: one page "Sites" instead of two, the start screen. It lists all saved sites, also those without services the app can show. The plus sign adds a
+  site, and the gear on a card opens its settings with its XMPP logins. It opens without a login too. Those who only use XMPP, and the web version, keep the
+  old page (#158).
+- App: the label of a site is used on its card and its overview too, not only in the header (#158).
+- App: the widgets offer the weather pages of the site files only. One from a link added by hand disappears from the widget (#157).
+
+### Removed
+
+- App: the menu on the Modules page, and Settings in the pages of a site (#157).
+- The links to other web apps, and their editor in Settings. They are deleted from the device. Also gone from Settings: the push token and the last received
+  message (#157).
+
+### Fixed
+
+- Camera page: the settings are those of the camera, and follow it until they are edited. An exposure used to set gain and offset to 0, and the binning
+  to the first one of the camera. Gain and offset are only sent if they are edited, and a camera with several gains has inputs for each of them (#103).
+- Camera page: with binning, an exposure read only a part of the sensor, because the window was sent in binned pixels (#103).
+- Images of cameras, videos and spectrographs are no longer nearly black if a few pixels are much brighter than the rest. The brightest and the
+  darkest 0.5% of the pixels are clipped.
+- App: the sites on the Notifications page keep their places when connecting to another one, and the connected site is marked (#155).
+
 ## [0.36.0] - 2027-01-01
 
 ### Changed

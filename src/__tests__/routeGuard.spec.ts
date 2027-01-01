@@ -68,10 +68,17 @@ describe('guardRoute', () => {
     })
   })
 
-  it('does not loop: the hub and the login are not redirected', () => {
-    const hub = { name: 'hub', fullPath: '/hub', meta: { needs: ['keycloak' as const] } }
-    expect(guardRoute(hub, 'disconnected', 'signedIn', true)).toBeUndefined()
-    expect(guardRoute(login, 'disconnected', 'signedIn', true)).toBeUndefined()
+  it('has the hub instead of the list of the login screen, which only asks for a password or a new login then', () => {
+    expect(guardRoute(login, 'disconnected', 'signedIn', true)).toEqual({ name: 'hub' })
+    expect(guardRoute(login, 'error', 'signedOut', true)).toEqual({ name: 'hub' })
+    expect(guardRoute({ ...login, query: { connect: 'tim@a' } }, 'disconnected', 'signedIn', true)).toBeUndefined()
+    expect(guardRoute({ ...login, query: { site: 'a' } }, 'disconnected', 'signedIn', true)).toBeUndefined()
+    expect(guardRoute(login, 'disconnected', 'signedIn', false)).toBeUndefined()
+  })
+
+  it('does not loop: the hub is not redirected, signed in or not', () => {
+    const hub = { name: 'hub', fullPath: '/hub', meta: { appOnly: true } }
+    for (const account of ['signedIn', 'signedOut'] as const) expect(guardRoute(hub, 'disconnected', account, true, true)).toBeUndefined()
   })
 })
 
@@ -99,10 +106,12 @@ describe('guardRoute, modules as pages of the site', () => {
       expect(at('more', xmpp, 'a')).toEqual({ name: 'site-modules', params: { domain: 'a' } })
       expect(at('logging', xmpp, 'a')).toEqual({ name: 'site-logs', params: { domain: 'a' } })
     }
-    expect(at('module', 'connected', 'a')).toBeUndefined()
+    for (const name of ['settings', 'module']) expect(at(name, 'connected', 'a')).toEqual({ name: 'site-modules', params: { domain: 'a' } })
+    expect(at('events', 'connected', 'a')).toEqual({ name: 'site-events', params: { domain: 'a' } })
+    expect(at('shell', 'connected', 'a')).toEqual({ name: 'site-shell', params: { domain: 'a' } })
   })
   it('stay without such a site, and without a connection it is the hub', () => {
-    for (const name of ['dashboard', 'more', 'logging']) expect(at(name, 'connected', '')).toBeUndefined()
+    for (const name of ['dashboard', 'more', 'logging', 'settings', 'events', 'shell', 'module']) expect(at(name, 'connected', '')).toBeUndefined()
     expect(at('dashboard', 'error', 'a')).toEqual({ name: 'hub' })
   })
 })

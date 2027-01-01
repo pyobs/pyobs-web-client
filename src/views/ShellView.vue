@@ -4,8 +4,14 @@ import { useXmpp } from '@/composables/useXmpp'
 import type { CommandSchema, FieldSchema } from '@/pyobs-codec'
 import { hasUnsupportedField, defaultParamValues, paramValuesToObject } from '@/pyobs-codec'
 import ParamForm from '@/components/ParamForm.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import ConnectHint from '@/components/modules/ConnectHint.vue'
+import { useSiteXmppPage } from '@/composables/useSiteXmppPage'
 
 const { modules, executeMethod } = useXmpp()
+// `/shell/<site>` is a page of that site, `/shell` is in the old layout (AppLayout.vue) and always connected.
+// The commands only go to the site of the page: without `here` there is nothing to choose.
+const { domain, here, back } = useSiteXmppPage()
 
 const selectedJid = ref('')
 const selectedMethodKey = ref('') // `${ifaceName}::${methodName}` — command names aren't unique across interfaces
@@ -172,13 +178,20 @@ async function execute() {
 </script>
 
 <template>
-  <div class="d-flex flex-column" style="height: var(--page-height, calc(100vh - 6rem))">
-    <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
-      <h5 class="text-light fw-semibold mb-0 page-title">Shell</h5>
+  <div class="d-flex flex-column" :class="{ screen: domain }" :style="domain ? '' : 'height: calc(100vh - 6rem)'">
+    <PageHeader v-if="domain" class="mb-2 text-light" title="Shell" @back="back">
+      <button type="button" class="header-button tool" aria-label="Clear" title="Clear" :disabled="log.length === 0" @click="log = []">
+        <i class="bi bi-trash" aria-hidden="true"></i>
+      </button>
+    </PageHeader>
+    <div v-else class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+      <h5 class="text-light fw-semibold mb-0">Shell</h5>
       <button class="btn btn-outline-secondary btn-sm ms-auto" @click="log = []">
         <i class="bi bi-trash me-1"></i>Clear
       </button>
     </div>
+
+    <ConnectHint v-if="domain && !here" :domain="domain" />
 
     <!-- Command / reply log -->
     <div
@@ -209,7 +222,7 @@ async function execute() {
 
     <!-- Command builder: only one of module/method/params is shown at a time; a
          completed layer collapses into a tappable one-line summary. -->
-    <div class="flex-shrink-0">
+    <div v-if="here" class="flex-shrink-0">
       <div class="mb-2">
         <template v-if="step === 'module'">
           <div class="text-muted mb-1 text-uppercase" style="font-size:0.65rem; letter-spacing:.06em">Module</div>
@@ -304,3 +317,10 @@ async function execute() {
     </div>
   </div>
 </template>
+
+<style scoped src="../components/headerButton.css"></style>
+<style scoped>
+.tool {
+  color: #adb5bd;
+}
+</style>

@@ -43,3 +43,20 @@ describe('an image with the login token', () => {
     expect(await keycloakFetch(URL_OK, { image: true })).toEqual({ status: 500, data: null, available: false })
   })
 })
+
+describe('a file with the login token', () => {
+  it('is fetched by the web view in the app too, as bytes', async () => {
+    for (native.on of [false, true]) {
+      fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])))
+      expect(await keycloakFetch(URL_OK, { bytes: true })).toEqual({ status: 200, data: new Uint8Array([1, 2, 3]), available: true })
+    }
+    expect(native.request).not.toHaveBeenCalled()
+    expect((fetchMock.mock.calls[1] as [string, { headers: Record<string, string> }])[1].headers).toMatchObject({ Accept: '*/*', Authorization: 'Bearer token-1' })
+  })
+  it('is not there for an error, and never asked for elsewhere', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('no', { status: 404 }))
+    expect(await keycloakFetch(URL_OK, { bytes: true })).toEqual({ status: 404, data: null, available: false })
+    await expect(keycloakFetch('https://elsewhere.example/x.fits', { bytes: true })).rejects.toThrow('Not sending a login token')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})

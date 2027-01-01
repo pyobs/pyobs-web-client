@@ -13,9 +13,10 @@ import { isLocalDomain, localStackPort } from '@/utils/localStack'
 // asked if the login server lists its domain (utils/sharedService.ts).
 
 // `name` and `interval` (seconds) are for webcams, a site can have several. `site` is for a shared service: the SITEID in
-// the FITS headers of this site. `login` is for an `image` service: it wants the login token. `reservations` is for a `portal`
+// the FITS headers of this site. `login` is for an `image` or a `vfs` service: it wants the login token.
+// `root` is for a `vfs` service: the name of the root in the VFS of the modules whose files are at `url`. `reservations` is for a `portal`
 // that has them switched on.
-export type SiteService = { type: string; url: string; api?: string; schema?: string; name?: string; interval?: number; site?: string; login?: true; reservations?: true }
+export type SiteService = { type: string; url: string; api?: string; schema?: string; name?: string; interval?: number; site?: string; login?: true; root?: string; reservations?: true }
 
 const SHARED_TYPES = ['archive', 'pipeline']
 
@@ -23,6 +24,8 @@ export type SiteLocation = { latitude: number; longitude: number; timezone: stri
 
 export type SiteInfo = {
   name?: string
+  // A square image, loaded without a login.
+  logo?: string
   location?: SiteLocation
   xmpp?: { websocket?: string }
   keycloak?: { issuer: string; clientId?: string; audience?: string }
@@ -102,6 +105,12 @@ export function parseSiteInfo(
   const name = text(raw.name)
   if (name) site.name = name
 
+  if (raw.logo !== undefined) {
+    const logo = onDomain(raw.logo, 'https:', host)
+    if (logo) site.logo = logo
+    else warnings.push('Ignored the logo: not an https URL on this domain.')
+  }
+
   if (raw.location !== undefined) {
     const location = parseLocation(raw.location)
     if (location) site.location = location
@@ -138,12 +147,17 @@ export function parseSiteInfo(
     const schema = onDomain(entry.schema, 'https:', host)
     const label = text(entry.name)
     const siteId = shared ? text(entry.site) : undefined
-    const login = type === 'image' && entry.login === true
+    const login = ['image', 'vfs'].includes(type) && entry.login === true
+    const root = type === 'vfs' ? text(entry.root) : undefined
+    if (type === 'vfs' && (!root || root.includes('/'))) {
+      warnings.push('Ignored a service "vfs": needs the name of a root.')
+      continue
+    }
     const reservations = type === 'portal' && entry.reservations === true
     const interval = typeof entry.interval === 'number' && Number.isFinite(entry.interval) && entry.interval > 0 ? entry.interval : undefined
     site.services.push({
       type, url, ...(api ? { api } : {}), ...(schema ? { schema } : {}), ...(label ? { name: label } : {}), ...(interval ? { interval } : {}), ...(siteId ? { site: siteId } : {}),
-      ...(login ? { login } : {}), ...(reservations ? { reservations } : {}),
+      ...(login ? { login } : {}), ...(root ? { root } : {}), ...(reservations ? { reservations } : {}),
     })
   }
 

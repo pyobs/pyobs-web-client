@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyStretch, computeCuts, stretchToRgba, type StretchParams } from '../utils/stretch'
+import { applyStretch, computeCuts, percentileStretch, stretchToRgba, type StretchParams } from '../utils/stretch'
 
 const P = (p: Partial<StretchParams> = {}): StretchParams => ({ stretch: 'linear', cuts: '', ...p })
 
@@ -104,5 +104,24 @@ describe('stretchToRgba', () => {
     const out = new Uint8ClampedArray(2 * 4)
     stretchToRgba(Uint16Array.from([700, 700]), 2, 1, P(), '<u2', out)
     expect(Array.from(out)).toEqual([0, 0, 0, 255, 0, 0, 0, 255])
+  })
+})
+
+describe('percentileStretch', () => {
+  it('shows the structure of an image with a few very bright pixels', () => {
+    // Like a dark of the KL4040 at MONET/N: 63 to 103 counts, and three hot pixels in the last row.
+    const size = 512
+    const pixels = Float64Array.from({ length: size * size }, (_, i) => 63 + ((i * 7919) % 41))
+    const hot = [1, 2, 3].map((n) => size * size - n)
+    hot.forEach((i, n) => (pixels[i] = [1068, 1567, 1300][n]!))
+
+    const grey = percentileStretch({ width: size, height: size, bitpix: 16, bzero: 0, bscale: 1, pixels })
+
+    const sorted = Uint8ClampedArray.from(grey).sort()
+    expect(sorted[Math.floor(sorted.length * 0.05)]).toBeLessThan(30)
+    expect(sorted[Math.floor(sorted.length * 0.5)]).toBeGreaterThan(100)
+    expect(sorted[Math.floor(sorted.length * 0.5)]).toBeLessThan(155)
+    expect(sorted[Math.floor(sorted.length * 0.95)]).toBeGreaterThan(225)
+    expect(hot.map((i) => grey[i])).toEqual([255, 255, 255])
   })
 })

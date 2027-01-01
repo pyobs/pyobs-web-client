@@ -77,6 +77,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   {
     "version": 1,
     "name": "IAG 50cm",
+    "logo": "https://<domain>/logo.png",
     "location": { "latitude": 51.5606, "longitude": 9.9443, "timezone": "Europe/Berlin" },
     "xmpp": {
       "domain": "iag50srv.astro.physik.uni-goettingen.de",
@@ -92,6 +93,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
       { "type": "weather", "url": "https://weather.<domain>/", "api": "https://weather.<domain>/api/" },
       { "type": "webcam", "name": "All sky", "url": "https://<domain>/webcams/allsky", "interval": 60 },
       { "type": "image", "url": "https://<domain>/latest-image/", "login": true },
+      { "type": "vfs", "root": "cache", "url": "https://<domain>/pyobs/filecache/", "login": true },
       { "type": "archive", "url": "https://<archive>/", "api": "https://<archive>/", "site": "<SITEID>" },
       { "type": "pipeline", "url": "https://<pipeline>/", "api": "https://<pipeline>/api/", "site": "<SITEID>" }
     ]
@@ -101,11 +103,15 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   `version` is the file format. The app ignores fields it doesn't know. No secrets, the file is
   public. `keycloak.audience`, `location` and `services[].api`/`schema` are optional. `location`
   (all three fields valid, the time zone an IANA name the browser knows) gives the hub card its local
-  time and day/night; without it the card has no such row. All URLs have to be
+  time and day/night; without it the card has no such row. `logo` is optional too: a square image that also works on a dark background,
+  shown at 40 px on the hub card and in the header of the site's pages, and loaded without a login. Without it the app shows the site's initials. All URLs have to be
   `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored. One exception: an
   `archive` or a `pipeline` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
   server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.
-  `login` (`image` only, default `false`) says that the service wants the login token.
+  `login` (`image` and `vfs`, default `false`) says that the service wants the login token.
+  `vfs` (issue #156) says where the files of a root in the VFS of the modules can be downloaded, e.g. from an `HttpFileCache`: `root` is its name, the
+  rest of the path is added to `url`. There can be several. An endpoint entered by hand for the same root wins. The server has to allow CORS,
+  with the header `Authorization`, and let `OPTIONS` through without a login, since the app loads these files in the web view too. Live video can't use `login`.
   `reservations` (`portal` only, default `false`) says that the telescope can be reserved: the bar gets the entry "Reserved" and the schedule marks
   reserved time. It has to match the portal's `RESERVATIONS_ENABLED`, since a portal with reservations switched off answers with an empty list.
 - **`xmpp.websocket`** replaces the per-domain WebSocket guessing; the user's per-domain overrides
@@ -316,6 +322,10 @@ Merged into `develop` (PR #74), not released (0.18.0 pending). What the first sl
   an entry in More and the sidebar.
 - **Sites:** the domains of the user's profiles, no hard-coded list. A card needs an `admin` or `portal` service
   with an `api` URL on the token list.
+- **One page "Sites" (issue #158):** since then `/hub` is the start screen for everyone who has signed in with Keycloak before, with or without
+  such a site, and needs no login itself. Sites without these services have a plain card that leads to their XMPP login. Sites are added
+  there, and edited on `/edit-site/<domain>`. `/login` only asks for a password or a new login then. Its list of sites stays for the web version
+  and for those who only use XMPP.
 - **Card:** module counts from web-admin (running, stopped, and failed or unknown as the only red), local time and
   day or night from `location` (day above 0°, twilight to -18°, night below), the portal's running or next
   observation within 24 h with the task name, and the age of the data. Tap opens the admin list, "Connect" opens

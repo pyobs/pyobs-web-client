@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { useSiteList } from '@/composables/useSiteList'
 import { formatAge } from '@/features/admin/format'
 import { isRunning } from '@/features/hub/portalApi'
 import { roofStatus, type RoofStatus } from '@/features/hub/roofApi'
@@ -19,7 +20,7 @@ const ROOF_STALE_S = 10 * 60
 // What is said about a site, on its card and on its overview: module health, local time and day or night, observation,
 // weather and roof, each with how old it is.
 export function useSiteStatus(props: { card: SiteCard; site: SiteInfo | undefined; now: number }) {
-  const name = computed(() => props.site?.name ?? props.card.domain)
+  const name = computed(() => useSiteList().findSite(props.card.domain)?.label || props.site?.name || props.card.domain)
   const counts = computed(() => props.card.counts.value)
   const error = computed(() => props.card.error.value)
   const stale = computed(() => props.card.stale.value)

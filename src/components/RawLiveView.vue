@@ -270,7 +270,7 @@ async function start(soft = false) {
       signal: controller.signal,
     })
     if (res.status === 401 || res.status === 403) {
-      throw new Error("The module rejected the VFS endpoint token, check it in Settings matches the module's own.")
+      throw new Error(`The module rejected the VFS endpoint token, check that the one under "Login settings" in the connection menu matches the module's own.`)
     }
     if (!res.ok || !res.body) throw new Error(`The module answered HTTP ${res.status}.`)
 

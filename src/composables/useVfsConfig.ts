@@ -2,6 +2,8 @@ import { ref, computed } from 'vue'
 import { Strophe } from 'strophe.js'
 import { useXmpp } from '@/composables/useXmpp'
 import { useCredentialStore } from '@/composables/useCredentialStore'
+import { useSites } from '@/composables/useSites'
+import { mayReceiveToken } from '@/utils/tokenDestinations'
 
 // A pyobs VFS path is "{root}/{rest...}" — the root name maps, server-side, to a
 // backend (LocalFile/SFTPFile/SMBFile/HttpFile/...). A browser can only ever reach
@@ -17,13 +19,15 @@ export type VfsEndpoint = {
   root: string
   baseUrl: string
   token?: string
+  // From the site file, not entered by hand: wants the token of the pyobs account (useVfsFile.ts).
+  login?: true
 }
 
 // Only root/baseUrl persist here — the token is a secret and lives in
 // useCredentialStore's secure storage instead (see getVfsToken et al. below).
 // Kept as a distinct type so a stray `.token` can never leak back into
 // localStorage from this side.
-type StoredVfsEndpoint = Omit<VfsEndpoint, 'token'>
+type StoredVfsEndpoint = Omit<VfsEndpoint, 'token' | 'login'>
 
 const VFS_CONFIG_KEY = 'pyobs_vfs_config'
 
@@ -59,8 +63,7 @@ export async function clearVfsConfig(bareJid: string): Promise<void> {
 }
 
 function stripToken(endpoint: VfsEndpoint): StoredVfsEndpoint {
-  const { token: _token, ...rest } = endpoint
-  return rest
+  return { root: endpoint.root, baseUrl: endpoint.baseUrl }
 }
 
 // overrideBareJid lets a pre-login screen (the "Connections" list) manage a
@@ -75,6 +78,19 @@ export function useVfsConfig(overrideBareJid?: string) {
   // Never carries a token — see StoredVfsEndpoint above. Consumers that need
   // the actual secret (resolveVfsEndpoint) fetch it separately, async.
   const vfsEndpoints = computed<VfsEndpoint[]>(() => store.value[bareJid.value] ?? [])
+
+  // Those in the site file (`vfs` services), except for roots that are entered by hand. One that wants the login is left out if its domain
+  // may not get it.
+  const siteEndpoints = computed<VfsEndpoint[]>(() => {
+    // Strophe fails on an empty one.
+    const domain = bareJid.value && Strophe.getDomainFromJid(bareJid.value)
+    if (!domain) return []
+    return (useSites().getSite(domain).site?.services ?? []).flatMap(({ type, root, url, login }) =>
+      type === 'vfs' && root && !vfsEndpoints.value.some((e) => e.root === root) && (!login || mayReceiveToken(url))
+        ? [{ root, baseUrl: url, ...(login ? { login } : {}) }]
+        : [],
+    )
+  })
 
   async function addEndpoint(endpoint: VfsEndpoint): Promise<void> {
     if (!bareJid.value) return
@@ -116,7 +132,7 @@ export function useVfsConfig(overrideBareJid?: string) {
   // VirtualFileSystem.split_root) and resolves it against a configured
   // endpoint — the matched endpoint (for its optional bearer token, fetched
   // from secure storage) plus the real fetchable URL, or null if no endpoint
-  // covers that root.
+  // covers that root. One entered by hand wins over the site file.
   async function resolveVfsEndpoint(path: string): Promise<{ endpoint: VfsEndpoint; url: string } | null> {
     const clean = path.startsWith('/') ? path.slice(1) : path
     const slash = clean.indexOf('/')
@@ -124,10 +140,12 @@ export function useVfsConfig(overrideBareJid?: string) {
     const root = clean.slice(0, slash)
     const rest = clean.slice(slash + 1)
     const stored = vfsEndpoints.value.find((e) => e.root === root)
-    if (!stored) return null
-    const token = (await getVfsToken(bareJid.value, root)) ?? undefined
-    const base = stored.baseUrl.endsWith('/') ? stored.baseUrl : `${stored.baseUrl}/`
-    return { endpoint: { ...stored, token }, url: base + rest }
+    const found = stored ?? siteEndpoints.value.find((e) => e.root === root)
+    if (!found) return null
+    const base = found.baseUrl.endsWith('/') ? found.baseUrl : `${found.baseUrl}/`
+    // Only one entered by hand has a token of its own.
+    const token = stored ? ((await getVfsToken(bareJid.value, root)) ?? undefined) : undefined
+    return { endpoint: { ...found, token }, url: base + rest }
   }
 
   async function resolveVfsPath(path: string): Promise<string | null> {
@@ -141,5 +159,5 @@ export function useVfsConfig(overrideBareJid?: string) {
     return (await getVfsToken(bareJid.value, root)) !== null
   }
 
-  return { vfsEndpoints, addEndpoint, updateEndpoint, removeEndpoint, resolveVfsPath, resolveVfsEndpoint, hasToken }
+  return { vfsEndpoints, siteEndpoints, addEndpoint, updateEndpoint, removeEndpoint, resolveVfsPath, resolveVfsEndpoint, hasToken }
 }

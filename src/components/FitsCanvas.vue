@@ -8,6 +8,7 @@
 // later without rework) — this component is just the Vue wrapper.
 import { ref, watch } from 'vue'
 import { maybeGunzip, parseFits, toImageData } from 'pyobs-fits'
+import { percentileStretch } from '@/utils/stretch'
 
 const props = defineProps<{ data: Uint8Array | null }>()
 
@@ -24,7 +25,7 @@ async function render() {
   try {
     const decompressed = await maybeGunzip(bytes)
     const { image } = parseFits(decompressed.buffer as ArrayBuffer)
-    const imageData = toImageData(image)
+    const imageData = toImageData(image, () => percentileStretch(image))
 
     const canvas = canvasRef.value
     if (!canvas) return

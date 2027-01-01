@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BackButton from '@/components/BackButton.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import DiscardChanges from '@/components/DiscardChanges.vue'
 import TargetSection from '@/components/portal/TargetSection.vue'
@@ -30,7 +30,6 @@ import { shortClass } from '@/features/portal/targetForm'
 import { solarOffsetOf } from '@/features/portal/solar'
 import { positionOf } from '@/features/portal/visibility'
 import { useAfterSignIn } from '@/composables/useAfterSignIn'
-import { useBreakpoint } from '@/composables/useBreakpoint'
 import { CODE_MAX, NAME_MAX } from '@/features/portal/taskForm'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
 import { goUp } from '@/utils/navigateBack'
@@ -40,7 +39,6 @@ import { goUp } from '@/utils/navigateBack'
 const route = useRoute()
 const router = useRouter()
 const domain = computed(() => String(route.params.domain))
-const { layout } = useBreakpoint()
 
 const data = usePortalEditorData()
 const { schemas, pickerSchemas, constraintSchemas, meritSchemas, scriptTree, moduleRefs, restrictions, restrictionsAsked, constraintLimits, meritLimits } = data
@@ -182,12 +180,9 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
 </script>
 
 <template>
-  <div class="screen vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
+  <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <div class="d-flex align-items-center gap-2 mb-3">
-        <BackButton v-if="layout !== 'split'" @click="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
-        <h1 class="h6 mb-0 flex-grow-1 text-truncate">New task</h1>
-      </div>
+      <PageHeader class="mb-2" title="New task" detail @back="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
 
       <!-- Above the form, which keeps what was typed when the login ends while saving. -->
       <div v-if="signedOut" ref="signInCard" class="mb-3" data-testid="task-sign-in">

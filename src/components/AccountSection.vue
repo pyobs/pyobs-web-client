@@ -88,7 +88,7 @@ async function confirm(candidate: LoginCandidate): Promise<void> {
       <button v-if="status === 'signedOut' && canSignIn" type="button" class="btn btn-primary btn-sm" @click="signIn">
         Sign in
       </button>
-      <RouterLink v-else-if="status === 'signedOut' && route.name !== 'login'" to="/login" class="btn btn-outline-secondary btn-sm">
+      <RouterLink v-else-if="status === 'signedOut' && route.name !== 'login' && route.name !== 'hub'" to="/login" class="btn btn-outline-secondary btn-sm">
         Sites
       </RouterLink>
       <button

@@ -27,21 +27,19 @@
 import { ref, computed, watch, onUnmounted, type DeepReadonly } from 'vue'
 import { Strophe } from 'strophe.js'
 import { useXmpp, type PyobsModule } from '@/composables/useXmpp'
-import { useVfsConfig } from '@/composables/useVfsConfig'
+import { binningOptions, useCameraSettings, windowFullFrame, type GainDevice } from '@/composables/useCameraSettings'
+import { useVfsFile } from '@/composables/useVfsFile'
 import { allMethodsPermitted, isMethodPermitted, NOT_PERMITTED_TITLE } from '@/utils/acl'
 import {
-  defaultParamValue,
   hasUnsupportedField,
-  paramValueFromString,
   type CommandSchema,
-  type FieldSchema,
 } from '@/pyobs-codec'
 import FitsCanvas from '@/components/FitsCanvas.vue'
 import ParamForm from '@/components/ParamForm.vue'
 
 const props = defineProps<{ jid: string }>()
 const { modules, executeMethod, subscribeState, events } = useXmpp()
-const { resolveVfsEndpoint } = useVfsConfig()
+const { loadVfsFile } = useVfsFile()
 
 const currentModule = computed(() => modules.value.find((m) => m.jid === props.jid))
 
@@ -151,123 +149,19 @@ watch(events, (evs) => {
 })
 
 // ── Phase 3: per-interface settings, staged in one form and applied
-// immediately before each Expose ──────────────────────────────────────────
+// immediately before each Expose, see useCameraSettings.ts ────────────────
 
-const SETTINGS_GROUPS: { key: string; title: string; interfaceName: string; commands: string[] }[] = [
-  { key: 'window', title: 'Window', interfaceName: 'IWindow', commands: ['set_window'] },
-  { key: 'binning', title: 'Binning', interfaceName: 'IBinning', commands: ['set_binning'] },
-  { key: 'imageFormat', title: 'Image format', interfaceName: 'IImageFormat', commands: ['set_image_format'] },
-  { key: 'exposureTime', title: 'Exposure time', interfaceName: 'IExposureTime', commands: ['set_exposure_time'] },
-  { key: 'gain', title: 'Gain', interfaceName: 'IGain', commands: ['set_gain', 'set_offset'] },
-  { key: 'imageType', title: 'Image type', interfaceName: 'IImageType', commands: ['set_image_type'] },
-]
-
-type SettingsGroup = {
-  key: string
-  title: string
-  schemas: CommandSchema[]
-  fields: FieldSchema[]
-  enums: Record<string, string[]>
-  capabilities: Record<string, unknown> | undefined
-}
-
-const settingsGroups = computed<SettingsGroup[]>(() => {
-  const mod = currentModule.value
-  if (!mod) return []
-  return SETTINGS_GROUPS.flatMap((g) => {
-    const iface = mod.interfaces[g.interfaceName]
-    if (!iface) return []
-    const schemas = g.commands.map((c) => iface.commands[c]).filter((s): s is CommandSchema => !!s)
-    if (schemas.length === 0) return []
-    return [
-      {
-        key: g.key,
-        title: g.title,
-        schemas,
-        fields: schemas.flatMap((s) => s.params),
-        enums: iface.enums as Record<string, string[]>,
-        capabilities: mod.capabilities[g.interfaceName] as Record<string, unknown> | undefined,
-      },
-    ]
-  })
-})
-
-// IBinning.capabilities = BinningCapabilities(binnings: list[Binning]) — when
-// a module publishes it, the binning group renders a single dropdown of
-// valid x/y pairs instead of the generic two-number-input fallback (issue #41).
-type Binning = { x: number; y: number }
-function binningOptions(capabilities: Record<string, unknown> | undefined): Binning[] | undefined {
-  const binnings = capabilities?.binnings as Binning[] | undefined
-  return binnings && binnings.length > 0 ? binnings : undefined
-}
-
-const binningSelection = computed({
-  get: () => `${settingsParams.value['x']}x${settingsParams.value['y']}`,
-  set: (val: string) => {
-    const [x, y] = val.split('x')
-    settingsParams.value = { ...settingsParams.value, x: x ?? '1', y: y ?? '1' }
-    resetWindowToFullFrame()
-  },
-})
-
-// IWindow.capabilities = WindowCapabilities(full_frame_x/y/width/height) —
-// the only bound pyobs-core publishes is the unbinned full-frame size, so
-// the binned max is derived here the same way pyobs-gui's camerawidget.py
-// _do_set_full_frame() does: full_frame_size / binning (verified against
-// that reference implementation for issue #43 — pyobs-core exposes no
-// separate binned-max field). Binning changes reset the window to full
-// frame at the new scale rather than trying to rescale an existing crop
-// that may no longer fit — camerawidget.py does the same, wiring
-// comboBinning.currentTextChanged straight to set_full_frame().
-type WindowFullFrame = { x: number; y: number; width: number; height: number }
-function windowFullFrame(capabilities: Record<string, unknown> | undefined): WindowFullFrame | undefined {
-  const caps = capabilities as Partial<Record<'full_frame_x' | 'full_frame_y' | 'full_frame_width' | 'full_frame_height', number>> | undefined
-  const { full_frame_x, full_frame_y, full_frame_width, full_frame_height } = caps ?? {}
-  if (
-    typeof full_frame_x !== 'number' ||
-    typeof full_frame_y !== 'number' ||
-    typeof full_frame_width !== 'number' ||
-    typeof full_frame_height !== 'number'
-  ) {
-    return undefined
-  }
-  return { x: full_frame_x, y: full_frame_y, width: full_frame_width, height: full_frame_height }
-}
-
-const currentBinning = computed(() => {
-  const x = Number(settingsParams.value['x'])
-  const y = Number(settingsParams.value['y'])
-  return { x: x > 0 ? x : 1, y: y > 0 ? y : 1 }
-})
-
-const windowLimits = computed(() => {
-  const group = settingsGroups.value.find((g) => g.key === 'window')
-  const full = windowFullFrame(group?.capabilities)
-  if (!full) return undefined
-  const bin = currentBinning.value
-  const maxWidth = Math.floor(full.width / bin.x)
-  const maxHeight = Math.floor(full.height / bin.y)
-  return {
-    left: { min: 0, max: maxWidth },
-    top: { min: 0, max: maxHeight },
-    width: { min: 0, max: maxWidth },
-    height: { min: 0, max: maxHeight },
-  }
-})
-
-function resetWindowToFullFrame() {
-  const group = settingsGroups.value.find((g) => g.key === 'window')
-  const full = windowFullFrame(group?.capabilities)
-  if (!full) return
-  const bin = currentBinning.value
-  settingsParams.value = {
-    ...settingsParams.value,
-    left: String(full.x),
-    top: String(full.y),
-    width: String(Math.floor(full.width / bin.x)),
-    height: String(Math.floor(full.height / bin.y)),
-  }
-}
+const {
+  groups: settingsGroups,
+  params: settingsParams,
+  gainDevices,
+  binningSelection,
+  windowLimits,
+  setFullFrame,
+  waiting: waitingForSettings,
+  commands: settingsCommands,
+  apply: applySettings,
+} = useCameraSettings(currentModule)
 
 // Above-FitsCanvas groups: set before every Expose. Everything else (window,
 // binning, image format, gain) renders below — touched far less often.
@@ -275,62 +169,34 @@ const TOP_GROUP_KEYS = ['exposureTime', 'imageType']
 const topSettingsGroups = computed(() => settingsGroups.value.filter((g) => TOP_GROUP_KEYS.includes(g.key)))
 const bottomSettingsGroups = computed(() => settingsGroups.value.filter((g) => !TOP_GROUP_KEYS.includes(g.key)))
 
-const settingsParams = ref<Record<string, string>>({})
+// The gain has its own inputs.
+const hasUnsupportedSettingsField = computed(() => settingsGroups.value.some((g) => g.key !== 'gain' && hasUnsupportedField(g.fields)))
 
-// defaultParamValue() already seeds required numbers/enums/bools with a
-// real value (see #42) — needed here because, unlike Shell where a human
-// reviews params before Execute, Expose is meant to work with no
-// Settings-panel visit at all, so every required field must resolve to
-// something the server will accept, not a blank/zero guess. Window and
-// binning go further and use the module's actually-advertised capabilities
-// instead of a generic guess (IWindow's width/height defaulting to '0'
-// crashed grab_data() with a zero-size-array error deep in DummyCamera's
-// image generation) — still not the module's actual *current* value (that
-// would need subscribing to each interface's state, matching pyobs-gui's
-// camerawidget.py _init() — not done here, left for a follow-up if these
-// guessed defaults prove confusing in practice).
-function seedFieldValue(groups: SettingsGroup[], group: SettingsGroup, field: FieldSchema): string {
-  if (group.key === 'window') {
-    const full = windowFullFrame(group.capabilities)
-    if (full) {
-      const binningGroup = groups.find((g) => g.key === 'binning')
-      const bin = binningOptions(binningGroup?.capabilities)?.[0] ?? { x: 1, y: 1 }
-      if (field.name === 'left') return String(full.x)
-      if (field.name === 'top') return String(full.y)
-      if (field.name === 'width') return String(Math.floor(full.width / bin.x))
-      if (field.name === 'height') return String(Math.floor(full.height / bin.y))
-    }
-  }
-  if (group.key === 'binning' && (field.name === 'x' || field.name === 'y')) {
-    const first = binningOptions(group.capabilities)?.[0]
-    return first ? String(first[field.name]) : '1'
-  }
-
-  return defaultParamValue(field.type, group.enums)
-}
-
-watch(
-  settingsGroups,
-  (groups) => {
-    settingsParams.value = Object.fromEntries(groups.flatMap((g) => g.fields.map((f) => [f.name, seedFieldValue(groups, g, f)])))
-  },
-  { immediate: true },
-)
-
-const hasUnsupportedSettingsField = computed(() => settingsGroups.value.some((g) => hasUnsupportedField(g.fields)))
-
-// Expose fires every configured settings-group command plus grab_data as one
-// batch (see expose() below) — gated on the whole batch being permitted, not
-// grab_data alone, so a partial batch never fires and fails partway through
-// on one forbidden call (per acl-aware-shell-forms.md's pyobs-polaris
-// precedent).
-const exposeBatchMethods = computed(() => [
-  ...settingsGroups.value.flatMap((g) => g.schemas.map((s) => s.name)),
-  'grab_data',
-])
+// Expose sends settings plus grab_data as one batch (see expose() below) —
+// gated on the whole batch being permitted, not grab_data alone, so a partial
+// batch never fires and fails partway through on one forbidden call (per
+// acl-aware-shell-forms.md's pyobs-polaris precedent).
+const settingsMethods = computed(() => settingsCommands.value.map((c) => c.schema.name))
 const exposePermitted = computed(() =>
-  allMethodsPermitted(currentModule.value?.permittedMethods, exposeBatchMethods.value),
+  allMethodsPermitted(currentModule.value?.permittedMethods, [...settingsMethods.value, 'grab_data']),
 )
+// The values of the camera, and the one it has if that is not in its list, or none if it doesn't say.
+function gainOptions({ index, values }: GainDevice): string[] {
+  const options = values.map(String)
+  const current = String(settingsParams.value[`gain.${index}`] ?? '')
+  return options.includes(current) ? options : [current, ...options]
+}
+const WAITING_TITLE = 'Reading the settings of the camera…'
+
+// Sends the settings. False if one of them failed, the error is shown then.
+async function sendSettings(mod: DeepReadonly<PyobsModule>): Promise<boolean> {
+  const error = await applySettings(async ({ schema, params }) => {
+    const result = await executeMethod(mod.fullJid, schema.name, params, schema)
+    return result.success ? '' : `${result.errorClass ? `${result.errorClass}: ` : ''}${String(result.value)}`
+  })
+  if (error) errors.value = { ...errors.value, [mod.jid]: error }
+  return !error
+}
 
 const exposing = ref<Record<string, boolean>>({}) // jid -> exposure in flight
 const startingSequence = ref<Record<string, boolean>>({}) // jid -> grab_sequence() RPC call in flight
@@ -338,22 +204,12 @@ const errors = ref<Record<string, string>>({}) // jid -> last error, if any
 const images = ref<Record<string, Uint8Array>>({}) // jid -> last grabbed FITS bytes (single-shot or latest sequence grab)
 
 async function displayImageAt(mod: DeepReadonly<PyobsModule>, path: string): Promise<void> {
-  const resolved = await resolveVfsEndpoint(path)
-  if (!resolved) {
-    errors.value = { ...errors.value, [mod.jid]: `No VFS endpoint configured for "${path}" — add one in Settings.` }
+  const file = await loadVfsFile(path)
+  if (!file.bytes) {
+    errors.value = { ...errors.value, [mod.jid]: file.error }
     return
   }
-
-  const headers: HeadersInit = {}
-  if (resolved.endpoint.token) {
-    headers['Authorization'] = `Bearer ${resolved.endpoint.token}`
-  }
-  const response = await fetch(resolved.url, { headers })
-  if (!response.ok) {
-    errors.value = { ...errors.value, [mod.jid]: `Fetching image failed: HTTP ${response.status}` }
-    return
-  }
-  images.value = { ...images.value, [mod.jid]: new Uint8Array(await response.arrayBuffer()) }
+  images.value = { ...images.value, [mod.jid]: file.bytes }
 }
 
 async function expose(mod: DeepReadonly<PyobsModule>) {
@@ -363,19 +219,7 @@ async function expose(mod: DeepReadonly<PyobsModule>) {
   exposing.value = { ...exposing.value, [mod.jid]: true }
   errors.value = { ...errors.value, [mod.jid]: '' }
   try {
-    for (const group of settingsGroups.value) {
-      for (const cmdSchema of group.schemas) {
-        const params = cmdSchema.params.map((p) => paramValueFromString(settingsParams.value[p.name], p.type))
-        const setResult = await executeMethod(mod.fullJid, cmdSchema.name, params, cmdSchema)
-        if (!setResult.success) {
-          errors.value = {
-            ...errors.value,
-            [mod.jid]: `${group.title}: ${setResult.errorClass ? `${setResult.errorClass}: ` : ''}${String(setResult.value)}`,
-          }
-          return
-        }
-      }
-    }
+    if (!(await sendSettings(mod))) return
 
     const result = await executeMethod(mod.fullJid, 'grab_data', schema.params.map(() => null), schema)
     if (!result.success) {
@@ -400,12 +244,8 @@ async function expose(mod: DeepReadonly<PyobsModule>) {
 // (applying the same staged settings Expose does first) and returns once the
 // RPC round-trip completes; progress and per-grab images arrive separately
 // via dataSequenceStateValue and the NewImageEvent watcher above.
-const sequenceBatchMethods = computed(() => [
-  ...settingsGroups.value.flatMap((g) => g.schemas.map((s) => s.name)),
-  'grab_sequence',
-])
 const sequencePermitted = computed(() =>
-  allMethodsPermitted(currentModule.value?.permittedMethods, sequenceBatchMethods.value),
+  allMethodsPermitted(currentModule.value?.permittedMethods, [...settingsMethods.value, 'grab_sequence']),
 )
 const abortSequencePermitted = computed(() => isMethodPermitted(currentModule.value?.permittedMethods, 'abort_sequence'))
 
@@ -416,19 +256,7 @@ async function grabSequence(mod: DeepReadonly<PyobsModule>) {
   startingSequence.value = { ...startingSequence.value, [mod.jid]: true }
   errors.value = { ...errors.value, [mod.jid]: '' }
   try {
-    for (const group of settingsGroups.value) {
-      for (const cmdSchema of group.schemas) {
-        const params = cmdSchema.params.map((p) => paramValueFromString(settingsParams.value[p.name], p.type))
-        const setResult = await executeMethod(mod.fullJid, cmdSchema.name, params, cmdSchema)
-        if (!setResult.success) {
-          errors.value = {
-            ...errors.value,
-            [mod.jid]: `${group.title}: ${setResult.errorClass ? `${setResult.errorClass}: ` : ''}${String(setResult.value)}`,
-          }
-          return
-        }
-      }
-    }
+    if (!(await sendSettings(mod))) return
 
     const values: Record<string, unknown> = { count: sequenceCount.value, broadcast: true, delay: sequenceDelay.value }
     const params = schema.params.map((p) => values[p.name] ?? null)
@@ -497,8 +325,8 @@ async function abortSequence(mod: DeepReadonly<PyobsModule>) {
       <button
         type="button"
         class="btn btn-primary btn-sm flex-fill"
-        :disabled="!!exposing[currentModule.jid] || hasUnsupportedSettingsField || !exposePermitted || sequenceRunning"
-        :title="exposePermitted ? undefined : NOT_PERMITTED_TITLE"
+        :disabled="!!exposing[currentModule.jid] || waitingForSettings || hasUnsupportedSettingsField || !exposePermitted || sequenceRunning"
+        :title="!exposePermitted ? NOT_PERMITTED_TITLE : waitingForSettings ? WAITING_TITLE : undefined"
         @click="expose(currentModule)"
       >
         <span v-if="exposing[currentModule.jid]" class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -541,8 +369,8 @@ async function abortSequence(mod: DeepReadonly<PyobsModule>) {
         <button
           type="button"
           class="btn btn-primary btn-sm flex-fill"
-          :disabled="!!exposing[currentModule.jid] || !!startingSequence[currentModule.jid] || hasUnsupportedSettingsField || !sequencePermitted || sequenceRunning"
-          :title="sequencePermitted ? undefined : NOT_PERMITTED_TITLE"
+          :disabled="!!exposing[currentModule.jid] || !!startingSequence[currentModule.jid] || waitingForSettings || hasUnsupportedSettingsField || !sequencePermitted || sequenceRunning"
+          :title="!sequencePermitted ? NOT_PERMITTED_TITLE : waitingForSettings ? WAITING_TITLE : undefined"
           data-testid="camera-sequence-grab"
           @click="grabSequence(currentModule)"
         >
@@ -581,19 +409,52 @@ async function abortSequence(mod: DeepReadonly<PyobsModule>) {
             class="btn btn-outline-secondary btn-sm py-0 px-1"
             style="font-size:0.7rem"
             :data-testid="`camera-settings-window-full-frame`"
-            @click="resetWindowToFullFrame"
+            @click="setFullFrame"
           >
             Full frame
           </button>
         </div>
         <select
-          v-if="group.key === 'binning' && binningOptions(group.capabilities)"
+          v-if="group.key === 'binning' && binningOptions(group.capabilities).length"
           v-model="binningSelection"
           class="form-select form-select-sm bg-dark border-secondary text-light"
           :data-testid="`camera-settings-${group.key}`"
         >
           <option v-for="b in binningOptions(group.capabilities)" :key="`${b.x}x${b.y}`" :value="`${b.x}x${b.y}`">{{ b.x }}x{{ b.y }}</option>
         </select>
+        <div v-else-if="group.key === 'gain'" class="gain-grid" data-testid="camera-settings-gain">
+          <template v-for="device in gainDevices" :key="device.index">
+            <label v-if="device.gain">
+              <span class="text-muted">Gain{{ device.label ? ` (${device.label})` : '' }}</span>
+              <select
+                v-if="device.values.length"
+                v-model="settingsParams[`gain.${device.index}`]"
+                class="form-select form-select-sm bg-dark border-secondary text-light"
+                :data-testid="`camera-gain-${device.index}`"
+              >
+                <option v-for="value in gainOptions(device)" :key="value" :value="value">{{ value || '—' }}</option>
+              </select>
+              <input
+                v-else
+                v-model="settingsParams[`gain.${device.index}`]"
+                type="number"
+                step="any"
+                class="form-control form-control-sm bg-dark border-secondary text-light"
+                :data-testid="`camera-gain-${device.index}`"
+              />
+            </label>
+            <label v-if="device.offset">
+              <span class="text-muted">Offset{{ device.label ? ` (${device.label})` : '' }}</span>
+              <input
+                v-model="settingsParams[`offset.${device.index}`]"
+                type="number"
+                step="any"
+                class="form-control form-control-sm bg-dark border-secondary text-light"
+                :data-testid="`camera-offset-${device.index}`"
+              />
+            </label>
+          </template>
+        </div>
         <ParamForm
           v-else
           v-model="settingsParams"
@@ -607,3 +468,13 @@ async function abortSequence(mod: DeepReadonly<PyobsModule>) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.gain-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+}
+</style>

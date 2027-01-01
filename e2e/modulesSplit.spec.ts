@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { SITE, start } from './siteModulesMock'
+import { connect, hint } from './connectionPanel'
 
 // The modules of a site next to the open one, in windows from 992 x 600 px (specs/plans/2026-12-31-tablet-layout.md). Everything is mocked.
 
@@ -48,7 +49,7 @@ test('the list stays next to the module, and back leads to the overview', async 
   // The list has them.
   await expect(backButton(page)).toHaveCount(1)
   await expect(page.getByLabel('Module', { exact: true })).toHaveCount(0)
-  await expect(page.getByTestId('modules-card')).toHaveCount(1)
+  await expect(hint(page)).toHaveCount(1)
   await androidBack(page)
   await at(page, OVERVIEW)
   await androidBack(page)
@@ -113,10 +114,12 @@ for (const way of ['back button', 'rail'] as const) {
 test('the rail from a module: the list without one, and another service', async ({ page }) => {
   await toList(page, LANDSCAPE)
   await line(page, 'camera').click()
+  await at(page, CAMERA)
   await page.getByTestId('site-nav-xmpp').click()
   await at(page, LIST)
   await expect(page.getByTestId('split-hint')).toBeVisible()
   await line(page, 'camera').click()
+  await at(page, CAMERA)
   await page.getByTestId('site-nav-logs').click()
   await at(page, `/logs/${SITE}`)
   await androidBack(page)
@@ -153,11 +156,11 @@ test('the marked module stays in view when a slow host adds rows above it', asyn
   await expect(marked(page)).toBeInViewport({ ratio: 1 })
 })
 
-test('connected: connecting keeps the module, its menu leads back to it, and it fits', async ({ page }) => {
+test('connected: connecting keeps the module, and it fits', async ({ page }) => {
   await toList(page, LANDSCAPE)
   await line(page, 'camera').click()
   await expect(page.getByTestId('module-controls')).toContainText('Not connected')
-  await page.getByTestId('modules-card').getByRole('button', { name: 'Connect', exact: true }).click()
+  await connect(page)
   await expect(page.getByTestId('module-controls').getByRole('button', { name: 'Expose', exact: true })).toBeVisible({ timeout: 15000 })
   await at(page, CAMERA)
   await expect(marked(page)).toContainText('camera')
@@ -176,11 +179,8 @@ test('connected: connecting keeps the module, its menu leads back to it, and it 
     }
   }
 
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByTestId('modules-menu').getByRole('button', { name: 'Shell' }).click()
-  await at(page, '/shell')
-  await backButton(page).click()
-  await at(page, '/process/mn1/telescope')
+  await page.getByTestId('site-nav-shell').click()
+  await at(page, `/shell/${SITE}`)
   await backButton(page).click()
   await at(page, OVERVIEW)
 })

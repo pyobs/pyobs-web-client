@@ -9,7 +9,7 @@ const pathOf = (path: string): string => path.split(/[?#]/)[0] ?? ''
 const previous = (): string | null => (typeof window.history.state?.back === 'string' ? window.history.state.back : null)
 
 // Pages of one site. They are left for the overview (or the page outside the site they were opened from), not for each other.
-const SITE_PAGE = /^\/(site|xmpp|logs|portal|reduction|admin|webcams|reservations|site-weather)\//
+const SITE_PAGE = /^\/(site|xmpp|events|shell|logs|portal|reduction|admin|webcams|reservations|site-weather)\//
 // The sign-in on the way to a page is no page to go back to.
 const SIGN_IN = /^\/(account|auth)(\/|$)/
 

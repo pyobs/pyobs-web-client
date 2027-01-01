@@ -160,11 +160,16 @@ test('the errors of the modules: connects with one tap, stays on the page', asyn
   await expect(page.getByTestId(`notifications-${SITE}`).getByLabel('Failed')).toBeChecked()
   await shot(page, 'modules-before')
 
-  await part.getByRole('button', { name: 'Connect' }).click()
+  // A tap anywhere connects, also on a switch. It doesn't change that one.
+  const box = (await part.getByLabel('A module has an error').boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(part.getByLabel('Errors in the log', { exact: true })).toBeEnabled()
   await expect(part.getByLabel('Errors in the log', { exact: true })).toBeChecked()
   await expect(part.getByLabel('Critical errors in the log')).not.toBeChecked()
+  await expect(part.getByLabel('A module has an error')).not.toBeChecked()
+  expect(chosen[JID]).toEqual(['log_error'])
   await expect(part.getByRole('button')).toHaveCount(0)
+  await expect(part).toContainText('Connected')
   await expect(page).toHaveURL(/\/notifications$/)
   await shot(page, 'modules-after')
 
@@ -177,7 +182,7 @@ test('errors of a site that is switched off without a connection still come, and
   const site = page.getByTestId(`notifications-${SITE}`)
   await page.getByTestId(`notifications-site-${SITE}`).uncheck()
   await expect(site).toContainText('They still come to this app.')
-  await expect(site.getByRole('button', { name: 'Connect' })).toBeVisible()
+  await expect(site.getByRole('button', { name: 'Tap to stop them' })).toBeVisible()
   await expect(site.getByLabel('Critical errors in the log')).toHaveCount(0)
   await shot(page, 'switch-modules')
 })
@@ -192,16 +197,16 @@ test('says if the errors do not come because the phone was not registered again'
 test('a site this app never connected to offers that', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('pyobs_push_preferences', '{}'))
   const { part } = await withModules(page, { password: 'right' })
-  await expect(part).toContainText('Connect once to see and change them.')
+  await expect(part).toContainText('Tap to see and change them')
   await shot(page, 'never-connected')
-  await part.getByRole('button', { name: 'Connect' }).click()
+  await part.getByRole('button', { name: 'Tap to see' }).click()
   await expect(part.getByLabel('Errors in the log', { exact: true })).toBeChecked()
 })
 
 test('says nothing about errors that nobody selected', async ({ page }) => {
   await page.addInitScript((jid) => localStorage.setItem('pyobs_push_modules', JSON.stringify({ [jid]: { token: '', on: true } })), JID)
   const { part } = await withModules(page, { password: 'right', saved: [] })
-  await expect(part).toContainText('Connect to change these.')
+  await expect(part).toContainText('Tap to change')
   await expect(part).not.toContainText("They don't come")
   await page.getByTestId(`notifications-site-${SITE}`).uncheck()
   await expect(page.getByTestId('notifications-modules')).toHaveCount(0)
@@ -209,7 +214,7 @@ test('says nothing about errors that nobody selected', async ({ page }) => {
 
 test('a wrong saved password says so, the right one leads back to the page', async ({ page }) => {
   const { part } = await withModules(page, { password: 'old' })
-  await part.getByRole('button', { name: 'Connect' }).click()
+  await part.getByRole('button', { name: 'Tap to change' }).click()
   await expect(part.getByRole('alert')).toBeVisible()
   await expect(page).toHaveURL(/\/notifications$/)
   await shot(page, 'modules-failed')
@@ -224,7 +229,7 @@ test('a wrong saved password says so, the right one leads back to the page', asy
 
 test('without a saved password it is asked for', async ({ page }) => {
   const { part } = await withModules(page)
-  await part.getByRole('button', { name: 'Connect' }).click()
+  await part.getByRole('button', { name: 'Tap to change' }).click()
   await page.locator('input[type=password]').fill('right')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/notifications$/)
@@ -237,12 +242,41 @@ test('two logins at a site have a choice each', async ({ page }) => {
   const [mine, admin] = [JID, other].map((jid) => part.getByTestId(`module-login-${jid}`))
   const order = () => part.locator('[data-testid^=module-login]').evaluateAll((all) => all.map((e) => e.getAttribute('data-testid')))
   const before = await order()
-  await mine!.getByRole('button', { name: 'Connect' }).click()
+  await mine!.getByRole('button', { name: 'Tap to change' }).click()
   await expect(mine!.getByLabel('A module has an error')).toBeEnabled()
-  await admin!.getByRole('button', { name: 'Disconnect and connect here' }).click()
+  await admin!.getByRole('button', { name: 'disconnects the other login' }).click()
   await admin!.getByLabel('A module has an error').check()
   await expect.poll(() => chosen).toEqual({ [JID]: ['log_error'], [other]: ['module_error', 'log_error'] })
   await expect(mine!.getByLabel('A module has an error')).toBeDisabled()
   expect(await order()).toEqual(before)
   await shot(page, 'modules-two')
+})
+
+test('connecting to another site keeps the sites in place, and marks the connected one', async ({ page }) => {
+  const other = await mockXmpp(page, OLD, { pushnotifier: [PUSH] })
+  other.rpc = (_, method) => (method === 'get_push_preferences' ? '<items><item><string>log_error</string></item></items>' : '')
+  const { part } = await withModules(page, { password: 'right', jids: [JID, `tim@${OLD}`] })
+  // Too small for both sites.
+  await page.setViewportSize({ width: 390, height: 500 })
+  const first = page.getByTestId(`notifications-${SITE}`)
+  const second = page.getByTestId(`notifications-${OLD}`)
+  const order = () => page.locator('fieldset.site').evaluateAll((all) => all.map((e) => e.getAttribute('data-testid')))
+  await part.getByRole('button', { name: 'Tap to change' }).click()
+  await expect(part.getByLabel('Errors in the log', { exact: true })).toBeEnabled()
+  await expect(first.getByTestId('notifications-connected')).toBeVisible()
+  const before = await order()
+
+  const connect = second.getByRole('button', { name: 'disconnects the other site' })
+  await connect.scrollIntoViewIfNeeded()
+  const top = (await second.boundingBox())!.y
+  const height = (await first.boundingBox())!.height
+  await shot(page, 'other-before')
+  await connect.click()
+  await expect(second.getByLabel('Errors in the log', { exact: true })).toBeEnabled()
+  await expect(second.getByTestId('notifications-connected')).toBeVisible()
+  await expect(page.getByTestId('notifications-connected')).toHaveCount(1)
+  await shot(page, 'other-after')
+  expect(await order()).toEqual(before)
+  expect((await first.boundingBox())!.height).toBe(height)
+  expect((await second.boundingBox())!.y).toBe(top)
 })

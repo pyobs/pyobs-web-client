@@ -17,7 +17,7 @@ test('a saved login from before profiles shows up as an XMPP login under its sit
 
   // The site is there too, named by its domain, with the login underneath.
   await expect(page.getByTestId('site-example.org')).toContainText('someone@example.org')
-  await page.getByTitle('Edit XMPP login').click()
+  await page.getByTitle('Login settings').click()
   await expect(page.getByText('Telescope control as someone@example.org')).toBeVisible()
 })
 
@@ -52,7 +52,7 @@ test('a site file fills in services and the site name', async ({ page }) => {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(page.getByText('Site telescope').first()).toBeVisible()
 
-  await page.getByTitle('Edit XMPP login').click()
+  await page.getByTitle('Login settings').click()
   await expect(page.getByText('https://observe.site.example/')).toBeVisible()
   await expect(page.getByText('Address from the site: wss://site.example/ws')).toBeVisible()
 })
@@ -75,7 +75,7 @@ test('a site can be added by domain, without any XMPP login', async ({ page }) =
   await expect(site).toContainText('Site telescope')
   // No login yet: the site offers to add one, and there is nothing to sign in with.
   await expect(site.getByRole('button', { name: 'Add XMPP login' })).toBeVisible()
-  await expect(site.getByTitle('Edit XMPP login')).toHaveCount(0)
+  await expect(site.getByTitle('Login settings')).toHaveCount(0)
 
   // The username is enough there.
   await site.getByRole('button', { name: 'Add XMPP login' }).click()
@@ -96,7 +96,7 @@ test('a site can be added by domain, without any XMPP login', async ({ page }) =
 test('removing a site takes its XMPP login with it', async ({ page }) => {
   await seedRecentLogin(page, 'someone@example.org')
   await page.goto('/')
-  await page.getByTitle('Edit site').click()
+  await page.getByTitle('Site settings').click()
   await page.getByTestId('remove-site').click()
   await page.getByTestId('remove-site').click()
   await expect(page.getByText('No sites yet.')).toBeVisible()

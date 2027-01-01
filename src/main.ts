@@ -1,7 +1,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
-import { syncWeatherWidgets } from './composables/useLinkedApps'
+import { syncWeatherWidgets } from './composables/useWeatherWidgets'
 import { startSiteRefresh } from './composables/useSiteRefresh'
 import { useKeycloak } from './composables/useKeycloak'
 import './assets/main.css'
