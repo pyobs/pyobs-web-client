@@ -13,6 +13,8 @@ export type Observation = {
   priority: number | null
   // Night and number (`20261224-002`), also in the headers of its frames. Null for old ones.
   obsnum: string | null
+  // Why it has failed or was aborted, in a few words. Null if the portal doesn't know it.
+  failureReason: string | null
   // A link to the archive, only when the portal has one and it is a web address.
   archiveUrl: string | null
 }
@@ -67,6 +69,7 @@ export function parseObservation(raw: unknown): Observation | null {
     target: isObject(target) && typeof target.name === 'string' ? target.name : '',
     priority: typeof priority === 'number' && Number.isFinite(priority) ? priority : null,
     obsnum: typeof raw.obsnum === 'string' && raw.obsnum ? raw.obsnum : null,
+    failureReason: typeof raw.failure_reason === 'string' && raw.failure_reason ? raw.failure_reason : null,
     archiveUrl: safeUrl(raw.archive_url),
   }
 }

@@ -124,6 +124,19 @@ test('from an observation in the schedule', async ({ page }) => {
   await expect(page.getByTestId('frame')).toHaveCount(2)
 })
 
+test('why an observation has failed', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const mock = await mockSite(page)
+  mock.observations = [obs(12, 60, { state: 'failed', failure_reason: 'Telescope or another device was set to local mode' })]
+  await page.goto(FRAMES)
+  await expect(page.getByTestId('failure-reason')).toHaveText('Reason: Telescope or another device was set to local mode', { timeout: 15000 })
+  expect(await noOverflow(page)).toBe(true)
+  await shot(page, 'reason')
+  mock.observations = [obs(12, 60)]
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByTestId('failure-reason')).toHaveCount(0)
+})
+
 test('only raw frames, none, and what goes wrong is said', async ({ page }) => {
   await page.setViewportSize({ width: 823, height: 1316 })
   const mock = await mockSite(page)

@@ -23,7 +23,7 @@ notification when one of their observations has finished or failed.
 - [x] **3. Notifications** (portal): devices, settings per user (events), muted projects, push messages only. Only for changes from `in_progress`. On by default:
   completed, failed, aborted. Only for members of the project, not for readers of a public one.
 - [x] **4. Notifications** (this repo): register the device, settings page, a tap opens the observation.
-- [ ] **5. Why an observation failed** (pyobs-core and portal): a short reason, unexpected errors only as "internal error".
+- [x] **5. Why an observation failed** (pyobs-core, portal and this repo): a short reason, unexpected errors only as "internal error".
 
 ## Step 1
 
@@ -55,6 +55,15 @@ notification when one of their observations has finished or failed.
   PushNotifier at a site this device has never been connected to.
 - The page is offered if a portal can send, or a site has a PushNotifier. It needs no Keycloak login for the latter.
 - A portal that could not send is asked again whenever the app comes to the front.
+
+## Step 5
+
+- pyobs-core: the mastermind sends `failure_reason` with the state. Fixed texts per kind of error (`pyobs/robotic/failurereason.py`), never the message of the error,
+  which can have internal details. The full error stays in the log.
+- "Bad weather" if the weather turned bad while the task was running. What the modules report then is misleading, e.g. an aborted exposure. It is a guess from the
+  time: another error right after the weather turned gets it too.
+- Portal: a field of the observation, also the second line of the notification. Removed if the state changes to another one than failed or aborted.
+- The app shows it on the page of the observation. Older observations have none.
 
 ## Checks
 
