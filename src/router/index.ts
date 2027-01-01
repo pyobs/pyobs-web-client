@@ -206,6 +206,13 @@ const router = createRouter({
         meta: behind('xmpp'),
       })),
     },
+    // What the portals of the sites send notifications about (specs/plans/2027-01-01-app-for-observers.md). App only.
+    {
+      path: '/notifications',
+      name: 'notifications',
+      component: () => import('@/views/NotificationsView.vue'),
+      meta: { needs: ['keycloak'], standalone: true, appOnly: true },
+    },
     // The start screen of a signed-in user without XMPP: one card per site. App only.
     {
       path: '/hub',

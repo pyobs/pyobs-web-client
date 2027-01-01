@@ -12,9 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: the first start on a new device asks for the address of the telescope and signs in with the pyobs account. The XMPP login is behind "Expert login (XMPP)".
   Devices with a saved XMPP login, or where someone has signed in before, start as before.
 - App: without admin access, a site shows its roof, and when the telescope is observing for another project or is reserved. Needs a portal with `api/status/`.
+- App: notifications when an observation of one of your projects was completed, has failed or was aborted, and if you like when it starts. Per site and project in
+  Notifications, below the pyobs account. A tap opens the observation. Needs a portal that can send them.
 
 ### Changed
 
+- App: a notification that arrives while the app is open is shown too.
+- App: the page of an observation shows its state also at a site without an archive.
 - App: the pages of a site show only what the account may use. Logs and Modules need admin access or a saved XMPP login for the site, Reduction needs access to
   the pipeline. The site cards no longer say that there is no admin access.
 

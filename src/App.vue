@@ -7,6 +7,7 @@ import SiteNav from '@/components/hub/SiteNav.vue'
 import LoginView from '@/views/LoginView.vue'
 import { useXmpp } from '@/composables/useXmpp'
 import { usePushNotifications } from '@/composables/usePushNotifications'
+import { usePortalNotifications } from '@/features/notifications/usePortalNotifications'
 import { useAppLifecycle } from '@/composables/useAppLifecycle'
 import { useExitGuard } from '@/composables/useExitGuard'
 import { pageOfSite } from '@/router/guard'
@@ -47,6 +48,7 @@ watch([site, () => route.name], ([domain, name]) => {
 // A no-op on the web (see usePushNotifications.ts) — safe to call
 // unconditionally regardless of login state.
 onMounted(() => usePushNotifications().initialize())
+onMounted(() => usePortalNotifications().initialize(router))
 onMounted(() => useAppLifecycle().initialize())
 
 const { showConfirmExit, cancelExit, confirmExit } = useExitGuard()

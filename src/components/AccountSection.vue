@@ -6,6 +6,7 @@ import { useLoginServer, type LoginCandidate } from '@/composables/useLoginServe
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import LoginServerConfirm from '@/components/LoginServerConfirm.vue'
+import { usePortalNotifications } from '@/features/notifications/usePortalNotifications'
 import { loginHost } from '@/utils/loginServer'
 
 // The pyobs account (Keycloak): who is signed in, sign in and out. Separate from the XMPP login,
@@ -18,7 +19,16 @@ const { status, username, error, login, logout, changeLoginServer } = useKeycloa
 const { chosen, listsNothing, candidates, accept } = useLoginServer()
 const { sites } = useSiteList()
 const { ensureSite } = useSites()
+const { available: notifications } = usePortalNotifications()
 const route = useRoute()
+
+// It can take some seconds: the portals are told first that this device gets no more notifications.
+const leaving = ref(false)
+async function signOut(): Promise<void> {
+  leaving.value = true
+  await logout()
+  leaving.value = false
+}
 
 // A site may never have been looked at in this session, so its site file may be missing.
 watch(sites, (list) => list.forEach((s) => void ensureSite(s.domain)), { immediate: true })
@@ -78,11 +88,21 @@ async function confirm(candidate: LoginCandidate): Promise<void> {
         v-else-if="status === 'signedIn'"
         type="button"
         class="btn btn-outline-secondary btn-sm"
-        @click="logout"
+        :disabled="leaving"
+        @click="signOut"
       >
-        Sign out
+        <span v-if="leaving" class="spinner-border spinner-border-sm me-1" role="status"></span>Sign out
       </button>
     </div>
+    <RouterLink
+      v-if="status === 'signedIn' && notifications"
+      to="/notifications"
+      class="d-flex align-items-center gap-2 mt-2 text-light text-decoration-none"
+      style="min-height: 44px; font-size: 0.85rem"
+      data-testid="account-notifications"
+    >
+      <i class="bi bi-bell text-secondary"></i><span class="flex-grow-1">Notifications</span><i class="bi bi-chevron-right text-secondary"></i>
+    </RouterLink>
     <div v-if="chosen" class="d-flex align-items-center gap-2 mt-2 text-muted" style="font-size: 0.75rem">
       <span class="flex-grow-1 text-break" data-testid="login-server">Login server: {{ host }}</span>
       <button
