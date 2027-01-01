@@ -103,7 +103,7 @@ hold Keycloak tokens itself. The plain links stay for everything not covered her
   public. `keycloak.audience`, `location` and `services[].api`/`schema` are optional. `location`
   (all three fields valid, the time zone an IANA name the browser knows) gives the hub card its local
   time and day/night; without it the card has no such row. `logo` is optional too: a square image that also works on a dark background,
-  shown at 40 px on the hub card and in the header of the overview, and loaded without a login. Without it the app shows the site's initials. All URLs have to be
+  shown at 40 px on the hub card and in the header of the site's pages, and loaded without a login. Without it the app shows the site's initials. All URLs have to be
   `https` (`wss` for the WebSocket) and on the site's domain or below it, others are ignored. One exception: an
   `archive` or a `pipeline` can be shared by several sites, so it may be on any `https` address. The app only asks it if the login
   server lists its domain for tokens ("Where tokens may go"). `site` is the site's `SITEID` in the FITS headers.

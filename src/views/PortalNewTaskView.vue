@@ -180,9 +180,9 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
 </script>
 
 <template>
-  <div class="screen vh-100 overflow-auto text-light p-3" style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important">
+  <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-3" title="New task" detail @back="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
+      <PageHeader class="mb-2" title="New task" detail @back="goUp(router, `/portal/${encodeURIComponent(domain)}`)" />
 
       <!-- Above the form, which keeps what was typed when the login ends while saving. -->
       <div v-if="signedOut" ref="signInCard" class="mb-3" data-testid="task-sign-in">

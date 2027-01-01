@@ -24,7 +24,7 @@ function back(): void {
 
 <template>
   <div class="site-detail vh-100 d-flex flex-column text-light">
-    <PageHeader class="px-2 pb-2" :title="title" @back="back" />
+    <PageHeader class="px-2 pb-2" :title="title" :site="domain" @back="back" />
     <main class="flex-grow-1 overflow-auto px-3 pt-2">
       <RouterView />
     </main>

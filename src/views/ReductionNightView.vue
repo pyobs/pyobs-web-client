@@ -108,7 +108,7 @@ const masterText = (m: Master): string => [m.type, m.exposure ? exposureText(m.e
 <template>
   <div ref="screen" class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-2" :title="`${night ? nightText(night.date, true) : 'Reduction'} · ${siteName}`" detail @back="goUp(router, base)">
+      <PageHeader class="mb-2" :title="night ? nightText(night.date, true) : 'Reduction'" detail @back="goUp(router, base)">
         <RefreshButton :disabled="loading" @click="refresh" />
       </PageHeader>
 
@@ -192,12 +192,6 @@ const masterText = (m: Master): string => [m.type, m.exposure ? exposureText(m.e
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }

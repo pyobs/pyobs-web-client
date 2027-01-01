@@ -50,7 +50,7 @@ const shown = computed(() => (only.value && manyHosts.value ? merged.value.filte
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-2" :title="`Modules, ${name}`" @back="back">
+      <PageHeader class="mb-2" title="Modules" @back="back">
         <RefreshButton v-if="hasAdmin" :disabled="refreshing || (admin.loading.value && !admin.error.value)" @click="refresh" />
         <ModulesMenu v-if="here" />
       </PageHeader>
@@ -104,12 +104,6 @@ const shown = computed(() => (only.value && manyHosts.value ? merged.value.filte
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }

@@ -313,6 +313,52 @@ test('a site shows its logo on the hub and its overview, without one or if it fa
   await expect(monet.getByTestId('site-initials')).toHaveText('MS')
 })
 
+for (const width of [360, 412]) {
+  test(`the header stays in place on all pages of a site, ${width} px`, async ({ page }) => {
+    await seed(page)
+    await mockSites(page)
+    const service = (type: string, more = {}) => ({ type, url: `https://${type}.${IAG}/`, api: `https://${type}.${IAG}/api/`, ...more })
+    await page.route(`https://${IAG}/.well-known/pyobs.json`, (route) =>
+      route.fulfill({
+        headers: CORS,
+        json: {
+          version: 1, name: 'IAG50', keycloak: KEYCLOAK, location: { latitude: 51.56, longitude: 9.94, timezone: 'Europe/Berlin' },
+          services: [
+            service('admin'), service('weather'), { ...service('portal', { reservations: true }), api: IAG_PORTAL }, service('archive', { site: 'iag50' }), service('pipeline', { site: 'iag50' }),
+            { type: 'webcam', name: 'Inside', url: `https://${IAG}/webcams/inside` },
+          ],
+        },
+      }),
+    )
+    for (const name of ['archive', 'pipeline']) await page.route(`https://${name}.${IAG}/**`, (route) => route.fulfill({ status: 404, headers: CORS, json: {} }))
+    await page.route(`https://${IAG}/webcams/**`, (route) => route.fulfill({ status: 504, body: 'no' }))
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`/site/${IAG}`)
+
+    const header = page.locator('header')
+    const places = async () => {
+      const at: Record<string, unknown> = {}
+      for (const [name, part] of Object.entries({
+        header, back: header.getByRole('button', { name: 'Back' }), logo: header.getByTestId('site-initials'), connection: header.getByTestId('connection'),
+      })) at[name] = await part.boundingBox()
+      const title = (await header.getByRole('heading').boundingBox())!
+      return { ...at, title: [title.x, title.y, title.height] }
+    }
+    await expect(page.getByTestId('site-nav-webcams')).toBeAttached({ timeout: 15000 })
+    const first = await places()
+    for (const [tab, title] of Object.entries({
+      logs: 'Logs', xmpp: 'Modules', schedule: 'Schedule', tasks: 'Tasks', reservations: 'Reservations', archive: 'Archive', reduction: 'Reduction', weather: 'Weather', webcams: 'Webcams', overview: 'Overview',
+    })) {
+      await page.getByTestId(`site-nav-${tab}`).click()
+      await expect(header.getByRole('heading')).toHaveText(title)
+      await expect(header.getByTestId('header-site')).toHaveText('IAG50')
+      expect(await places(), tab).toEqual(first)
+      expect(await header.getByRole('heading').evaluate((e) => e.scrollWidth <= e.clientWidth), `${tab} is cut off`).toBe(true)
+      await shot(page, `header-${width}-${tab}`)
+    }
+  })
+}
+
 test('changing the login server on the hub says nothing about missing admin screens', async ({ page }) => {
   await seed(page)
   await mockSites(page)

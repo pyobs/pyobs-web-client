@@ -68,7 +68,7 @@ function back(): void {
 
 <template>
   <div class="screen d-flex flex-column text-light">
-    <PageHeader class="mb-2" :title="`Logs · ${siteName}`" @back="back" />
+    <PageHeader class="mb-2" title="Logs" @back="back" />
 
     <p v-if="source.show === 'loading'" class="text-muted small">
       <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…
@@ -116,12 +116,6 @@ function back(): void {
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  overflow: auto;
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }

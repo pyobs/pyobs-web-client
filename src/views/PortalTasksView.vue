@@ -108,15 +108,14 @@ function back(): void {
 <template>
   <div
     ref="root"
-    class="screen vh-100 overflow-auto text-light p-3"
-    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important; padding-bottom: calc(1rem + env(safe-area-inset-bottom) + var(--site-nav, 0px)) !important"
+    class="screen text-light"
     @wheel.passive="onScroll"
     @touchmove.passive="onScroll"
   >
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-3" :title="`Tasks · ${siteName}`" @back="back">
-        <RouterLink :to="`${base}/tasks/new`" :replace="layout === 'split'" class="btn btn-outline-primary btn-sm text-nowrap" style="min-height: 36px" data-testid="portal-new-task">
-          <i class="bi bi-plus-lg me-1"></i>New
+      <PageHeader class="mb-2" title="Tasks" @back="back">
+        <RouterLink :to="`${base}/tasks/new`" :replace="layout === 'split'" class="header-button add" aria-label="New task" title="New task" data-testid="portal-new-task">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </RouterLink>
         <RefreshButton :disabled="loading" @click="load(true)" />
       </PageHeader>
@@ -175,3 +174,10 @@ function back(): void {
     </div>
   </div>
 </template>
+
+<style scoped src="@/components/headerButton.css"></style>
+<style scoped>
+.add {
+  color: #adb5bd;
+}
+</style>

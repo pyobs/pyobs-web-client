@@ -151,12 +151,6 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
 
 <style scoped src="../components/notifications/switches.css"></style>
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-  background-color: #111316;
-}
 .site {
   min-width: 0;
 }

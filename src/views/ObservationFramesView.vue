@@ -160,12 +160,6 @@ function leave(): void {
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }

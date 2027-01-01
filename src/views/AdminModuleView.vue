@@ -23,12 +23,9 @@ const back = `/admin/${encodeURIComponent(domain)}`
 </script>
 
 <template>
-  <div
-    class="vh-100 overflow-auto text-light p-3"
-    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important"
-  >
+  <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-3" :title="name" @back="goUp($router, back)">
+      <PageHeader class="mb-2" :title="name" @back="goUp($router, back)">
         <span class="text-muted small">{{ hostLabel }}</span>
       </PageHeader>
 

@@ -87,7 +87,7 @@ const details = (n: Night): string => [framesText(n), n.started && n.finished ? 
 <template>
   <div ref="root" class="screen text-light" @wheel.passive="onScroll" @touchmove.passive="onScroll">
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-2" :title="`Reduction · ${siteName}`" @back="back">
+      <PageHeader class="mb-2" title="Reduction" @back="back">
         <RefreshButton :disabled="loading" @click="load()" />
       </PageHeader>
 
@@ -141,12 +141,6 @@ const details = (n: Night): string => [framesText(n), n.started && n.finished ? 
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }

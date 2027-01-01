@@ -12,14 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App: an indicator in the header of every page shows whether the app is connected (XMPP). If it is connected to another site than the one whose
   page is open, the header names it. A tap shows the site, the login and the state, with "Open modules", and is the way to connect
   and disconnect, without leaving the page if the password is saved (#154).
-- App: a site can have a logo (`logo` in its site file, a square image). The hub and the overview of the site show it, or the initials of the
+- App: a site can have a logo (`logo` in its site file, a square image). The hub and the pages of the site show it, or the initials of the
   site without one (#153).
 
 ### Changed
 
 - App: on the Notifications page, a tap on the errors of the modules connects to the site, instead of a button.
 - App: connecting and disconnecting have moved from the Modules page to the connection indicator.
-- App: the refresh buttons in the headers look the same on all pages.
+- App: the pages of a site have the same header in the same place: logo, name of the page, and the site below it. The refresh buttons look the
+  same on all of them, also on Webcams.
 
 ### Fixed
 

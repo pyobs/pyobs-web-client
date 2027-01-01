@@ -107,7 +107,7 @@ const problem = computed(() => {
   <div class="screen text-light" :class="{ split }">
     <div class="main d-flex flex-column">
       <div class="px-2 pb-2">
-        <PageHeader class="mb-2" :title="`Schedule · ${siteName}`" @back="leave(router, siteHome(domain))">
+        <PageHeader class="mb-2" title="Schedule" @back="leave(router, siteHome(domain))">
           <RefreshButton :disabled="loading" @click="schedule.reload()" />
         </PageHeader>
         <div v-if="night" class="d-flex align-items-center gap-2">
@@ -177,8 +177,9 @@ const problem = computed(() => {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  padding-bottom: calc(env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
+  overflow: visible;
+  /* Its parts have the margins at the top and the sides. */
+  padding: 0 0 calc(env(safe-area-inset-bottom) + var(--site-nav, 0px));
 }
 .main,
 .side {

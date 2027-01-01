@@ -112,7 +112,7 @@ const summary = computed(() => {
 <template>
   <div ref="screen" class="screen text-light">
     <div class="mx-auto" style="max-width: 800px">
-      <PageHeader class="mb-3" detail @back="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))">
+      <PageHeader class="mb-2" detail @back="goUp(router, modulesPath(domain), logsPath(domain), reservationsPath(domain))">
         <template #title>
           <select v-if="item && !split" class="form-select bg-dark border-secondary text-light target" aria-label="Module" :value="item.key" @change="choose">
             <option v-for="m in choices" :key="m.key" :value="m.key">{{ m.name }}{{ twice(m.name) && m.process ? ` (${m.process.hostLabel})` : '' }}</option>
@@ -176,12 +176,6 @@ const summary = computed(() => {
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }

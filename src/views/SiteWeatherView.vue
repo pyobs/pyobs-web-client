@@ -66,7 +66,7 @@ const goBack = (): void => void leave(router, siteHome(domain))
 <template>
   <div class="screen text-light">
     <div class="wide mx-auto">
-      <PageHeader class="mb-2" :title="`Weather · ${siteName}`" @back="goBack" />
+      <PageHeader class="mb-2" title="Weather" @back="goBack" />
       <p v-if="!api && looked" class="text-muted small" data-testid="weather-none">{{ siteName }} has no weather service.</p>
       <p v-else-if="!current && failed" class="text-warning small" data-testid="weather-failed">No answer from the weather service. Trying again.</p>
       <p v-else-if="!current || !verdict" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
@@ -116,12 +116,6 @@ const goBack = (): void => void leave(router, siteHome(domain))
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .wide {
   max-width: 1400px;
 }

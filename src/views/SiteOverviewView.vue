@@ -5,7 +5,6 @@ import PageHeader from '@/components/PageHeader.vue'
 import RefreshButton from '@/components/RefreshButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
 import LatestImage from '@/components/hub/LatestImage.vue'
-import SiteLogo from '@/components/hub/SiteLogo.vue'
 import { archiveImages } from '@/composables/useArchive'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useKeycloak } from '@/composables/useKeycloak'
@@ -49,7 +48,7 @@ const status = useSiteStatus({
     return now.value
   },
 })
-const { name, counts, error, stale, age, unreadable, failedModules, place, observationLine, weatherLine, roofLines, message } = status
+const { counts, error, stale, age, unreadable, failedModules, place, observationLine, weatherLine, roofLines, message } = status
 
 const looked = ref(false)
 let tick: ReturnType<typeof setInterval> | undefined
@@ -124,10 +123,9 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
 <template>
   <div class="screen text-light">
     <div class="mx-auto content" :class="{ split: layout === 'split' }">
-      <PageHeader class="mb-2" :title="name" @back="leave(router, '/hub')">
-        <template #icon><SiteLogo :domain="domain" :name="name" :logo="site?.logo" /></template>
+      <PageHeader class="mb-2" title="Overview" @back="leave(router, '/hub')">
         <span v-if="place" class="small text-nowrap" :title="place.phase">
-          <i class="bi me-1" :class="place.icon"></i>{{ place.time }} <span class="text-muted">{{ place.phase }}</span>
+          <i class="bi me-1" :class="place.icon"></i>{{ place.time }} <span class="phase text-muted">{{ place.phase }}</span>
         </span>
         <RefreshButton :disabled="card.refreshing.value" @click="refresh" />
       </PageHeader>
@@ -194,17 +192,17 @@ const observations = `/portal/${encodeURIComponent(domain)}/observations`
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .content {
   max-width: 720px;
 }
 .image {
   margin-top: 1rem;
+}
+/* On a narrow phone the icon has to do, or the title would be cut off. */
+@media (max-width: 399px) {
+  .phase {
+    display: none;
+  }
 }
 .split {
   max-width: 1400px;

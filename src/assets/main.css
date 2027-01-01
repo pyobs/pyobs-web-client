@@ -66,3 +66,11 @@ body { overflow: hidden; }
 .status-dot.online  { background: #198754; }
 .status-dot.offline { background: #dc3545; }
 .status-dot.unknown { background: #495057; }
+
+/* A page without the old XMPP layout around it. All have the same margins, so that their headers (PageHeader.vue) are in the same place. */
+.screen {
+  height: 100vh;
+  overflow: auto;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
+  background-color: #111316;
+}

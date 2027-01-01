@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { App } from '@capacitor/app'
 import PageHeader from '@/components/PageHeader.vue'
+import RefreshButton from '@/components/RefreshButton.vue'
 import WebcamImage from '@/components/webcams/WebcamImage.vue'
 import { useSites } from '@/composables/useSites'
 import { CHOICES, loadChoice, saveChoice, webcamsOf } from '@/features/webcams/webcams'
@@ -63,16 +64,14 @@ const goBack = (): void => void leave(router, siteHome(domain))
 <template>
   <div class="screen text-light">
     <div class="wide mx-auto">
-      <PageHeader class="mb-2" :title="`Webcams · ${siteName}`" @back="goBack" />
+      <PageHeader class="mb-2" title="Webcams" @back="goBack">
+        <RefreshButton v-if="webcams.length" :disabled="allLoading" data-testid="webcam-refresh" @click="refresh" />
+      </PageHeader>
       <template v-if="webcams.length">
-        <div class="d-flex align-items-center gap-2 mb-2">
+        <div class="mb-2">
           <select v-model.number="choice" class="form-select form-select-sm target" style="width: auto" aria-label="Refresh interval" data-testid="webcam-interval">
             <option v-for="c in CHOICES" :key="c.seconds" :value="c.seconds">{{ c.label }}</option>
           </select>
-          <span class="flex-grow-1"></span>
-          <button type="button" class="btn btn-outline-primary btn-sm target" :disabled="allLoading" data-testid="webcam-refresh" @click="refresh">
-            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
-          </button>
         </div>
         <div class="cams" :class="{ several: webcams.length > 1 }">
           <WebcamImage
@@ -96,12 +95,6 @@ const goBack = (): void => void leave(router, siteHome(domain))
 </template>
 
 <style scoped>
-.screen {
-  height: 100vh;
-  overflow: auto;
-  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.5rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .wide {
   max-width: 1600px;
 }

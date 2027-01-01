@@ -111,10 +111,10 @@ async function remove(): Promise<TaskResult<unknown>> {
 <template>
   <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-3" :title="`${form === 'new' ? 'New reservation' : form === 'change' ? 'Change reservation' : 'Reservations'} · ${siteName}`" @back="edit ? closeForm() : leave(router, siteHome(domain))">
+      <PageHeader class="mb-2" :title="form === 'new' ? 'New reservation' : form === 'change' ? 'Change reservation' : 'Reservations'" @back="edit ? closeForm() : leave(router, siteHome(domain))">
         <template v-if="!edit">
+          <button v-if="canManage" type="button" class="header-button add" aria-label="New reservation" title="New reservation" @click="openForm('new')"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
           <RefreshButton :disabled="loading" @click="reservations.reload()" />
-          <button v-if="canManage" type="button" class="btn btn-primary icon" aria-label="New reservation" @click="openForm('new')"><i class="bi bi-plus-lg"></i></button>
         </template>
       </PageHeader>
 
@@ -160,20 +160,12 @@ async function remove(): Promise<TaskResult<unknown>> {
   </div>
 </template>
 
+<style scoped src="@/components/headerButton.css"></style>
 <style scoped>
-.screen {
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: calc(0.75rem + env(safe-area-inset-top)) 0.75rem calc(0.75rem + env(safe-area-inset-bottom) + var(--site-nav, 0px));
-  background-color: #111316;
-}
 .target {
   min-height: 44px;
 }
-.icon {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
+.add {
+  color: #adb5bd;
 }
 </style>

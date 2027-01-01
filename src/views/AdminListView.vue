@@ -42,12 +42,9 @@ function open(host: string, module: string): void {
 </script>
 
 <template>
-  <div
-    class="vh-100 overflow-auto text-light p-3"
-    style="background-color: #111316; padding-top: calc(1rem + env(safe-area-inset-top)) !important; padding-bottom: calc(1rem + env(safe-area-inset-bottom) + var(--site-nav, 0px)) !important"
-  >
+  <div class="screen text-light">
     <div class="mx-auto" style="max-width: 720px">
-      <PageHeader class="mb-3" :title="`Admin · ${siteName}`" @back="leave(router, siteHome(domain))">
+      <PageHeader class="mb-2" title="Admin" @back="leave(router, siteHome(domain))">
         <RouterLink
           v-if="hasAdminFeature(domain, 'all_logs') && !hasOverview(domain)"
           :to="logsPath(domain)"
