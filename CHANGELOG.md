@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - App: a notification that arrives while the app is open is shown too.
+- App: the switches for the notifications about errors of the modules moved from Settings to Notifications. Without a connection, the page shows the last
+  choice and connects to the site with one tap.
 - App: the page of an observation shows its state also at a site without an archive.
 - App: the pages of a site show only what the account may use. Logs and Modules need admin access or a saved XMPP login for the site, Reduction needs access to
   the pipeline. The site cards no longer say that there is no admin access.

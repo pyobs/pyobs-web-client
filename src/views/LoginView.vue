@@ -176,7 +176,9 @@ async function handleLogin() {
     // like a normal "back on the home screen" exit.
     // From a site's Modules page or that of one module: back to it. Its modules are there now.
     const site = shellSite()
-    if (site && cameFromBelow(modulesPath(site))) router.back()
+    // From the Notifications page, for a password that wasn't saved.
+    if (route.query.for === 'notifications') void goUp(router, '/notifications')
+    else if (site && cameFromBelow(modulesPath(site))) router.back()
     else if (site) goUp(router, modulesPath(site))
     else router.replace({ name: 'dashboard' })
   } catch {

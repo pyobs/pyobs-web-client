@@ -136,6 +136,16 @@ describe('notifications from the portals', () => {
     expect(sent('push_devices/')).toHaveLength(1)
   })
 
+  it('notices a key that the portal got later', async () => {
+    answer = () => ok(settings({ available: false }))
+    const { available } = await start()
+    answer = (_site, path) => (path === 'notifications/' ? ok(settings()) : gone)
+    listener({ isActive: true })
+    await settle()
+    expect(available.value).toBe(true)
+    expect(sent('push_devices/')).toHaveLength(1)
+  })
+
   it('signing out removes the device', async () => {
     await start()
     await signOut()

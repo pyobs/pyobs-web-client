@@ -6,6 +6,8 @@ import { useLoginServer, type LoginCandidate } from '@/composables/useLoginServe
 import { useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import LoginServerConfirm from '@/components/LoginServerConfirm.vue'
+import { usePushNotifications } from '@/composables/usePushNotifications'
+import { appFeatures } from '@/features/hub/appOnly'
 import { usePortalNotifications } from '@/features/notifications/usePortalNotifications'
 import { loginHost } from '@/utils/loginServer'
 
@@ -19,8 +21,13 @@ const { status, username, error, login, logout, changeLoginServer } = useKeycloa
 const { chosen, listsNothing, candidates, accept } = useLoginServer()
 const { sites } = useSiteList()
 const { ensureSite } = useSites()
-const { available: notifications } = usePortalNotifications()
+const { available } = usePortalNotifications()
+const { moduleSites } = usePushNotifications()
 const route = useRoute()
+// From a portal (needs the login) or from the modules of a site (doesn't). Not on the page itself.
+const notifications = computed(
+  () => appFeatures() && route.name !== 'notifications' && ((status.value === 'signedIn' && available.value) || moduleSites.value.length > 0),
+)
 
 // It can take some seconds: the portals are told first that this device gets no more notifications.
 const leaving = ref(false)
@@ -95,7 +102,7 @@ async function confirm(candidate: LoginCandidate): Promise<void> {
       </button>
     </div>
     <RouterLink
-      v-if="status === 'signedIn' && notifications"
+      v-if="notifications"
       to="/notifications"
       class="d-flex align-items-center gap-2 mt-2 text-light text-decoration-none"
       style="min-height: 44px; font-size: 0.85rem"

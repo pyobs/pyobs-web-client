@@ -86,7 +86,8 @@ async function syncOnce(domains: string[]): Promise<void> {
   await Promise.all([
     ...removals,
     ...domains.map(async (domain) => {
-      if (!states.value[domain]?.settings) await load(domain)
+      // One that can't send may have got its key since.
+      if (!states.value[domain]?.settings?.available) await load(domain)
       const token = usePushNotifications().token.value
       if (token && states.value[domain]?.settings?.available) await register(domain, user, token)
     }),
