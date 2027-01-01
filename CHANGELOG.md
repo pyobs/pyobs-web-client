@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2027-01-01
+
 ### Changed
 
 - App: Notifications lists all sites. Where no notifications about observations can be sent, it says why, and a site with an XMPP login offers to connect for the errors
