@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2027-01-01
+
 ### Added
 
 - App: an indicator in the header of every page shows whether the app is connected (XMPP). If it is connected to another site than the one whose
