@@ -224,6 +224,62 @@ describe('notifications from the portals', () => {
     expect(states.value[SITE]?.settings?.projects.map((p) => p.muted)).toEqual([false, true])
   })
 
+  const switches = () => import('../features/notifications/switches')
+
+  it('a site that is switched off loses the device, and gets it back', async () => {
+    sites.value = [SITE, OTHER]
+    await start()
+    const { setSiteOn } = await switches()
+    setSiteOn(SITE, false)
+    await settle()
+    expect(sent('push_devices/remove/').map((r) => r.site)).toEqual([SITE])
+    expect(Object.keys(registry())).toEqual([OTHER])
+    setSiteOn(SITE, true)
+    await settle()
+    expect(sent('push_devices/').map((r) => r.site)).toEqual([SITE, OTHER, SITE])
+    expect(stale()).toBeNull()
+  })
+
+  it('tries again later if the portal could not be told', async () => {
+    await start()
+    const { setSiteOn } = await switches()
+    answer = () => offline
+    setSiteOn(SITE, false)
+    await settle()
+    expect(Object.keys(registry())).toEqual([SITE])
+    answer = (_site, path) => (path === 'notifications/' ? ok(settings()) : gone)
+    listener({ isActive: true })
+    await settle()
+    expect(registry()).toEqual({})
+  })
+
+  it('registers again after a removal without an answer', async () => {
+    await start()
+    const { setSiteOn } = await switches()
+    answer = () => offline
+    setSiteOn(SITE, false)
+    await settle()
+    answer = (_site, path) => (path === 'notifications/' ? ok(settings()) : gone)
+    setSiteOn(SITE, true)
+    await settle()
+    expect(sent('push_devices/')).toHaveLength(2)
+  })
+
+  it('a phone that is switched off is removed everywhere, also after a restart', async () => {
+    sites.value = [SITE, OTHER]
+    await start()
+    const { setPhoneOn } = await switches()
+    setPhoneOn(false)
+    await settle()
+    expect(sent('push_devices/remove/').map((r) => r.site).sort()).toEqual([SITE, OTHER])
+    expect(registry()).toEqual({})
+    scope.stop()
+    scope = effectScope()
+    requests.length = 0
+    await start()
+    expect(sent('push_devices/')).toHaveLength(0)
+  })
+
   it('a tap opens the observation', async () => {
     await start()
     tapped.value = { data: { type: 'observation', site: SITE, observation: '42', event: 'failed' } }

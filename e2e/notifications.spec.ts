@@ -89,6 +89,24 @@ for (const viewport of [
     await site.getByLabel('Eclipse timing').uncheck()
     await expect.poll(() => portal.changes[1]).toEqual({ muted: ['ecl', 'long'] })
 
+    // The switches of this app: the choices stay, and the portal keeps them.
+    const changes = portal.changes.length
+    await page.getByTestId(`notifications-site-${SITE}`).uncheck()
+    await expect(site.getByLabel('Started')).toHaveCount(0)
+    await shot(page, `switch-site-${viewport.name}`)
+    await page.getByTestId(`notifications-site-${SITE}`).check()
+    await expect(site.getByLabel('Started')).toBeChecked()
+    await page.getByTestId('notifications-all').uncheck()
+    await expect(site.getByLabel('Started')).toBeDisabled()
+    await expect(page.getByTestId(`notifications-site-${SITE}`)).toBeDisabled()
+    await expect(site.getByLabel('Started')).toBeChecked()
+    await shot(page, `switch-all-${viewport.name}`)
+    await page.reload()
+    await expect(page.getByTestId('notifications-all')).not.toBeChecked({ timeout: 15000 })
+    await page.getByTestId('notifications-all').check()
+    await expect(site.getByLabel('Started')).toBeEnabled()
+    expect(portal.changes).toHaveLength(changes)
+
     portal.refuse = true
     await expect(site.getByLabel('Completed')).toBeEnabled()
     await site.getByLabel('Completed').click()
@@ -149,6 +167,32 @@ test('the errors of the modules: connects with one tap, stays on the page', asyn
 
   await part.getByLabel('A module has an error').check()
   await expect.poll(() => chosen[JID]).toEqual(['module_error', 'log_error'])
+})
+
+test('errors of a site that is switched off without a connection still come, and the page says so', async ({ page }) => {
+  await withModules(page, { password: 'right' })
+  const site = page.getByTestId(`notifications-${SITE}`)
+  await page.getByTestId(`notifications-site-${SITE}`).uncheck()
+  await expect(site).toContainText('They still come to this app.')
+  await expect(site.getByRole('button', { name: 'Connect' })).toBeVisible()
+  await expect(site.getByLabel('Critical errors in the log')).toHaveCount(0)
+  await shot(page, 'switch-modules')
+})
+
+test('says if the errors do not come because the phone was not registered again', async ({ page }) => {
+  await page.addInitScript((jid) => localStorage.setItem('pyobs_push_modules', JSON.stringify({ [jid]: { token: 't', on: false } })), JID)
+  const { part } = await withModules(page, { password: 'right' })
+  await expect(part).toContainText("They don't come to this app at the moment.")
+  await shot(page, 'switch-silent')
+})
+
+test('says nothing about errors that nobody selected', async ({ page }) => {
+  await page.addInitScript((jid) => localStorage.setItem('pyobs_push_modules', JSON.stringify({ [jid]: { token: '', on: true } })), JID)
+  const { part } = await withModules(page, { password: 'right', saved: [] })
+  await expect(part).toContainText('Connect to change these.')
+  await expect(part).not.toContainText("They don't come")
+  await page.getByTestId(`notifications-site-${SITE}`).uncheck()
+  await expect(page.getByTestId('notifications-modules')).toHaveCount(0)
 })
 
 test('a wrong saved password says so, the right one leads back to the page', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { ref, shallowRef, computed, watch } from 'vue'
+import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { Strophe } from 'strophe.js'
 import {
@@ -9,6 +10,7 @@ import {
 } from '@capacitor/push-notifications'
 import { domainOf } from '@/composables/useSiteList'
 import { useXmpp } from '@/composables/useXmpp'
+import { phoneOn, siteOn, sitesOff } from '@/features/notifications/switches'
 import type { CommandSchema } from '@/pyobs-codec'
 
 // Native-only (Android/iOS) — push notifications need a real device
@@ -41,11 +43,12 @@ function renewToken(): Promise<void> {
   if (!token.value) return Promise.resolve()
   renewing ??= (async () => {
     try {
+      noteTokenGone()
       await PushNotifications.unregister()
       await new Promise((resolve) => setTimeout(resolve, RENEW_WAIT_MS))
     } finally {
       // The new token comes to the 'registration' listener.
-      await PushNotifications.register()
+      if (phoneOn.value) await PushNotifications.register()
     }
   })()
     .catch(() => {})
@@ -56,6 +59,46 @@ function renewToken(): Promise<void> {
 }
 
 let initialized = false
+// Firebase is set up and the listeners are there. Without a google-services.json any call to the plugin would end the app.
+let ready = false
+let turning: Promise<void> = Promise.resolve()
+
+async function obtainToken(): Promise<void> {
+  let permission = await PushNotifications.checkPermissions()
+  if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') {
+    permission = await PushNotifications.requestPermissions()
+  }
+  if (permission.receive !== 'granted') registrationError.value = `Push permission ${permission.receive}`
+  else if (phoneOn.value) await PushNotifications.register()
+}
+
+// Follows the switch for the whole phone. Off deletes the token: nothing arrives any more, whoever still has it, also from a PushNotifier that
+// can't be told without a connection. Deleting needs the internet and doesn't say whether it worked, so it is repeated; without a token it does
+// nothing.
+function followSwitch(): Promise<void> {
+  if (!ready) return Promise.resolve()
+  if (!phoneOn.value) {
+    noteTokenGone()
+    token.value = null
+    registrationError.value = null
+  }
+  turning = turning
+    .then(async () => {
+      await renewing
+      if (phoneOn.value) {
+        if (!token.value) await obtainToken()
+        return
+      }
+      await PushNotifications.unregister()
+      // On again at once would give the old token, see RENEW_WAIT_MS.
+      await new Promise((resolve) => setTimeout(resolve, RENEW_WAIT_MS))
+    })
+    .catch((e: unknown) => {
+      if (phoneOn.value) registrationError.value = String(e)
+    })
+  return turning
+}
+watch(phoneOn, () => void followSwitch())
 
 // Associates this device's token with a server-side IPushNotifications module
 // (PushNotifier, pyobs-core#902/specs/design/push-notification-module.md),
@@ -68,23 +111,51 @@ let initialized = false
 // to avoid redundant RPCs. A failed attempt is evicted so a later reconnect
 // (the next time `modules` changes) retries it — no dedicated retry loop,
 // matching the "small addition" scope this was designed as.
-const registeredWith = new Set<string>()
+//
+// PushNotifier sends to devices of the platform "android" only, and a device that registers again replaces its entry. So another name stops them
+// for this phone, without changing the choice of the account, which counts for other phones too. There is no call to remove a device.
+const PLATFORM_OFF = 'off'
+// What was sent last, by account and module.
+const registeredWith = new Map<string, string>()
 const { modules: pushModules, executeMethod: pushExecuteMethod, jid: xmppJid } = useXmpp()
+const bareJid = computed(() => (xmppJid.value ? (Strophe.getBareJidFromJid(xmppJid.value) ?? '') : ''))
+
+// How the PushNotifiers know this phone, per account, to say where errors still come from a site that was switched off without a connection.
+const MODULE_DEVICES_KEY = 'pyobs_push_modules'
+type ModuleDevice = { token: string; on: boolean }
+function loadModuleDevices(): Record<string, ModuleDevice> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MODULE_DEVICES_KEY) ?? '{}')
+    return raw && typeof raw === 'object' ? raw : {}
+  } catch {
+    return {}
+  }
+}
+const moduleDevices = ref(loadModuleDevices())
+function noteModuleDevice(account: string, t: string, on: boolean): void {
+  if (!account) return
+  moduleDevices.value = { ...moduleDevices.value, [account]: { token: t, on } }
+  localStorage.setItem(MODULE_DEVICES_KEY, JSON.stringify(moduleDevices.value))
+}
 watch(
-  [pushModules, token],
+  [pushModules, token, xmppJid, sitesOff],
   ([mods, t]) => {
     if (!t) return
     for (const mod of mods) {
       const schema = mod.interfaces['IPushNotifications']?.commands['register_push_device'] as CommandSchema | undefined
       if (!schema) continue
-      const key = `${mod.jid}:${t}`
-      if (registeredWith.has(key)) continue
-      registeredWith.add(key)
-      const platform = Capacitor.getPlatform() === 'ios' ? 'ios' : 'android'
+      const on = siteOn(domainOf(mod.jid))
+      const platform = !on ? PLATFORM_OFF : Capacitor.getPlatform() === 'ios' ? 'ios' : 'android'
+      const account = bareJid.value
+      const key = `${account} ${mod.jid}`
+      const sent = `${t} ${platform}`
+      if (registeredWith.get(key) === sent) continue
+      registeredWith.set(key, sent)
       const values: Record<string, unknown> = { token: t, platform }
       const params = schema.params.map((p) => values[p.name] ?? null)
       void pushExecuteMethod(mod.fullJid, 'register_push_device', params, schema).then((result) => {
-        if (!result.success) registeredWith.delete(key)
+        if (result.success) noteModuleDevice(account, t, on)
+        else if (registeredWith.get(key) === sent) registeredWith.delete(key)
       })
     }
   },
@@ -118,8 +189,6 @@ function loadPrefsStore(): PushPrefsStore {
 }
 
 const prefsStore = ref<PushPrefsStore>(loadPrefsStore())
-
-const bareJid = computed(() => (xmppJid.value ? (Strophe.getBareJidFromJid(xmppJid.value) ?? '') : ''))
 
 // Full set of kinds the connected PushNotifier advertises, or [] when there's no v2 module
 // (a v1 module has register_push_device but no preference commands / enum).
@@ -156,6 +225,18 @@ const moduleSites = computed<string[]>(() => {
   const jids = [...(notificationTypes.value.length > 0 ? [bareJid.value] : []), ...Object.keys(prefsStore.value)]
   return [...new Set(jids.map(domainOf).filter(Boolean))]
 })
+
+// Whether the PushNotifier sends to this phone for an account. Without a note (from before there were any), a known selection means that it was
+// registered. An old token is worth nothing.
+function moduleSends(account: string): boolean {
+  const noted = moduleDevices.value[account]
+  return noted ? noted.on && noted.token !== '' && (!token.value || noted.token === token.value) : account in prefsStore.value
+}
+
+// The token is about to be deleted. Accounts without a note were registered with it, or with one before.
+function noteTokenGone(): void {
+  for (const account of Object.keys(prefsStore.value)) if (!moduleDevices.value[account]) noteModuleDevice(account, '', true)
+}
 
 // Removing a saved XMPP login also forgets the locally cached selection (design question 6). The
 // authoritative value lives on the server, tied to the registered device, and is not touched here.
@@ -244,16 +325,9 @@ export function usePushNotifications() {
     }
 
     try {
-      let permission = await PushNotifications.checkPermissions()
-      if (permission.receive === 'prompt' || permission.receive === 'prompt-with-rationale') {
-        permission = await PushNotifications.requestPermissions()
-      }
-      if (permission.receive !== 'granted') {
-        registrationError.value = `Push permission ${permission.receive}`
-        return
-      }
-
       PushNotifications.addListener('registration', (t: Token) => {
+        // Switched off while it was on its way.
+        if (!phoneOn.value) return void followSwitch()
         token.value = t.value
         registrationError.value = null
       })
@@ -269,11 +343,15 @@ export function usePushNotifications() {
         tapped.value = action.notification
       })
 
-      await PushNotifications.register()
+      ready = true
+      const repeatOff = () => void (phoneOn.value || followSwitch())
+      void App.addListener('appStateChange', ({ isActive }) => void (isActive && repeatOff()))
+      window.addEventListener('online', repeatOff)
+      await followSwitch()
     } catch (e) {
       registrationError.value = String(e)
     }
   }
 
-  return { token, registrationError, lastReceived, tapped, renewToken, initialize, notificationTypes, preferences, setTypeEnabled, moduleSites, savedPreferences: prefsStore }
+  return { token, registrationError, lastReceived, tapped, renewToken, initialize, notificationTypes, preferences, setTypeEnabled, moduleSites, moduleSends, savedPreferences: prefsStore }
 }
