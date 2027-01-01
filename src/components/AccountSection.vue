@@ -39,6 +39,8 @@ function signIn(): void {
     asking.value = true
   }
 }
+// The first start goes on to the sign-in as soon as the site is known.
+defineExpose({ signIn })
 
 async function confirm(candidate: LoginCandidate): Promise<void> {
   busy.value = true

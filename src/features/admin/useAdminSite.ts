@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { useSites } from '@/composables/useSites'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { useSiteList } from '@/composables/useSiteList'
+import { isRefused } from '@/features/hub/siteAccess'
 import { mayReceiveToken } from '@/utils/tokenDestinations'
 import { API_VERSION, fetchAppInfo } from '@/features/admin/api'
 
@@ -82,7 +83,8 @@ export function isAdminAvailable(domain: string): boolean {
 }
 
 // The admin entry points (More, sidebar, site list): shown when the site has admin screens and
-// the user is signed in, or has been before, so that the silent login can bring them back.
+// the user is signed in, or has been before, so that the silent login can bring them back. Not where the
+// site's web-admin has refused the account (only the hub, so the app, finds that out).
 export function useAdminEntry() {
   const { status, hasLoggedInBefore } = useKeycloak()
   const { activeSite } = useSiteList()
@@ -90,7 +92,7 @@ export function useAdminEntry() {
   const domain = computed(() => activeSite.value?.domain ?? '')
   watch(domain, (value) => value && void checkAdmin(value), { immediate: true })
   const visible = (siteDomain: string): boolean =>
-    isAdminAvailable(siteDomain) && (status.value === 'signedIn' || hasLoggedInBefore())
+    isAdminAvailable(siteDomain) && !isRefused(siteDomain, 'admin') && (status.value === 'signedIn' || hasLoggedInBefore())
 
   return {
     activeDomain: computed(() => (domain.value && visible(domain.value) ? domain.value : null)),

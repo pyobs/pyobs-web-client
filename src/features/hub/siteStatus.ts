@@ -70,7 +70,7 @@ export function useSiteStatus(props: { card: SiteCard; site: SiteInfo | undefine
     if (o.current && isRunning(o.current, props.now)) text = `Now: ${label(o.current)} (until ${clock(o.current.end)})`
     else if (o.next) text = `Next: ${label(o.next)} at ${clock(o.next.start)}`
     // Non-superusers only see public projects and their own.
-    else text = o.superuser === false ? 'None visible to you' : 'No observation planned'
+    else text = o.superuser === false ? 'No observation visible to you' : 'No observation planned'
     if (problem) text += ` (no answer, last data ${formatAge((props.now - o.at) / 1000)})`
     return { text, tone: 'muted' }
   })
@@ -122,8 +122,9 @@ export function useSiteStatus(props: { card: SiteCard; site: SiteInfo | undefine
 
   const message = computed(() => {
     switch (error.value?.kind) {
+      // Most users have no admin access: nothing to say, its pages are left out (siteNav.ts).
       case 'forbidden':
-        return `No admin access for your account at ${name.value}.`
+        return ''
       case 'signedOut':
         return 'Sign in to see this site.'
       // The site file names an admin service, so nothing answering is the likelier reason than none.

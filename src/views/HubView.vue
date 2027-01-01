@@ -60,7 +60,7 @@ const needsSignIn = computed(
 
       <!-- Signed out, the list can be empty only because no login server lists the sites yet. -->
       <p v-if="!needsSignIn && list.length === 0" class="text-muted small">
-        None of your sites has admin screens for this app.
+        None of your sites can be shown in this app.
       </p>
       <div class="row g-3">
         <div v-for="entry in list" :key="entry.card.domain" class="col-12 col-lg-6">

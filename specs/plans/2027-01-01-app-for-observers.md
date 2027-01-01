@@ -1,0 +1,42 @@
+# Plan: The app for observers
+
+Status: **in progress**. Step 1 is implemented (2027-01-01), not released. The other steps are agreed as a plan, each one starts on its own go-ahead.
+
+Repos: pyobs-web-client, pyobs-portal, pyobs-core.
+
+## Goal
+
+The app began as an admin tool. Someone with access to the portal and the archive only should be able to use it too: no logs, no modules, no XMPP, and a
+notification when one of their observations has finished or failed.
+
+## Decisions
+
+- Creating and editing tasks stays in the app, for everyone who may do it in the portal.
+- App only (Android). In a browser and on an iPhone there are the services' own pages, and notifications by email.
+- Notifications are per project and can be muted. Failed and aborted are reported at once, even if the task is observed again in the same night.
+- About the telescope, an observer sees a simple status, no modules.
+
+## Steps
+
+- [x] **1. Only what the account may use** (this repo, below).
+- [ ] **2. Simple status of the telescope** (portal): roof, and observing or idle. Someone else's private target is only "another project".
+- [ ] **3. Notifications** (portal): devices, settings per user (events, push, email), muted projects. Only for changes from `in_progress`. On by default:
+  completed, failed, aborted. Only for members of the project, not for readers of a public one.
+- [ ] **4. Notifications** (this repo): register the device, settings page, a tap opens the observation.
+- [ ] **5. Why an observation failed** (pyobs-core and portal): a short reason, unexpected errors only as "internal error".
+
+## Step 1
+
+- **The service decides, not the app.** A 403 from web-admin or the pipeline is a refusal and is remembered per site (`features/hub/siteAccess.ts`). No answer
+  is not a refusal, so an admin keeps the pages while web-admin is down. An account that has not been asked yet sees them until the first answer.
+- Asked again with the refresh button, after a new sign-in and at the next start (the pipeline: with every look at the overview). Cleared by signing out.
+- Logs and Modules: web-admin has not refused, or there is an XMPP login for the site. An XMPP server in the site file alone is not enough any more.
+- Without admin access the site card keeps polling the portal and the weather. Before, it stopped after web-admin's 403.
+- First start (`FirstStartView.vue`): only in the app, without an XMPP login and if nobody has signed in on the device. The address of the telescope comes
+  first because its site file names the login server.
+
+## Checks
+
+- [x] Unit and browser tests, phone and desktop size (`e2e/observer.spec.ts`).
+- [ ] On an Android device: first start, and the way back from the login to the sites.
+- [ ] With a real account without admin access.

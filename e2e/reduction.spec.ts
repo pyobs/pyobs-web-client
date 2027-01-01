@@ -168,7 +168,14 @@ test('what is missing or goes wrong is said', async ({ page }) => {
   await expect(page.getByTestId('service-problem')).toHaveText("The pipeline doesn't have this run.")
   mock.status = 403
   await page.goto(`/site/${SITE}`)
-  await expect(page.getByTestId('overview-reduction')).toHaveText('No access to the reduction for your account.')
+  // Not for this account: the overview says nothing about it, and the bar leaves it out.
+  await expect(page.getByTestId('overview-reduction')).toHaveCount(0)
+  await expect(page.getByTestId('site-nav-reduction')).toHaveCount(0)
+  await expect(page.getByTestId('site-nav-schedule')).toBeAttached()
+  // Access given later: the next look at the overview finds out.
+  mock.status = 200
+  await page.reload()
+  await expect(page.getByTestId('site-nav-reduction')).toBeAttached()
 })
 
 test('without a pipeline, or with one on a domain the login server does not list, nothing is asked', async ({ page }) => {

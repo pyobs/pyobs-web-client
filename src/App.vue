@@ -33,7 +33,7 @@ const siteEntries = useSiteNav(() => {
 })
 const rail = computed(() => wide.value && siteEntries.value.length > 0)
 // Last observations without an archive in the site file belong to the schedule.
-const siteTab = computed(() => siteEntries.value.find((e) => e.tab === section.value)?.tab ?? 'schedule')
+const siteTab = computed(() => siteEntries.value.find((e) => e.tab === section.value)?.tab ?? (section.value === 'archive' ? 'schedule' : (section.value ?? 'overview')))
 watch(status, (now) => {
   if (now === 'error' && site.value && route.meta.needs?.includes('xmpp')) void router.replace(modulesPath(site.value))
 })

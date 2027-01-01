@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- App: the first start on a new device asks for the address of the telescope and signs in with the pyobs account. The XMPP login is behind "Expert login (XMPP)".
+  Devices with a saved XMPP login, or where someone has signed in before, start as before.
+
+### Changed
+
+- App: the pages of a site show only what the account may use. Logs and Modules need admin access or a saved XMPP login for the site, Reduction needs access to
+  the pipeline. The site cards no longer say that there is no admin access.
+
+### Fixed
+
+- App: without admin access, the card and the overview of a site read the observation and the weather only once. Now they are kept up to date.
+
 ## [0.33.0] - 2026-12-31
 
 ### Added

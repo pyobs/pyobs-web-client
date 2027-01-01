@@ -8,11 +8,15 @@ import { fullJid, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useServerConfig } from '@/composables/useServerConfig'
 import { useCredentialStore } from '@/composables/useCredentialStore'
+import { useKeycloak } from '@/composables/useKeycloak'
 import ConnectionsView from '@/views/ConnectionsView.vue'
 import EditConnectionView from '@/views/EditConnectionView.vue'
 import EditSiteView from '@/views/EditSiteView.vue'
+import FirstStartView from '@/views/FirstStartView.vue'
+import BackButton from '@/components/BackButton.vue'
 import LoginNameInput from '@/components/LoginNameInput.vue'
 import PrivacyLink from '@/components/PrivacyLink.vue'
+import { appFeatures } from '@/features/hub/appOnly'
 import { modulesPath, shellSite } from '@/features/hub/siteNav'
 import { cameFromBelow, goUp } from '@/utils/navigateBack'
 
@@ -26,6 +30,13 @@ const { ensureSite, refreshSite } = useSites()
 // gets you to the password step below; "⋯" on a login or a site opens the
 // edit screen instead.
 const screen = ref<'connections' | 'login' | 'edit' | 'edit-site'>('connections')
+// The app on a device without an XMPP login where nobody has signed in yet: the pyobs account first, and this
+// screen as "Expert login". Everyone else, and the web version, starts here.
+const { status: account, hasLoggedInBefore } = useKeycloak()
+const firstStart = appFeatures() && logins.value.length === 0 && !hasLoggedInBefore()
+const expert = ref(false)
+// On a phone the login comes back to this screen. The guard leads on to the sites.
+watch(account, (now) => firstStart && now === 'signedIn' && void router.replace('/'))
 const editingJid = ref('')
 const editingDomain = ref('')
 
@@ -202,12 +213,16 @@ if (wantedSite) screen.value = 'login'
       }"
     >
 
+      <FirstStartView v-if="screen === 'connections' && firstStart && !expert" @expert="expert = true" />
+
+      <template v-else-if="screen === 'connections'">
+      <div v-if="firstStart" class="mb-2"><BackButton @click="expert = false" /></div>
       <ConnectionsView
-        v-if="screen === 'connections'"
         @connect="onConnectFromConnections"
         @edit="openEdit"
         @edit-site="openEditSite"
       />
+      </template>
 
       <EditSiteView
         v-else-if="screen === 'edit-site'"

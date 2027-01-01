@@ -25,6 +25,7 @@ import {
   type WeatherCache,
 } from '@/features/hub/hubCache'
 import { fetchRoofs } from '@/features/hub/roofApi'
+import { forgetAccess, setRefused } from '@/features/hub/siteAccess'
 import { fetchWeather, type WeatherError } from '@/features/hub/weatherApi'
 import {
   fetchCurrentAndNext,
@@ -69,6 +70,8 @@ export function createSiteCard(domain: string) {
   const observation = ref<ObservationCache | null>(cached?.observation ?? null)
   const portalError = ref<PortalError | null>(null)
   let portalDenied = false
+  // web-admin refused this account: not asked again until the refresh button, a new login or the next start.
+  let adminDenied = false
   // The weather part, the same way: what it said last, and why it can't say more now. No login needed.
   const weather = ref<WeatherCache | null>(cached?.weather ?? null)
   const weatherError = ref<WeatherError | null>(null)
@@ -144,7 +147,20 @@ export function createSiteCard(domain: string) {
     }))
   }
 
+  // No admin access is normal for an observer: no failure, and the rest of the card goes on.
+  function denyAdmin(reason: AdminError): void {
+    adminDenied = true
+    setRefused(key, 'admin', true)
+    hosts.value = []
+    roofs.value = []
+    hostsAt = 0
+    failures = 0
+    error.value = reason
+    persist()
+  }
+
   async function loadAdmin(): Promise<void> {
+    if (adminDenied) return
     // A site with only a portal has no module counts to read (an unknown site file is asked below).
     if (useSites().getSite(key).site && !adminListed()) return
     await checkAdmin(key, { force: forceCheck })
@@ -164,6 +180,7 @@ export function createSiteCard(domain: string) {
     }
     if (hosts.value.length === 0) {
       const failed = await readHosts()
+      if (failed?.kind === 'forbidden') return denyAdmin(failed)
       if (failed) {
         error.value = failed
         failures++
@@ -198,14 +215,16 @@ export function createSiteCard(domain: string) {
     if (failed.length > 0 && failed.length === results.length && results.length > 0) {
       // Every host failed alike: the site's problem (signed out, no access), not a host's.
       const first = failed[0]?.result
+      if (first && !first.ok && first.error.kind === 'forbidden') return denyAdmin(first.error)
       error.value = first && !first.ok ? first.error : null
       failures++
     } else {
       error.value = null
       failures = failed.length > 0 ? failures + 1 : 0
+      setRefused(key, 'admin', false)
     }
-    // Signed out or without access: what is in memory is old, and after a sign-out the cache was cleared on purpose.
-    if (error.value?.kind !== 'signedOut' && error.value?.kind !== 'forbidden') persist()
+    // Signed out: what is in memory is old, and the cache was cleared on purpose.
+    if (error.value?.kind !== 'signedOut') persist()
   }
 
   async function partOf(o: PortalObservation | null, api: string): Promise<ObservationPart | null> {
@@ -308,8 +327,8 @@ export function createSiteCard(domain: string) {
   function schedule(): void {
     clearTimeout(timer)
     if (!active || paused) return
-    // Signed out or without access: asking again doesn't change that. Signing in starts it again.
-    if (error.value?.kind === 'signedOut' || error.value?.kind === 'forbidden') return
+    // Signed out: asking again doesn't change that. Signing in starts it again.
+    if (error.value?.kind === 'signedOut') return
     timer = setTimeout(() => void refresh().then(schedule), nextHubDelay(failures))
   }
 
@@ -345,6 +364,7 @@ export function createSiteCard(domain: string) {
     failures = 0
     hostsAt = 0
     portalDenied = false
+    adminDenied = false
   }
 
   // The refresh button.
@@ -352,11 +372,14 @@ export function createSiteCard(domain: string) {
     failures = 0
     forceCheck = true
     portalDenied = false
+    adminDenied = false
     clearTimeout(timer)
     return refresh().then(schedule)
   }
 
   watch(useKeycloak().status, (status) => {
+    // Maybe another account.
+    if (status === 'signedIn') adminDenied = false
     if (status === 'signedIn' && active && (error.value?.kind === 'signedOut' || portalError.value === 'signedOut')) {
       failures = 0
       portalDenied = false
@@ -413,6 +436,7 @@ export function dropSiteCard(domain: string): void {
   cards.get(key)?.forget()
   cards.delete(key)
   removeSiteCache(key)
+  forgetAccess(key)
 }
 
 export function useSiteCard(domain: string): SiteCard {
