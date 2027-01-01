@@ -49,7 +49,12 @@ notification when one of their observations has finished or failed.
 - Signing out removes the device first, for at most 5 s. If a portal can't be told, or the login before ended without signing out, the app gets a new token
   as soon as there is a connection. The portal drops the old one at its next message.
 - The token is shared with the PushNotifier of the XMPP side. After a new token, its notifications arrive again once the app has connected to the site.
-- The settings are in the portal and count for all devices of the account. The page is offered only if one of the sites can send.
+- The settings are in the portal and count for all devices of the account.
+- The same page has the switches of the PushNotifier (errors of the modules), which were in the XMPP part's Settings before. They are kept in the module, so they can
+  only be changed while connected. Until then the page shows what this device read last, and connects without being left (`ModuleNotifications.vue`). It can't know of a
+  PushNotifier at a site this device has never been connected to.
+- The page is offered if a portal can send, or a site has a PushNotifier. It needs no Keycloak login for the latter.
+- A portal that could not send is asked again whenever the app comes to the front.
 
 ## Checks
 

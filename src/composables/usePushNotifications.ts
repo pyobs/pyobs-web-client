@@ -7,6 +7,7 @@ import {
   type PushNotificationSchema,
   type ActionPerformed,
 } from '@capacitor/push-notifications'
+import { domainOf } from '@/composables/useSiteList'
 import { useXmpp } from '@/composables/useXmpp'
 import type { CommandSchema } from '@/pyobs-codec'
 
@@ -150,6 +151,12 @@ const preferences = computed<string[]>(() => {
   return cached ?? notificationTypes.value
 })
 
+// The sites whose modules send notifications, as far as this device knows: the connected one, and those where a selection was read before.
+const moduleSites = computed<string[]>(() => {
+  const jids = [...(notificationTypes.value.length > 0 ? [bareJid.value] : []), ...Object.keys(prefsStore.value)]
+  return [...new Set(jids.map(domainOf).filter(Boolean))]
+})
+
 // Removing a saved XMPP login also forgets the locally cached selection (design question 6). The
 // authoritative value lives on the server, tied to the registered device, and is not touched here.
 export function clearPushPreferences(jid: string): void {
@@ -268,5 +275,5 @@ export function usePushNotifications() {
     }
   }
 
-  return { token, registrationError, lastReceived, tapped, renewToken, initialize, notificationTypes, preferences, setTypeEnabled }
+  return { token, registrationError, lastReceived, tapped, renewToken, initialize, notificationTypes, preferences, setTypeEnabled, moduleSites, savedPreferences: prefsStore }
 }

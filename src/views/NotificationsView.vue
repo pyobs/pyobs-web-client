@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import AccountSection from '@/components/AccountSection.vue'
 import BackButton from '@/components/BackButton.vue'
+import ModuleNotifications from '@/components/notifications/ModuleNotifications.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
 import { usePushNotifications } from '@/composables/usePushNotifications'
@@ -11,13 +13,14 @@ import { EVENTS, type NotificationEvent, type SettingsChange } from '@/features/
 import { usePortalNotifications } from '@/features/notifications/usePortalNotifications'
 import { leave } from '@/utils/navigateBack'
 
-// What the user is told about their observations, per site: the settings are in its portal and count for all devices of the account.
+// What the user is told about, per site, from two senders: its portal about observations (Keycloak login), and its PushNotifier module about
+// errors (XMPP login). Each keeps the settings itself, for all devices of the account, so they can only be changed while it can be reached.
 const router = useRouter()
 const { status } = useKeycloak()
-const { registrationError } = usePushNotifications()
+const { registrationError, moduleSites } = usePushNotifications()
 const { states, reload, save } = usePortalNotifications()
 const { sites } = useHubSites()
-const { getSite } = useSites()
+const { getSite, ensureSite } = useSites()
 
 const LABELS: Record<NotificationEvent, string> = { completed: 'Completed', failed: 'Failed', aborted: 'Aborted', started: 'Started' }
 
@@ -31,14 +34,19 @@ async function load(): Promise<void> {
 }
 watch([status, () => sites.value.join()], () => status.value === 'signedIn' && void load(), { immediate: true })
 
+watch(moduleSites, (list) => list.forEach((domain) => void ensureSite(domain)), { immediate: true })
+
 // Sites whose portal doesn't know notifications, can't send any or refuses this account are left out.
+function portalOf(domain: string) {
+  const state = status.value === 'signedIn' ? states.value[domain] : undefined
+  return !state || state.error?.kind === 'notFound' || state.error?.kind === 'noAccess' || (state.settings && !state.settings.available) ? null : state
+}
 const shown = computed(() =>
-  sites.value.flatMap((domain) => {
-    const state = states.value[domain]
-    if (!state || state.error?.kind === 'notFound' || state.error?.kind === 'noAccess' || (state.settings && !state.settings.available)) return []
-    return [{ domain, name: getSite(domain).site?.name ?? domain, ...state }]
-  }),
+  [...new Set([...sites.value, ...moduleSites.value])]
+    .map((domain) => ({ domain, name: getSite(domain).site?.name ?? domain, portal: portalOf(domain), modules: moduleSites.value.includes(domain) }))
+    .filter((site) => site.portal || site.modules),
 )
+const signedOut = computed(() => status.value === 'signedOut' && sites.value.length > 0)
 
 const phoneProblem = computed(() => {
   if (!registrationError.value) return ''
@@ -68,33 +76,42 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
       </header>
 
       <p v-if="phoneProblem" class="text-warning small" data-testid="notifications-phone">{{ phoneProblem }}</p>
-      <p class="text-muted small">When an observation of one of your projects is:</p>
 
+      <div v-if="signedOut" class="mb-3" data-testid="notifications-sign-in">
+        <p class="text-muted small">Sign in to choose the notifications about your observations.</p>
+        <AccountSection return-to="/notifications" />
+      </div>
       <p v-if="shown.length === 0 && loading" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
-      <p v-else-if="shown.length === 0" class="text-muted small" data-testid="notifications-none">None of your sites sends notifications.</p>
+      <p v-else-if="shown.length === 0 && !signedOut" class="text-muted small" data-testid="notifications-none">None of your sites sends notifications.</p>
 
       <section v-for="site in shown" :key="site.domain" class="pyobs-card mb-3" :data-testid="`notifications-${site.domain}`">
         <h2 class="h6">{{ site.name }}</h2>
-        <ServiceProblem v-if="site.error" :error="site.error" service="portal" missing="" />
-        <fieldset v-if="site.settings" :disabled="site.saving">
-          <label v-for="event in EVENTS" :key="event" class="form-check form-switch row-switch">
-            <span class="flex-grow-1">{{ LABELS[event] }}</span>
-            <input class="form-check-input" type="checkbox" role="switch" :checked="site.settings.events[event]" @change="change(site.domain, { events: { [event]: checked($event) } })" />
-          </label>
-          <h3 class="text-muted small mt-3 mb-1">Projects</h3>
-          <p v-if="site.settings.projects.length === 0" class="text-muted small mb-0">You are not a member of a project here, so there are no notifications.</p>
-          <label v-for="project in site.settings.projects" :key="project.code" class="form-check form-switch row-switch">
-            <span class="flex-grow-1 text-break">{{ project.name }}</span>
-            <input class="form-check-input" type="checkbox" role="switch" :checked="!project.muted" @change="mute(site.domain, project.code, !checked($event))" />
-          </label>
-        </fieldset>
-        <p v-if="notSaved === site.domain" class="text-warning small mt-2 mb-0" data-testid="notifications-not-saved">The change may not have been saved.</p>
+        <template v-if="site.portal">
+          <h3 class="part">Observations of your projects</h3>
+          <ServiceProblem v-if="site.portal.error" :error="site.portal.error" service="portal" missing="" />
+          <fieldset v-if="site.portal.settings" :disabled="site.portal.saving">
+            <label v-for="event in EVENTS" :key="event" class="form-check form-switch row-switch">
+              <span class="flex-grow-1">{{ LABELS[event] }}</span>
+              <input class="form-check-input" type="checkbox" role="switch" :checked="site.portal.settings.events[event]" @change="change(site.domain, { events: { [event]: checked($event) } })" />
+            </label>
+            <h3 class="part mt-3">Projects</h3>
+            <p v-if="site.portal.settings.projects.length === 0" class="text-muted small mb-0">You are not a member of a project here, so there are no notifications.</p>
+            <label v-for="project in site.portal.settings.projects" :key="project.code" class="form-check form-switch row-switch">
+              <span class="flex-grow-1 text-break">{{ project.name }}</span>
+              <input class="form-check-input" type="checkbox" role="switch" :checked="!project.muted" @change="mute(site.domain, project.code, !checked($event))" />
+            </label>
+          </fieldset>
+          <p v-if="notSaved === site.domain" class="text-warning small mt-2 mb-0" data-testid="notifications-not-saved">The change may not have been saved.</p>
+        </template>
+
+        <ModuleNotifications v-if="site.modules" :domain="site.domain" :class="{ 'mt-3': site.portal }" />
       </section>
       <p v-if="shown.length > 0" class="text-muted small">These settings count for all devices of your account.</p>
     </div>
   </div>
 </template>
 
+<style scoped src="../components/notifications/switches.css"></style>
 <style scoped>
 .screen {
   height: 100vh;
@@ -107,18 +124,5 @@ const checked = (event: Event) => (event.target as HTMLInputElement).checked
   width: 44px;
   height: 44px;
   padding: 0;
-}
-.row-switch {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 44px;
-  margin: 0;
-  padding: 0;
-}
-.row-switch .form-check-input {
-  flex: none;
-  float: none;
-  margin: 0;
 }
 </style>

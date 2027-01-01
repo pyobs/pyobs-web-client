@@ -1,7 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CORS, KEYCLOAK, mockKeycloak } from './keycloakMock'
+import { mockXmpp } from './xmppMock'
 
-// The settings of the notifications from two portals: one that can send them, one that is too old. Everything is mocked.
+// The settings of the notifications from two portals, one that can send them, one that is too old, and from the modules of a site.
+// Everything is mocked.
 
 const SITE = 'monet.saao.ac.za'
 const OLD = 'old.monet.uni-goettingen.de'
@@ -34,7 +36,7 @@ async function mock(page: Page) {
     const old = url.hostname.endsWith(OLD)
     if (url.pathname.endsWith('/pyobs.json')) {
       const domain = old ? OLD : SITE
-      return send({ version: 1, name: old ? 'Old site' : 'MONET South', keycloak: KEYCLOAK, services: [{ type: 'portal', url: `https://observe.${domain}/`, api: `https://observe.${domain}/api/` }] })
+      return send({ version: 1, name: old ? 'Old site' : 'MONET South', keycloak: KEYCLOAK, xmpp: { domain, websocket: `wss://${domain}/ws` }, services: [{ type: 'portal', url: `https://observe.${domain}/`, api: `https://observe.${domain}/api/` }] })
     }
     if (url.pathname.endsWith('/notifications/') && !old) {
       if (request.method() === 'GET') return send(portal.settings)
@@ -74,6 +76,7 @@ for (const viewport of [
     const site = page.getByTestId(`notifications-${SITE}`)
     await expect(site.getByRole('heading', { name: 'MONET South' })).toBeVisible()
     await expect(page.getByTestId(`notifications-${OLD}`)).toHaveCount(0)
+    await expect(page.getByTestId('notifications-modules')).toHaveCount(0)
     await expect(site.getByLabel('Started')).not.toBeChecked()
     await expect(site.getByLabel('Failed')).toBeChecked()
     await expect(site.getByLabel(/much too long/)).not.toBeChecked()
@@ -95,3 +98,95 @@ for (const viewport of [
     await expect(page).toHaveURL(/\/hub$/)
   })
 }
+
+const JID = `tim@${SITE}`
+const PUSH =
+  '<interface xmlns="urn:pyobs:interface:IPushNotifications:2" name="IPushNotifications">' +
+  '<types><enum name="PushNotificationType"><value>module_error</value><value>log_error</value><value>log_critical</value></enum></types>' +
+  '<command name="get_push_preferences"/><command name="set_push_preferences"><parameter name="types" type="array&lt;enum(PushNotificationType)&gt;"/></command></interface>'
+
+// A PushNotifier that keeps what each login has chosen. `saved`: what the phone read before.
+async function withModules(page: Page, options: { password?: string; jids?: string[]; saved?: string[] } = {}) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mock(page)
+  const jids = options.jids ?? [JID]
+  const chosen: Record<string, string[]> = Object.fromEntries(jids.map((j) => [j, ['log_error']]))
+  const xmpp = await mockXmpp(page, SITE, { pushnotifier: [PUSH] })
+  xmpp.rpc = (user, method, text) => {
+    if (method === 'set_push_preferences') chosen[user] = ['module_error', 'log_error', 'log_critical'].filter((t) => text.includes(`>${t}<`))
+    return method === 'get_push_preferences' ? `<items>${chosen[user]!.map((t) => `<item><string>${t}</string></item>`).join('')}</items>` : ''
+  }
+  await page.addInitScript(
+    ([logins, saved, password]) => {
+      localStorage.setItem('pyobs_keycloak_used', '1')
+      localStorage.setItem('pyobs_xmpp_logins', JSON.stringify(logins.map((jid) => ({ jid }))))
+      if (!localStorage.getItem('pyobs_push_preferences')) localStorage.setItem('pyobs_push_preferences', JSON.stringify({ [logins[0]!]: saved }))
+      if (password) logins.forEach((jid) => localStorage.setItem(`capacitor-storage_pw:${jid}`, JSON.stringify(password)))
+    },
+    [jids, options.saved ?? ['log_critical'], options.password ?? ''] as const,
+  )
+  await page.goto('/notifications')
+  const part = page.getByTestId(`notifications-${SITE}`).getByTestId('notifications-modules')
+  await expect(part).toBeVisible({ timeout: 15000 })
+  return { part, chosen }
+}
+
+test('the errors of the modules: connects with one tap, stays on the page', async ({ page }) => {
+  const { part, chosen } = await withModules(page, { password: 'right' })
+  // What was read last, until there is a connection.
+  await expect(part.getByLabel('Critical errors in the log')).toBeChecked()
+  await expect(part.getByLabel('Critical errors in the log')).toBeDisabled()
+  await expect(page.getByTestId(`notifications-${SITE}`).getByLabel('Failed')).toBeChecked()
+  await shot(page, 'modules-before')
+
+  await part.getByRole('button', { name: 'Connect' }).click()
+  await expect(part.getByLabel('Errors in the log', { exact: true })).toBeEnabled()
+  await expect(part.getByLabel('Errors in the log', { exact: true })).toBeChecked()
+  await expect(part.getByLabel('Critical errors in the log')).not.toBeChecked()
+  await expect(part.getByRole('button')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/notifications$/)
+  await shot(page, 'modules-after')
+
+  await part.getByLabel('A module has an error').check()
+  await expect.poll(() => chosen[JID]).toEqual(['module_error', 'log_error'])
+})
+
+test('a wrong saved password says so, the right one leads back to the page', async ({ page }) => {
+  const { part } = await withModules(page, { password: 'old' })
+  await part.getByRole('button', { name: 'Connect' }).click()
+  await expect(part.getByRole('alert')).toBeVisible()
+  await expect(page).toHaveURL(/\/notifications$/)
+  await shot(page, 'modules-failed')
+  // The saved one is tried once more on the login screen, which then asks.
+  await part.getByRole('button', { name: 'Enter password' }).click()
+  await expect(page.locator('.alert-danger')).toBeVisible()
+  await page.locator('input[type=password]').fill('right')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/notifications$/)
+  await expect(part.getByLabel('Errors in the log', { exact: true })).toBeEnabled()
+})
+
+test('without a saved password it is asked for', async ({ page }) => {
+  const { part } = await withModules(page)
+  await part.getByRole('button', { name: 'Connect' }).click()
+  await page.locator('input[type=password]').fill('right')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/notifications$/)
+  await expect(part.getByLabel('Errors in the log', { exact: true })).toBeEnabled()
+})
+
+test('two logins at a site have a choice each', async ({ page }) => {
+  const other = `admin@${SITE}`
+  const { part, chosen } = await withModules(page, { password: 'right', jids: [JID, other] })
+  const [mine, admin] = [JID, other].map((jid) => part.getByTestId(`module-login-${jid}`))
+  const order = () => part.locator('[data-testid^=module-login]').evaluateAll((all) => all.map((e) => e.getAttribute('data-testid')))
+  const before = await order()
+  await mine!.getByRole('button', { name: 'Connect' }).click()
+  await expect(mine!.getByLabel('A module has an error')).toBeEnabled()
+  await admin!.getByRole('button', { name: 'Disconnect and connect here' }).click()
+  await admin!.getByLabel('A module has an error').check()
+  await expect.poll(() => chosen).toEqual({ [JID]: ['log_error'], [other]: ['module_error', 'log_error'] })
+  await expect(mine!.getByLabel('A module has an error')).toBeDisabled()
+  expect(await order()).toEqual(before)
+  await shot(page, 'modules-two')
+})

@@ -21,17 +21,21 @@ export type XmppMock = {
   leave: (module: string) => void
   // It comes (back) online.
   enter: (module: string) => void
+  // What a module answers to a method call: the XML of the value, '' for nothing. Nobody answers without it.
+  rpc?: (user: string, method: string, params: string) => string
 }
 
 // Which accounts are connected right now.
 export const online = new Set<string>()
 
+// `modules`: the interfaces of each, by name, or as XML if the commands matter.
 export async function mockXmpp(page: Page, domain: string, modules: Record<string, string[]> = {}): Promise<XmppMock> {
   let refusing = false
   let hanging = false
   let socket: WebSocketRoute | undefined
   let opened = 0
   const open = new Set<WebSocketRoute>()
+  const mock = {} as XmppMock
   await page.routeWebSocket(`wss://${domain}/ws`, (ws) => {
     socket = ws
     opened++
@@ -64,11 +68,17 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
       } else if (text.includes('disco#info') && text.includes('/pyobs')) {
         const id = /id=['"]([^'"]*)/.exec(text)![1]
         const name = /to=['"]([^@'"]*)@/.exec(text)![1]!
-        const interfaces = modules[name]!.map((i) => `<interface xmlns="urn:pyobs:interface:${i}:1"/>`).join('')
+        const interfaces = modules[name]!.map((i) => i.startsWith('<') ? i : `<interface xmlns="urn:pyobs:interface:${i}:1"/>`).join('')
         ws.send(
           `<iq xmlns="jabber:client" type="result" id="${id}" from="${name}@${domain}/pyobs"><query xmlns="http://jabber.org/protocol/disco#info">` +
             `<identity category="client" type="pyobs" name="${name}"/>${interfaces}</query></iq>`,
         )
+      } else if (text.includes('jabber:iq:rpc') && mock.rpc) {
+        const id = /id=['"]([^'"]*)/.exec(text)![1]
+        const to = /to=['"]([^'"]*)/.exec(text)![1]
+        const value = mock.rpc(user, /<methodName>([^<]*)/.exec(text)![1]!, text)
+        const param = value && `<param><value><value xmlns="urn:pyobs:rpc:1">${value}</value></value></param>`
+        ws.send(`<iq xmlns="jabber:client" type="result" id="${id}" from="${to}"><query xmlns="jabber:iq:rpc"><methodResponse><params>${param}</params></methodResponse></query></iq>`)
       } else if (text.startsWith('<close')) {
         online.delete(user)
         ws.send('<close xmlns="urn:ietf:params:xml:ns:xmpp-framing"/>')
@@ -81,7 +91,7 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
       online.delete(user)
     })
   })
-  return {
+  return Object.assign(mock, {
     log: (module, data, uuid = randomUUID()) =>
       socket!.send(
         `<message xmlns="jabber:client" type="headline" from="pubsub.${domain}"><event xmlns="http://jabber.org/protocol/pubsub#event">` +
@@ -97,5 +107,5 @@ export async function mockXmpp(page: Page, domain: string, modules: Record<strin
     accept: () => void (refusing = hanging = false),
     leave: (module) => socket!.send(`<presence xmlns="jabber:client" type="unavailable" from="${module}@${domain}/pyobs"/>`),
     enter: (module) => socket!.send(`<presence xmlns="jabber:client" from="${module}@${domain}/pyobs"/>`),
-  }
+  } satisfies XmppMock)
 }
