@@ -257,6 +257,63 @@ describe('hub site card', () => {
     card.release()
   })
 
+  describe('a login that changes while something is being read', () => {
+    let answerWeather = () => {}
+    beforeEach(() => {
+      useSites().sites.value = { 'a.example': { version: 1, name: 'A', services: [{ type: 'admin', url: 'https://admin.a.example/', api: 'https://admin.a.example/api/' }, { type: 'weather', url: 'https://weather.a.example/', api: 'https://weather.a.example/api/' }] } }
+      vi.stubGlobal('fetch', vi.fn(() => new Promise((r) => (answerWeather = () => r(new Response('{}', { status: 500 }))))))
+    })
+    afterEach(() => {
+      useSites().sites.value = {}
+      vi.unstubAllGlobals()
+    })
+
+    it('sign-in: everything is read again at once, and the answers from before do not count', async () => {
+      status.value = 'signedOut'
+      call.mockImplementation(async () => ({ ok: false, error: { kind: 'signedOut' } }))
+      const card = createSiteCard('a.example')
+      card.acquire()
+      await vi.advanceTimersByTimeAsync(0)
+      const late = answerWeather
+      expect(card.refreshing.value).toBe(true)
+      call.mockImplementation(async (url: string) => site(['h'])(url))
+      status.value = 'signedIn'
+      await vi.advanceTimersByTimeAsync(0)
+      expect(card.error.value).toBeNull()
+      expect(card.counts.value?.running).toBe(1)
+      late()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(card.weatherError.value).toBeNull()
+      expect(card.refreshing.value).toBe(true)
+      answerWeather()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(card.weatherError.value).not.toBeNull()
+      expect(card.refreshing.value).toBe(false)
+      card.release()
+    })
+
+    it('sign-out: what was being read does not come back, on the card or in the cache', async () => {
+      const waiting: (() => void)[] = []
+      call.mockImplementation(async (url: string) => {
+        if (String(url).includes('statuses')) await new Promise<void>((r) => waiting.push(r))
+        return site(['h'])(url)
+      })
+      const card = useSiteCard('a.example')
+      card.acquire()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(waiting).toHaveLength(1)
+      clearHubCache()
+      status.value = 'signedOut'
+      waiting.forEach((answer) => answer())
+      answerWeather()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(card.counts.value).toBeNull()
+      expect(card.hosts.value).toEqual([])
+      expect(loadHubCache()['a.example']).toBeUndefined()
+      resetSiteCards()
+    })
+  })
+
   it('backs off after errors, up to five minutes', async () => {
     call.mockImplementation(async () => ({ ok: false, error: { kind: 'timeout' } }))
     const card = createSiteCard('a.example')

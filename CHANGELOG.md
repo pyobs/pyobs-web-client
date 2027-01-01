@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - App: without admin access, the card and the overview of a site read the observation and the weather only once. Now they are kept up to date.
+- App: after signing in, the sites could go on saying that the login has ended until the refresh button was used. After changing the account, they could show
+  data of the account before.
+- App: the pages of tasks, last observations, frames and reduced nights went on saying that the login has ended after signing in there. Now they are read
+  again by themselves. A task whose login ends while it is saved keeps what was typed.
 
 ## [0.33.0] - 2026-12-31
 

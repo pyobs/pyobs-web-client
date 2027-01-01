@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useChosenInView } from '@/composables/useChosenInView'
 import { useSites } from '@/composables/useSites'
@@ -62,6 +63,8 @@ function setInactive(value: boolean): void {
   void load(true)
 }
 onMounted(() => void load(true))
+const signedOut = (): boolean => error.value !== null && error.value !== 'noPortal' && error.value.kind === 'signedOut'
+useAfterSignIn(signedOut, () => void load(true))
 
 // The task next to the list, and what its page has read or saved.
 const { layout } = useBreakpoint()

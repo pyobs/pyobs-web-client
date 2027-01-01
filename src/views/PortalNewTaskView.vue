@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
@@ -29,6 +29,7 @@ import { validateScript, type Validation } from '@/features/portal/script'
 import { shortClass } from '@/features/portal/targetForm'
 import { solarOffsetOf } from '@/features/portal/solar'
 import { positionOf } from '@/features/portal/visibility'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { CODE_MAX, NAME_MAX } from '@/features/portal/taskForm'
 import { CONSTRAINT_PREFIX, MERIT_PREFIX } from '@/features/portal/typedList'
@@ -57,8 +58,19 @@ const script = ref<Record<string, unknown> | undefined>(undefined)
 // The form before anything was typed, with the project if there is only one. The parts below it say themselves whether they have changes.
 const untouched = ref(JSON.stringify(draft.value))
 const sections = reactive({ target: false, constraints: false, merits: false, script: false })
+// The login has ended, maybe while saving: the form stays, and after signing in it goes on where it was.
+const signedOut = computed(() => error.value !== null && error.value !== 'noPortal' && error.value.kind === 'signedOut')
+const signInCard = ref<HTMLElement | null>(null)
+watch(signedOut, (now) => now && signInCard.value?.scrollIntoView({ block: 'nearest' }), { flush: 'post' })
+useAfterSignIn(
+  () => signedOut.value,
+  () => {
+    if (projects.value.length) error.value = null
+    else void load()
+  },
+)
 const { asking, answer, leaveFreely } = useUnsavedChanges(
-  () => error.value === null && (JSON.stringify(draft.value) !== untouched.value || Object.values(sections).some(Boolean)),
+  () => (error.value === null || signedOut.value) && (JSON.stringify(draft.value) !== untouched.value || Object.values(sections).some(Boolean)),
 )
 
 async function load(): Promise<void> {
@@ -177,16 +189,17 @@ const noScripts = computed(() => !loading.value && !error.value && !scriptTree.v
         <h1 class="h6 mb-0 flex-grow-1 text-truncate">New task</h1>
       </div>
 
-      <div v-if="error === 'noPortal'" class="alert alert-secondary small">This site has no portal for this app.</div>
-      <div v-else-if="error && error.kind === 'signedOut'">
+      <!-- Above the form, which keeps what was typed when the login ends while saving. -->
+      <div v-if="signedOut" ref="signInCard" class="mb-3" data-testid="task-sign-in">
         <p class="text-muted small">Your login has ended. Sign in again to add a task.</p>
         <AccountSection :return-to="route.fullPath" />
       </div>
+      <div v-if="error === 'noPortal'" class="alert alert-secondary small">This site has no portal for this app.</div>
       <div v-else-if="error && error.kind === 'noAccess'" class="alert alert-warning small">Your account has no access to the portal here.</div>
-      <div v-else-if="error" class="alert alert-danger small" data-testid="portal-error">The portal's answer could not be used.</div>
+      <div v-else-if="error && !signedOut" class="alert alert-danger small" data-testid="portal-error">The portal's answer could not be used.</div>
       <p v-else-if="loading" class="text-muted small"><span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading…</p>
 
-      <template v-else>
+      <template v-else-if="!signedOut || projects.length">
         <div v-if="projects.length === 0" class="alert alert-warning small" data-testid="new-no-project">
           You are not a member of any project here, so you cannot add a task.
         </div>

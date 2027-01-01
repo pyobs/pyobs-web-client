@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import AccountSection from '@/components/AccountSection.vue'
@@ -99,10 +99,20 @@ const images = async () => firstOf({ module: await moduleImages(domain), archive
 const image = ref<InstanceType<typeof LatestImage> | null>(null)
 function refresh(): void {
   void card.refresh()
+  readRest()
+}
+function readRest(): void {
   void image.value?.refresh()
   void loadLast()
   void loadReduction()
 }
+// The card does this by itself (useHub.ts). What is here may be from another account.
+watch(login, (now, before) => {
+  if (now !== 'signedIn' || before !== 'signedOut') return
+  last.value = null
+  reduction.value = null
+  readRest()
+})
 
 const needsSignIn = computed(() => login.value === 'signedOut' || error.value?.kind === 'signedOut')
 const paths = computed(() => new Map(siteNavEntries(domain, site.value).map((e) => [e.tab, e.path])))

@@ -29,6 +29,7 @@ vi.mock('oidc-client-ts', () => {
 
 const { ErrorResponse } = await import('oidc-client-ts')
 const { useKeycloak } = await import('../composables/useKeycloak')
+const { loadHubCache, saveSiteCache } = await import('../features/hub/hubCache')
 
 function user(expiresIn: number, token = 'access', refreshToken: string | undefined = 'refresh') {
   return { access_token: token, expires_in: expiresIn, refresh_token: refreshToken, profile: { sub: 'x' } }
@@ -86,5 +87,15 @@ describe('useKeycloak', () => {
     await logout()
     expect(manager.removeUser).toHaveBeenCalled()
     expect(status.value).toBe('signedOut')
+  })
+
+  it('logout leaves nothing of the sites, not even what was read until the tokens were gone', async () => {
+    saveSiteCache('before.example', { hosts: [] })
+    manager.signoutRedirect.mockImplementation(async () => {
+      expect(loadHubCache()).toEqual({})
+      saveSiteCache('late.example', { hosts: [] })
+    })
+    await useKeycloak().logout()
+    expect(loadHubCache()).toEqual({})
   })
 })

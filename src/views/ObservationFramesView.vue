@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BackButton from '@/components/BackButton.vue'
 import FrameRow from '@/components/portal/FrameRow.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
+import { useAfterSignIn } from '@/composables/useAfterSignIn'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useArchive } from '@/composables/useArchive'
 import { portalAdapterOf } from '@/composables/usePortalAdapter'
@@ -95,6 +96,7 @@ async function more(): Promise<void> {
   }
 }
 onMounted(() => void load())
+useAfterSignIn(() => problem.value?.error.kind === 'signedOut', () => void load())
 
 const archiveApi = async () => (await getArchive())?.api ?? null
 const title = computed(() => name.value || obs.value?.task || `Observation ${id}`)
