@@ -7,7 +7,7 @@ import RefreshButton from '@/components/RefreshButton.vue'
 import ModuleNotifications from '@/components/notifications/ModuleNotifications.vue'
 import ServiceProblem from '@/components/portal/ServiceProblem.vue'
 import { useKeycloak } from '@/composables/useKeycloak'
-import { usePushNotifications } from '@/composables/usePushNotifications'
+import { PUSH_NOT_ON_IOS, usePushNotifications } from '@/composables/usePushNotifications'
 import { domainOf, useSiteList } from '@/composables/useSiteList'
 import { useSites } from '@/composables/useSites'
 import { useXmpp } from '@/composables/useXmpp'
@@ -72,6 +72,7 @@ const signedOut = computed(() => status.value === 'signedOut' && sites.value.len
 
 const phoneProblem = computed(() => {
   if (!registrationError.value) return ''
+  if (registrationError.value === PUSH_NOT_ON_IOS) return 'Notifications do not arrive on iPhone and iPad yet. The choices below count for your other devices.'
   if (registrationError.value.startsWith('Push permission')) return "Notifications are off for this app in the phone's settings. Switch them on there and start the app again."
   return 'This phone could not be registered for notifications. Start the app again to try once more.'
 })
