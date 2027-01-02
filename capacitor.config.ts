@@ -14,6 +14,8 @@ const config: CapacitorConfig = {
   loggingBehavior: 'none',
   // Without this, a notification that arrives while the app is open is not shown at all.
   plugins: { PushNotifications: { presentationOptions: ['alert', 'sound'] } },
+  // The app's own background, otherwise the screen is white until the page is there. Android has it in its theme.
+  ios: { backgroundColor: '#111316' },
   ...(localStack ? { android: { allowMixedContent: true } } : {}),
 };
 

@@ -4,6 +4,7 @@ import type { PyobsModule, RpcResult } from '../composables/useXmpp'
 
 const modules = ref<PyobsModule[]>([])
 const jid = ref('')
+const platform = ref('android')
 const executeMethod = vi.fn<(fullJid: string, method: string, params: unknown[], schema: unknown) => Promise<RpcResult>>()
 
 vi.mock('@/composables/useXmpp', () => ({
@@ -11,7 +12,7 @@ vi.mock('@/composables/useXmpp', () => ({
 }))
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => platform.value },
 }))
 
 vi.mock('@capacitor/app', () => ({ App: { addListener: vi.fn() } }))
@@ -436,5 +437,26 @@ describe('usePushNotifications, the switch for the phone', () => {
     token.value = null
     vi.unstubAllGlobals()
     vi.useRealTimers()
+  })
+})
+
+describe('usePushNotifications on iOS', () => {
+  it('asks for no permission, since nothing can arrive there yet', async () => {
+    vi.resetModules()
+    vi.stubGlobal('__PUSH_NOTIFICATIONS_CONFIGURED__', true)
+    platform.value = 'ios'
+    const { PushNotifications } = await import('@capacitor/push-notifications')
+    const native = vi.mocked(PushNotifications)
+    for (const call of [native.checkPermissions, native.requestPermissions, native.register]) call.mockClear()
+    // A fresh copy, the one above is initialized already.
+    const fresh = await import('../composables/usePushNotifications')
+    const { initialize, registrationError } = fresh.usePushNotifications()
+    await initialize()
+    expect(native.checkPermissions).not.toHaveBeenCalled()
+    expect(native.requestPermissions).not.toHaveBeenCalled()
+    expect(native.register).not.toHaveBeenCalled()
+    expect(registrationError.value).toBe(fresh.PUSH_NOT_ON_IOS)
+    platform.value = 'android'
+    vi.unstubAllGlobals()
   })
 })
