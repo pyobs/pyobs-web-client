@@ -125,4 +125,4 @@ Implementation plans, checklist-style.
 - [2027-01-01-app-for-observers.md](2027-01-01-app-for-observers.md): the app for someone with portal and archive access only, and notifications about their
   observations. **in progress**, step 1 (only what the account may use, first start) implemented
 - [2027-01-02-ios-app.md](2027-01-02-ios-app.md): the app for iPhone and iPad, built on GitHub's macOS runners, TestFlight, push.
-  **in progress**, step 1 (project and simulator build) done
+  **in progress**, step 1 (project and simulator build) done, step 2 (TestFlight) prepared
