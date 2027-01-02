@@ -181,8 +181,10 @@ GitHub's side, in the repository settings:
 Keycloak's side: add `capacitor://localhost` to the *Web origins* of the client `pyobs-app`, next to `https://localhost`. Without it the login
 on iOS fails after entering the password.
 
-After the first upload, App Store Connect asks whether the app uses encryption. Once that is answered, the answer can go into
-`Info.plist` as `ITSAppUsesNonExemptEncryption`, so that it isn't asked for every build. Then add yourself to a group for internal testing.
+`ITSAppUsesNonExemptEncryption` in `Info.plist` answers App Store Connect's question about encryption for every build. It is `false`,
+because the app only uses HTTPS/WSS and the crypto of iOS. Check it again if the app ever gets encryption of its own.
+
+To install the builds, add yourself to a group for internal testing in App Store Connect.
 
 A tag runs the workflow as it was at that tag, so a fix of the workflow needs a new version.
 

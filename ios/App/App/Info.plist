@@ -34,6 +34,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Only HTTPS/WSS and the crypto of iOS, no encryption of our own. Answers App Store Connect's question for every build -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
