@@ -214,7 +214,8 @@ makes hitting the ambiguous case more frequent, it doesn't change the correct ha
    not started at all.
 4. ✅ Saved-connections screen (offline CRUD) — done, shape described above; `pyobs-polaris`'s
    model was never checked (see that section).
-5. iOS build + TestFlight distribution — not started, blocked on Mac access.
+5. iOS build + TestFlight distribution — in progress, on GitHub's macOS runners instead of a Mac, see
+   `specs/plans/2027-01-02-ios-app.md`.
 6. Revisit native-widget feel only after real use of the above — not decided either way yet;
    real use since has included a first-hand dev-workflow comparison with RN (liked its live-reload
    loop) without deciding to switch — see `specs/plans/2026-09-06-mobile-first-redesign.md`'s history for

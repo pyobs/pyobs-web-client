@@ -1,0 +1,121 @@
+name: iOS build
+
+# Builds the iOS app for the simulator, unsigned, on a macOS runner (there is no Mac here), starts it on an iPhone and an iPad
+# simulator and keeps screenshots and the app's log as the artifact "simulator". It shows whether the native plugins build and
+# the app starts. It needs no secrets and uploads nothing to Apple. Plan: specs/plans/2027-01-02-ios-app.md.
+#
+# pull_request is fine here because there are no secrets. Never add it to a workflow that signs: the repository is public.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - ios/**
+      - package.json
+      - package-lock.json
+      - capacitor.config.ts
+      - .github/workflows/ios-build.yml
+  pull_request:
+    paths:
+      - ios/**
+      - package.json
+      - package-lock.json
+      - capacitor.config.ts
+      - .github/workflows/ios-build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: org.pyobs.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the web app and sync it into ios/
+        run: |
+          npm run build-only
+          npx cap sync ios
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            MARKETING_VERSION="$(node -p "require('./package.json').version")" \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 80
+
+      # The Keycloak login returns to <bundle ID>:/callback.
+      - name: Redirect scheme is registered
+        run: |
+          plist="$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/App.app/Info.plist"
+          scheme=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$plist")
+          [ "$scheme" = "$BUNDLE_ID" ] || { echo "::error::redirect scheme is '$scheme', expected $BUNDLE_ID"; exit 1; }
+
+      # Without a login the app shows its first screen. That is enough for the launch image, the layout and the safe areas.
+      - name: Start the app on an iPhone and an iPad simulator
+        run: |
+          shots="$RUNNER_TEMP/shots"
+          mkdir -p "$shots"
+          for family in iPhone iPad; do
+            # The newest iOS runtime and the first device of the family that it supports.
+            read -r runtime type < <(xcrun simctl list runtimes -j | FAMILY=$family python3 -c "
+          import json, os, sys
+          runtime = [r for r in json.load(sys.stdin)['runtimes'] if r['platform'] == 'iOS' and r['isAvailable']][-1]
+          device = [d for d in runtime['supportedDeviceTypes'] if d['productFamily'] == os.environ['FAMILY']][0]
+          print(runtime['identifier'], device['identifier'])")
+            echo "$family: $runtime, $type"
+            udid=$(xcrun simctl create "pyobs-$family" "$type" "$runtime")
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl install "$udid" "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/App.app"
+            xcrun simctl launch "$udid" "$BUNDLE_ID"
+            sleep 2
+            xcrun simctl io "$udid" screenshot "$shots/$family-1-launch.png"
+            sleep 15
+            xcrun simctl io "$udid" screenshot "$shots/$family-2-app.png"
+            xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process == "App"' > "$shots/$family.log" || true
+            # The process must still run, or the app crashed after the launch.
+            xcrun simctl spawn "$udid" launchctl list | grep "UIKitApplication:$BUNDLE_ID" \
+              || { echo "::error::the app is not running on the $family"; exit 1; }
+            xcrun simctl shutdown "$udid"
+          done
+
+      - name: Simulator screenshots and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - name: Build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore

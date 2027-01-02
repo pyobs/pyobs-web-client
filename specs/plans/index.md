@@ -57,7 +57,7 @@ Implementation plans, checklist-style.
   redesign, breakpoint-adaptive (compact nav vs. existing sidebar). **in progress** — Phase 1 done;
   Phase 2 now fully done (`SettingsView` migrated 2026-09-13, real-device verified); Phase 3 done
   (both scoped-out sub-plans, safe-area-insets and keyboard-avoidance, implemented and real-device
-  verified); Phase 4 not started (blocked on Mac access)
+  verified); Phase 4 (iOS) continues in `2027-01-02-ios-app.md`
 - [2026-09-13-background-foreground-reconnect.md](2026-09-13-background-foreground-reconnect.md) —
   auto-reconnect on any XMPP connection drop (not just backgrounding), plus `@capacitor/app`
   lifecycle awareness to catch a dead socket on foreground resume. **done**, issue #49 —
@@ -124,3 +124,5 @@ Implementation plans, checklist-style.
 - [2026-12-31-tablet-layout.md](2026-12-31-tablet-layout.md): a navigation rail, and list and detail side by side, on tablets. **in progress**, all steps implemented, some checks open
 - [2027-01-01-app-for-observers.md](2027-01-01-app-for-observers.md): the app for someone with portal and archive access only, and notifications about their
   observations. **in progress**, step 1 (only what the account may use, first start) implemented
+- [2027-01-02-ios-app.md](2027-01-02-ios-app.md): the app for iPhone and iPad, built on GitHub's macOS runners, TestFlight, push.
+  **in progress**, step 1 (project and simulator build) written, not built yet

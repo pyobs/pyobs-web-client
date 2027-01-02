@@ -150,7 +150,9 @@ real-world phone use first): ~~Dashboard~~ → ~~Connections/Login~~ → ~~the M
 
 Decided 2026-09-09: no haptic feedback — not needed.
 
-## Phase 4 — iOS pass (blocked on Mac access)
+## Phase 4 — iOS pass
+
+Continues in [2027-01-02-ios-app.md](2027-01-02-ios-app.md), with CI runners instead of a Mac.
 
 Run the same shell and views on real WKWebView (simulator or device) once Mac access exists —
 fix safe-area/keyboard/scroll-physics quirks specific to iOS's WebView. Not a redesign: Phases

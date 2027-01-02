@@ -151,9 +151,8 @@ Keycloak client. The GitHub release APK is built with `-PPYOBS_NO_DEV_SUFFIX` an
   Release workflow *completing*; `release: published` is kept only for a manual re-publish. This
   bit v0.6.0 (the image had to be built by hand) — don't "fix" the trigger.
 - **The APK is a debug build**, signed with the checked-in `android/app/debug-shared.keystore`
-  (same key as local `cap run android`), not a production/Play Store artifact. iOS is still
-  blocked on Apple Developer Program + Mac access — see
-  `specs/design/native-app-shell-capacitor.md`.
+  (same key as local `cap run android`), not a production/Play Store artifact. There is no iOS
+  release yet, only an unsigned simulator build (`ios-build.yml`), see `specs/plans/2027-01-02-ios-app.md`.
 - **The release gates on type-check.** `npm run build` runs `vue-tsc --build` before `vite
   build`, so a type error fails the release workflow — keep `develop` type-clean.
 - **`npm version` skips nothing on its own.** It will run commit hooks if any exist (this repo
