@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- iOS: Xcode project for iPhone and iPad and an unsigned simulator build in CI. Not installable yet, and no notifications
+- iOS: Xcode project for iPhone and iPad and an unsigned simulator build in CI. Not installable yet, and no notifications. The upload to TestFlight is prepared but switched off
 
 ## [0.37.0] - 2027-01-01
 
