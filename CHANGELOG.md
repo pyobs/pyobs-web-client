@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2027-01-02
+
 ### Added
 
-- iOS: Xcode project for iPhone and iPad and an unsigned simulator build in CI. Not installable yet, and no notifications. The upload to TestFlight is prepared but switched off
+- iOS: first version of the app for iPhone and iPad, for testers through TestFlight. Notifications do not arrive there yet, and there is no
+  weather widget. No change on Android and the web
 
 ## [0.37.0] - 2027-01-01
 
