@@ -14,6 +14,7 @@ A release is a `vX.Y.Z` tag on `main`. Pushing the tag runs the whole pipeline:
    `ghcr.io/pyobs/pyobs-web-client:<tag>` and `:latest`.
 3. **`play.yml`** — uploads the signed Android bundle to Play internal testing and to the closed test "Alpha", see
    [Play Store bundle](#play-store-bundle).
+4. **`testflight.yml`** — uploads the signed iOS app to TestFlight, once it is set up, see [TestFlight](#testflight).
 
 ## Branch model
 
@@ -135,6 +136,56 @@ cd android && ./gradlew bundleRelease
 Upload `android/app/build/outputs/bundle/release/app-release.aab` in the Play Console, with Play
 App Signing enabled. Without the properties the bundle is unsigned and Play rejects it.
 
+## TestFlight
+
+A release tag also runs **`testflight.yml`**, which builds and signs the iOS app on a macOS runner and uploads it to TestFlight.
+Internal testers (people with access to the app in App Store Connect) get it without a review by Apple, external ones only after
+one. A build expires after 90 days. "Upload succeeded" in the log only means that Apple has the file: if it is refused later,
+Apple sends an e-mail.
+
+### CI setup (once)
+
+Apple's side, in the developer account that the app should belong to:
+
+1. [developer.apple.com](https://developer.apple.com/account), *Certificates, Identifiers & Profiles*: register the App ID
+   `org.pyobs.app` (explicit, not a wildcard). Switch on *Push Notifications* right away: a later change makes the profile invalid.
+2. An *Apple Distribution* certificate. It belongs to the account and not to an app, so an existing one can be used, as `.p12` with its private
+   key. For a new one without a Mac:
+
+   ```sh
+   openssl req -new -newkey rsa:2048 -nodes -keyout ios.key -out ios.csr -subj "/CN=pyobs"
+   # upload ios.csr at Apple, download distribution.cer, then
+   openssl x509 -inform der -in distribution.cer -out ios.pem
+   openssl pkcs12 -export -legacy -inkey ios.key -in ios.pem -out ios.p12
+   ```
+
+   (`-legacy`, since macOS can't read the default format of OpenSSL 3.) Keep `ios.key` and `ios.p12` outside the repo, with a backup.
+3. A provisioning profile of the type *App Store Connect* for this App ID and certificate. It expires after a year, like the certificate.
+4. [App Store Connect](https://appstoreconnect.apple.com): a new app for iOS with the bundle ID `org.pyobs.app`.
+5. *Users and Access*, *Integrations*: an API key with the role *App Manager*. An existing one of the account can be used. The `.p8`
+   file can be downloaded only once.
+
+GitHub's side, in the repository settings:
+
+1. Create the environment `testflight`, limit its deployments to tags matching `v*`, and add a required reviewer, as for `play`.
+2. Environment secrets:
+   - `IOS_CERTIFICATE_P12_BASE64`: output of `base64 -w0 ios.p12`
+   - `IOS_CERTIFICATE_PASSWORD`: password of the `.p12`
+   - `IOS_PROVISIONING_PROFILE_BASE64`: output of `base64 -w0` for the `.mobileprovision` file
+   - `ASC_API_KEY_P8_BASE64`: output of `base64 -w0` for the `.p8` file
+3. Environment variables:
+   - `IOS_TEAM_ID`: developer.apple.com, *Membership details*
+   - `ASC_KEY_ID` and `ASC_ISSUER_ID`: on the page of the API key
+4. Set the **repository** variable `TESTFLIGHT_UPLOAD` to `true`. Without it the workflow is skipped.
+
+Keycloak's side: add `capacitor://localhost` to the *Web origins* of the client `pyobs-app`, next to `https://localhost`. Without it the login
+on iOS fails after entering the password.
+
+After the first upload, App Store Connect asks whether the app uses encryption. Once that is answered, the answer can go into
+`Info.plist` as `ITSAppUsesNonExemptEncryption`, so that it isn't asked for every build. Then add yourself to a group for internal testing.
+
+A tag runs the workflow as it was at that tag, so a fix of the workflow needs a new version.
+
 ## Debug builds
 
 Local debug builds are a second app, `org.pyobs.app.dev` ("pyobs Dev"), so they can be installed
@@ -151,9 +202,8 @@ Keycloak client. The GitHub release APK is built with `-PPYOBS_NO_DEV_SUFFIX` an
   Release workflow *completing*; `release: published` is kept only for a manual re-publish. This
   bit v0.6.0 (the image had to be built by hand) — don't "fix" the trigger.
 - **The APK is a debug build**, signed with the checked-in `android/app/debug-shared.keystore`
-  (same key as local `cap run android`), not a production/Play Store artifact. iOS is still
-  blocked on Apple Developer Program + Mac access — see
-  `specs/design/native-app-shell-capacitor.md`.
+  (same key as local `cap run android`), not a production/Play Store artifact. For iOS,
+  `ios-build.yml` only makes an unsigned build for the simulator; the signed app comes from `testflight.yml`.
 - **The release gates on type-check.** `npm run build` runs `vue-tsc --build` before `vite
   build`, so a type error fails the release workflow — keep `develop` type-clean.
 - **`npm version` skips nothing on its own.** It will run commit hooks if any exist (this repo

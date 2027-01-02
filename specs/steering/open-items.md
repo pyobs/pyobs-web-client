@@ -15,8 +15,8 @@ config, the expandable Dashboard, the Roof page, the `IMode`/`IWeather`/
 Camera page, the Telescope page) aren't re-listed here — see that index
 instead of this list for the completed-feature catalog.
 
-- **iOS build + TestFlight distribution** — not started, blocked on Mac
-  access. See `specs/design/native-app-shell-capacitor.md`'s Phasing.
+- **iOS app**: project and simulator build written, TestFlight, login test and push open. See
+  `specs/plans/2027-01-02-ios-app.md`.
 
 - **Live view (#58) leftovers** — see `specs/plans/2026-10-04-video-live-view-modes.md`:
   `e2e/video-live-view.spec.ts` and `e2e/video-live-view-raw.spec.ts` written but never run;

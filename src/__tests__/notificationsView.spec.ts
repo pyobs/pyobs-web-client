@@ -9,11 +9,13 @@ const states = ref<Record<string, object>>({})
 const moduleSites = ref<string[]>([])
 const xmppStatus = ref('disconnected')
 const jid = ref('')
+const registrationError = ref<string | null>(null)
 
 vi.mock('vue-router', () => ({ useRouter: () => ({}), useRoute: () => ({ fullPath: '/notifications', params: {} }) }))
 vi.mock('@/composables/useKeycloak', () => ({ useKeycloak: () => ({ status }) }))
 vi.mock('@/composables/usePushNotifications', () => ({
-  usePushNotifications: () => ({ registrationError: ref(null), moduleSites }),
+  PUSH_NOT_ON_IOS: 'ios',
+  usePushNotifications: () => ({ registrationError, moduleSites }),
 }))
 vi.mock('@/composables/useSites', () => ({ useSites: () => ({ getSite: (d: string) => ({ site: { name: `Site ${d}` } }), ensureSite: async () => {} }) }))
 vi.mock('@/features/hub/useHubSites', () => ({ useHubSites: () => ({ sites, domains: sites }) }))
@@ -53,6 +55,13 @@ describe('NotificationsView', () => {
   afterEach(() => {
     app.unmount()
     root.remove()
+  })
+
+  it('says on iOS that nothing arrives there yet', async () => {
+    registrationError.value = 'ios'
+    await show()
+    expect(find('notifications-phone')?.textContent).toContain('iPhone and iPad')
+    registrationError.value = null
   })
 
   it('has only the observations for someone without an XMPP login', async () => {

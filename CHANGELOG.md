@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2027-01-02
+
+### Added
+
+- iOS: first version of the app for iPhone and iPad, for testers through TestFlight. Notifications do not arrive there yet, and there is no
+  weather widget. No change on Android and the web
+
 ## [0.37.0] - 2027-01-01
 
 ### Added

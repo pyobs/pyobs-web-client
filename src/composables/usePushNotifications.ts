@@ -57,6 +57,7 @@ function renewToken(): Promise<void> {
   return renewing
 }
 
+export const PUSH_NOT_ON_IOS = 'Not available on iOS yet'
 let initialized = false
 // Firebase is set up and the listeners are there. Without a google-services.json any call to the plugin would end the app.
 let ready = false
@@ -310,6 +311,12 @@ export function usePushNotifications() {
   async function initialize(): Promise<void> {
     if (initialized || !Capacitor.isNativePlatform()) return
     initialized = true
+
+    // Nothing can arrive on iOS yet (specs/plans/2027-01-02-ios-app.md, step 3). iOS asks for the permission only once, so not before it is of use.
+    if (Capacitor.getPlatform() === 'ios') {
+      registrationError.value = PUSH_NOT_ON_IOS
+      return
+    }
 
     // PushNotifications.register() calls FirebaseMessaging.getInstance()
     // natively (Android) — without a real google-services.json, that's an
